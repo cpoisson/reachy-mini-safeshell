@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First release of the package from its own repository. The code comes from the study repository
+(cpoisson/reachy_mini_collisions_study), whose own pre-release history stays there.
+
+- One public module, `reachy_mini_safeshell`: `check`, `protect`, `SafePoseFilter`, `play`, `to_dataset`, `load`,
+  and the `check`, `build_geometry` and `bench` entry points (`safeshell-check`, `safeshell-build-geometry`,
+  `safeshell-bench`). The implementation moved to `reachy_mini_safeshell._core`.
+- Daemon adapter `reachy_mini_safeshell.daemon_hook` (`make_filter_v2_causal`, `make_filter`) and the proposed
+  hook for `reachy_mini` 1.15.1 and 1.16.0 in `upstream/`.
+- Optional native extension `reachy-mini-safeshell-native`, now imported as `reachy_mini_safeshell_native`.
+- The shell model is built locally from the installed `reachy_mini` meshes; no mesh ships in the distributions.
+- The filter v2 lag models are referenced as `data/...` in `filter_v2_config.json`. `results/...` references still
+  resolve to the shipped copies.
