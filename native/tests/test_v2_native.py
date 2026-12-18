@@ -59,10 +59,11 @@ def test_prediction_and_rod_rule_match_python_per_rod():
     body = [world_to_body(np.asarray(h, float), float(b)) for h, b in zip(m.head, m.body_yaw)][:400]
     py = predict_move(f, body)
     nat = build_v2(cfg).predict_move(np.asarray(body))
-    # head: GJK tolerance (different hull warm-start histories); rods: FK round-off (PyPI vs git build of the kinematics crate)
+    # head: GJK tolerance (different hull warm-start histories); rods: FK round-off (PyPI vs git build of the
+    # kinematics crate), up to 1.5e-3 mm on Linux x86_64
     np.testing.assert_allclose(nat["head_slack"], py["head_slack"], atol=1e-2, equal_nan=True)
     for key in ("rod_slack", "rod_gate"):
-        np.testing.assert_allclose(nat[key], py[key], atol=1e-3, equal_nan=True)
+        np.testing.assert_allclose(nat[key], py[key], atol=2e-3, equal_nan=True)
     np.testing.assert_allclose(nat["rod_v"], py["rod_v"], atol=1e-2)
     assert np.nanmin(py["rod_gate"]) < 0  # the request does break the rule: the test is not vacuous
 
