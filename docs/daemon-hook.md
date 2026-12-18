@@ -40,7 +40,7 @@ reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v
 
 | Factory | Filter | Needs |
 |---|---|---|
-| `make_filter_v2_causal` | Filter v2, causal: lag-model prediction from the outputs already sent, the request extrapolated, rim60 with regional margins, rod checks, a query cap | Native wheel, rim60 built |
+| `make_filter_v2_causal` | Filter v2, causal: lag-model prediction from the outputs already sent, the request extrapolated, rim60 with regional margins, rod checks, a query cap. It is the native port's version: per-motor lag models and a static margin per region, not yet the study's coupled tracking model and speed rule (study #44) | Native wheel, rim60 built |
 | `make_filter` | Filter v1: targets only, IK with automatic body yaw, joint limits, clearance, projection | Native wheel |
 
 Environment variables, read once when the backend starts: `SAFESHELL_PIPELINE` (1: pipelined),

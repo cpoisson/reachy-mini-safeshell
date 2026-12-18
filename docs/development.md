@@ -51,9 +51,19 @@ runs, evaluations, parity reports, benches, the live UI and the design documents
 | `reachy_collision_native` (import, crate) | `reachy_mini_safeshell_native` |
 | `results/overshoot_model*.json` | `reachy_mini_safeshell/_core/data/` (config references `data/...`) |
 | `native/glue.py` | `reachy_mini_safeshell/_core/_native.py` |
+| `results/tracking_model.json` (coupled model, #42) | `reachy_mini_safeshell/_core/data/tracking_model.json` |
+| `tools/tracking_model.py` (`simulate`, for a test) | `tests/_tracking_sim.py` |
 | `data/played_2026-12-16/*.json` | `tests/data/played_2026-12-16/` |
 | `geometry/` (reference pieces) | not shipped: `REACHY_SAFESHELL_REFERENCE_GEOMETRY` |
 | `upstream/daemon_pose_filter_hook.patch` | `upstream/daemon_pose_filter_hook_v1.16.0.patch` |
+
+Added here, not in the study: `Trajectory.duration` and `Trajectory.evaluate(t)` (the reachy_mini `Move`
+interface), and the callable `reachy_mini_safeshell.check` module. Last synced with the study's `main` at
+a3e2639 (PR #45).
+
+The native filter v2 still runs the #30 version (per-motor lag models, static regional head bias) until study
+#44 ports #42. Its parity tests compare it with the Python filter configured the same way
+(`native_equivalent()` in `native/tests/test_v2_native.py`).
 
 Left in the study: the root scripts, `tools/`, `demo/` (live UI), `safety/`, `presentation/`, `results/`, logs,
 the native benches and parity scripts, and the tests that need them.

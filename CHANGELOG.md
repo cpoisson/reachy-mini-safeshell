@@ -12,5 +12,10 @@ First release of the package from its own repository. The code comes from the st
   hook for `reachy_mini` 1.15.1 and 1.16.0 in `upstream/`.
 - Optional native extension `reachy-mini-safeshell-native`, now imported as `reachy_mini_safeshell_native`.
 - The shell model is built locally from the installed `reachy_mini` meshes; no mesh ships in the distributions.
+- Filter v2 synced with the study's main at a3e2639: coupled tracking model, head margin from the approach speed
+  per region, rod 5's own rule, shaping smoothing. Python only: the native causal filter (daemon hook) keeps the
+  per-motor lag models and the static regional margin until the native port catches up.
+- `Trajectory.duration` and `Trajectory.evaluate(t)`, so a protected copy replaces a reachy_mini `Move`.
+- `safeshell.check` stays callable after `import reachy_mini_safeshell.check`.
 - The filter v2 lag models are referenced as `data/...` in `filter_v2_config.json`. `results/...` references still
   resolve to the shipped copies.

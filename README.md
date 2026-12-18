@@ -71,8 +71,21 @@ installed `reachy_mini`, and it stays under Pollen's licence.
 Python 3.12 and 3.13 are tested in CI. On Python 3.14, which has no coal wheel yet, the pure-NumPy distances are
 used. Windows on arm64 is not supported, because `reachy_mini` does not install there.
 
-* **Install:** numpy, scipy and coal, plus `reachy_mini`, which your app already has. Building the shell model
-  once takes 5 to 10 s.
+**Which filter runs where.** The study's latest filter v2 (study PR #45) is in Python only. The native port
+still has the earlier version until study issue #44, so the two differ:
+
+| Call | Filter | Backend |
+|---|---|---|
+| `check(move)` | None: the clearance of the commanded poses | Python (coal, or pure NumPy) |
+| `protect(move)` | Filter v2, latest: coupled tracking model, head margin by approach speed per region, per-rod rules (rod 5 its own), smoothing of the shaping | Python; its distance queries use the native wheel when it is installed |
+| `SafePoseFilter` | Filter v1: commanded targets only | Native wheel, else Python |
+| `daemon_hook.make_filter_v2_causal` | Filter v2, causal, earlier version: per-motor lag models, a static margin per region | Native only |
+
+* **Install:** numpy and scipy, plus `reachy_mini`, which your app already has. coal is installed too, except
+  where it has no wheel. Its dependencies currently need numpy < 2.4, so pip downgrades a newer numpy unless
+  told not to: see [docs/e2e-checklist.md](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/e2e-checklist.md).
+  Without coal, the native wheel and pure NumPy compute the distances. The native wheel is recommended for live
+  targets. Building the shell model once takes 5 to 10 s on a Mac; not yet timed on the robot.
 * **`protect`:** about 6 s for `dying1` (5.7 s long) on an Apple-silicon Mac. The result is cached on disk, so the
   next call is instant.
 * **`SafePoseFilter`, per tick on an M2 Pro:** about 27 µs median with the native wheel. In pure Python, about
@@ -88,11 +101,16 @@ check that does not give the expected output. Each step is detailed in
 **1. Install, then build the shell model.**
 
 ```sh
-pip install "reachy-mini-safeshell[geometry,native]"    # drop ",native" where no wheel exists (macOS x86_64)
+pip install "reachy-mini-safeshell[geometry,native]"
 python -m reachy_mini_safeshell.build_geometry           # once per machine and reachy_mini version
 ```
 
-Expected output: a JSON block with `"verified": true`, then the cache path, and exit code 0.
+Expected output: a JSON block with `"verified": true`, then the cache path, and exit code 0. On macOS x86_64,
+install without `geometry,native` (neither has wheels there) and copy the cache's `geometry/` directory from
+another machine into the user cache directory (`~/Library/Caches/reachy-mini-safeshell` on macOS) or the one
+set by `REACHY_SAFESHELL_CACHE`. Adding the package to an existing
+environment, such as the robot's apps venv, without upgrading anything is covered in
+[docs/e2e-checklist.md](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/e2e-checklist.md).
 
 **2. Pick the pattern that matches how the app moves the head.**
 
@@ -106,6 +124,7 @@ print(v.verdict, v.min_clearance_mm)          # "hits the model" -42.8 ; v.ok is
 # b) A known move: play the protected copy instead of the original
 traj = safeshell.protect("dying1")            # cached; traj.meta says the filter, geometry and frames changed
 safeshell.play(traj, mini)                    # goto the first frame, then set_target at the move's timestamps
+# ...or swap it for the Move your app evaluates per tick: a Trajectory has duration and evaluate(t)
 
 # c) Live targets (tracking, generated motion, teleoperation): one call per tick, before set_target
 f = safeshell.SafePoseFilter()

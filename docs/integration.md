@@ -12,6 +12,9 @@ README, under "Integrate it". This page covers the choices and limits behind it.
 | Ships moves to other people | `check(move)` in tests or CI, `protect` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
 | Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `protect` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
 
+A `Trajectory` also has `duration` and `evaluate(t)`, like a reachy_mini `Move`, so a protected copy can
+replace the move an app evaluates in its own control loop.
+
 `load(move)` accepts a library name (`emo:NAME`, `dance:NAME` or a bare name), an emotions-dataset JSON file, a
 `reachy-collision-trajectory/1` file, a `Trajectory`, or a reachy_mini `Move`.
 
