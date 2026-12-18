@@ -20,7 +20,7 @@ about 85 lines in three files, removes nothing, and is off by default:
 ```sh
 git apply daemon_pose_filter_hook_v1.16.0.patch && pip install -e .     # in a reachy_mini v1.16.0 checkout
 pip install reachy-mini-safeshell
-uvx --prerelease=allow --from "reachy-mini-safeshell[geometry]" safeshell-build-geometry   # as the daemon's user
+uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry   # as the daemon's user
 reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal --pose-filter-mode log
 ```
 
@@ -61,8 +61,13 @@ the INFO summary line, 5 s by default). For v1 only: `SAFESHELL_PROFILE` (`polle
 ## Cost and pipelining
 
 On an Apple-silicon Mac, the causal step costs p50 0.18 ms, p99 0.81 ms, max 1.9 ms (`safeshell-bench`, labelled
-and typical moves). The CM4 has been 7–9 times slower than the Mac on earlier versions; this version is not yet
-measured there (`safeshell-bench` on the robot, daemon backend stopped).
+and typical moves). On the CM4 (`docs/cm4_bench_0.1.0a1.txt`, version 0.1.0a1): standalone `safeshell-bench`,
+single process, with the daemon running at about 63 % CPU and a load average of 7 (not an idle machine), causal
+p50 2.0 ms, p99 8.1 ms, max 20.7 ms on the labelled and typical moves (8,807 ticks; library 1.9 / 8.2 / 19.9 ms).
+The held and bisected ticks, the near-contact ones, reach 17–19 ms, close to and above the 20 ms period.
+
+**Inline enforce on the CM4 is not recommended.** Use the pipelined mode (`SAFESHELL_PIPELINE=1`), which gives the
+filter the whole tick period; bounding the inline cost is tracked in issue #6.
 
 Pipelined (`SAFESHELL_PIPELINE=1`, opt-in), the filter runs on a Rust worker thread, one tick behind the control
 loop:

@@ -65,6 +65,12 @@ calming1, the lateral and back sweeps) for a 1 nm change of its input.
 
 Last synced with the study's `main` at a3e2639 (PR #45; study issues #41 and #44 ported here).
 
+## Third-party licences
+
+The wheel and the sdist ship `THIRD_PARTY_LICENSES.md` (`license-files`), the licences of the crates the extension
+links statically. Regenerate it after a change of Cargo.lock: `tools/licenses/generate.sh` (cargo-about,
+`about.toml`).
+
 ## Releases
 
 Set the version in `pyproject.toml`, `Cargo.toml` (workspace) and `reachy_mini_safeshell/_core/__init__.py`,

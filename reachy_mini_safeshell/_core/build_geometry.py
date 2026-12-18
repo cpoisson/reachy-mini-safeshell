@@ -1,6 +1,6 @@
 """Build the ``rim60`` shell pieces from the meshes of the installed ``reachy_mini`` package (once per machine).
 
-    uvx --prerelease=allow --from "reachy-mini-safeshell[geometry]" safeshell-build-geometry   # a throw-away tool env
+    uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry   # a throw-away tool env
     safeshell-build-geometry --force                                         # rebuild (with the geometry extra)
 
 The build is a setup step, not part of the runtime: the filters and the checker (Rust) read the pieces from the
@@ -51,7 +51,7 @@ SHELL_MESH = "body_top_3dprint.stl"
 T_SHELL_XYZ, T_SHELL_RPY = [0, 0, 0.195], [5.72119e-18, 0, -3.14159]  # body_top_3dprint visual origin
 
 
-BUILD_COMMAND = 'uvx --prerelease=allow --from "reachy-mini-safeshell[geometry]" safeshell-build-geometry'
+BUILD_COMMAND = 'uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry'
 # set to 1 to build the pieces on first use (needs the geometry extra in this environment)
 AUTO_BUILD_ENV = "REACHY_SAFESHELL_AUTO_BUILD"
 

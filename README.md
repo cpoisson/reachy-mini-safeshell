@@ -75,9 +75,13 @@ pure-Python fallback, and an import on an unsupported platform fails with this l
 
 * **Install:** numpy and platformdirs, plus `reachy_mini`, which your app already has. Building the shell model
   once takes 5 to 10 s on a Mac, in a throw-away tool environment (its CoACD and trimesh never enter your app).
-* **`SafePoseFilter` (causal), per tick on an Apple-silicon Mac** (labelled and typical moves, 8,807 ticks):
-  p50 0.18 ms, p99 0.81 ms, max 1.9 ms. The robot's CM4 is about 7–8 times slower; this version is not yet
-  measured there.
+* **`SafePoseFilter` (causal), cost per tick** on the labelled and typical moves (8,807 ticks), p50 / p99 / max:
+  0.18 / 0.81 / 1.9 ms on an Apple-silicon Mac; 2.0 / 8.1 / 20.7 ms on the robot's CM4
+  ([docs/cm4_bench_0.1.0a1.txt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/cm4_bench_0.1.0a1.txt):
+  standalone `safeshell-bench`, single process, with the daemon running at about 63 % CPU and a load average of 7),
+  about 10–11 times the Mac. The held and bisected ticks, the ones near contact, reach 17–19 ms. Inline enforce in
+  the daemon on the CM4 is not recommended at 50 Hz: use the pipelined mode
+  ([issue #6](https://github.com/cpoisson/reachy-mini-safeshell/issues/6)).
 * **`protect` (full mode):** about 1 s for `dying1` (5.7 s long) on a Mac. The result is cached on disk.
 
 ## Integrate it
@@ -90,7 +94,7 @@ check that does not give the expected output. Each step is detailed in
 
 ```sh
 pip install reachy-mini-safeshell
-uvx --prerelease=allow --from "reachy-mini-safeshell[geometry]" safeshell-build-geometry
+uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry
 ```
 
 Expected output of the build: a JSON block with `"verified": true`, then the cache path, and exit code 0. Without

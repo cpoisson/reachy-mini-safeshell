@@ -25,10 +25,13 @@ The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in 
   never silently from the request; a latch is cleared only by `unlatch()`; filter v1's seed out of reach gives no
   output. The pipelined daemon-hook mode runs on a Rust worker thread.
 - A missing rim60 shell model raises `GeometryNotBuilt` with the build command
-  (`uvx --prerelease=allow --from "reachy-mini-safeshell[geometry]" safeshell-build-geometry`); there is no
+  (`uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry`); there is no
   silent fallback to Pollen's coarse blocks (`REACHY_SAFESHELL_AUTO_BUILD=1` builds on first use).
 - `Envelope` keeps the head-shell queries; its `rods=True` option (rod capsules against the shell) is removed.
 - `safeshell-bench --full` times the full mode.
+- The wheel and the sdist ship `THIRD_PARTY_LICENSES.md`, the licences of the statically linked crates (Pollen's
+  kinematics crate, parry3d, nalgebra, PyO3, ...).
+- The gate rejects a NaN slack or floor; a NaN term of a candidate counts as -inf.
 - Publishing: one trusted publisher; publish only from a `v*` tag on `main`; the publish action is pinned.
 
 ## Bootstrap (not published)

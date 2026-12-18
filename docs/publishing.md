@@ -34,5 +34,15 @@ The publish jobs check that the run is on a `v*` tag whose commit is on `main` a
 package version, and run only after every build and smoke job has passed. The publishing action is pinned to a
 commit.
 
+Install the dry run from TestPyPI (PyPI as the main index, for the dependencies; TestPyPI as the extra index;
+the version pinned, so that no same-named package from the other index is taken):
+
+```sh
+pip install --index-url https://pypi.org/simple/ --extra-index-url https://test.pypi.org/simple/ \
+    "reachy-mini-safeshell==0.1.0a1"
+```
+
 While only pre-releases exist, `pip install reachy-mini-safeshell` installs the pre-release (pip takes a
-pre-release when it is the only version); uv needs `--prerelease=allow`, as in the geometry build command.
+pre-release when it is the only version). The geometry build command names the pre-release explicitly
+(`uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" ...`), which uv accepts without allowing pre-releases of
+the other packages.

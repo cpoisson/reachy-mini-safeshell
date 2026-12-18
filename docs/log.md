@@ -2,6 +2,10 @@
 
 ## 2026-12-18
 
+- CM4 bench of 0.1.0a1 (`cm4_bench_0.1.0a1.txt`) quoted in the README and daemon-hook.md, with its conditions:
+  inline enforce on the CM4 not recommended, pipelined instead (#6). The TestPyPI install command in publishing.md
+  and e2e-checklist.md; the geometry build names the pre-release instead of `--prerelease=allow` (#3).
+
 - Rust-first (#3): decision 0001; README and the crate README with "what has run where"; integration.md and the
   prompt for SafePoseFilter as filter v2 causal (the move name as `tag`, `NoSafeOutput`, protected copies, one
   install line, no re-lock of reachy_mini); daemon-hook.md (gaps, measured reseeds, latch, never run on the

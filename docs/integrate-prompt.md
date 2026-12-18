@@ -17,7 +17,7 @@ while changing its motion as little as possible. Reference: https://github.com/c
    its reachy_mini version: the package needs reachy_mini >=1.15.1,<1.17. If the app's reachy_mini is outside
    that range, or the dependencies do not resolve, stop and tell me why; do not upgrade or downgrade reachy_mini.
    Do not add the [geometry] extra to the app. Build the shell model once on this machine with
-   `uvx --prerelease=allow --from "reachy-mini-safeshell[geometry]" safeshell-build-geometry` and check that
+   `uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry` and check that
    it prints "verified": true.
 3. Live targets: one SafePoseFilter (filter v2, causal), at the single place where the final head pose and
    body yaw are sent (set_target). Create it with rate_hz equal to the loop's frequency, and use it only from

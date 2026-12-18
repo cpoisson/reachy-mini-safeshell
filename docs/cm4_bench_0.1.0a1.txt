@@ -1,0 +1,34 @@
+CM4 (Reachy Mini Wireless), 2026-12-18 20:20, PR #5 e476b11, safeshell-bench causal, single process, daemon running (63 % CPU, load average 7), motors state not recorded, no throttling.
+ 20:19:54 up  2:36,  1 user,  load average: 7.07, 4.83, 3.50
+== causal labelled
+host: aarch64 Linux 6.12.62+rpt-rpi-v8, Python 3.12.12, 4 CPUs
+cost per tick in the filter, us p50 / p99 / max, by tick class:
+  ordinary     4272 ticks     1775 /    4080 /    6477
+  shaped       2440 ticks     2942 /    6191 /   10752
+  allowed      1296 ticks      368 /    1613 /    2233
+  projected     459 ticks     4560 /    9601 /   11169
+  held          228 ticks     5968 /   16835 /   18856
+  bisected      112 ticks     6484 /   19253 /   20702
+  all          8807 ticks     2035 /    8079 /   20702
+with the Python call: 2120 / 8216 / 20796 us
+GJK/EPA queries per tick: p50 5, p99 111, max 313
+cascade: 201089 stage-1 bounds, 51 % settled without narrow phase, 49 % sent to GJK/EPA; exact head requests in all: 107781
+rod stage 1: 961608 rod values bounded, 64 % settled without the exact rod search
+fail-safe flags: none
+== causal library
+cost per tick in the filter, us p50 / p99 / max, by tick class:
+  ordinary    25335 ticks     1783 /    3754 /    7114
+  shaped       6800 ticks     2858 /    6945 /   12068
+  allowed      1964 ticks      340 /    1507 /    4675
+  projected    1346 ticks     5183 /   11060 /   15781
+  held          719 ticks     6186 /   14324 /   18275
+  bisected      413 ticks     6142 /   18609 /   19939
+  fallback      201 ticks       57 /    2715 /    3525
+  all         36778 ticks     1948 /    8198 /   19939
+with the Python call: 2030 / 8298 / 20011 us
+GJK/EPA queries per tick: p50 2, p99 109, max 443
+cascade: 853381 stage-1 bounds, 58 % settled without narrow phase, 42 % sent to GJK/EPA; exact head requests in all: 381384
+rod stage 1: 4335534 rod values bounded, 63 % settled without the exact rod search
+fail-safe flags: none
+throttled=0x0
+44303
