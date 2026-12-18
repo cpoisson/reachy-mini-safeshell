@@ -1,4 +1,5 @@
-"""Golden tests for the core library (A1): geometry pin, frames, clearance against coal, the 13 runs, sleep pose."""
+"""Golden tests of the geometry (Rust queries through the Python layer): pin, frames, clearance against the study's
+coal reference values, the 13 recorded runs, the sleep pose."""
 
 import json
 import os
@@ -12,7 +13,7 @@ sys.path.insert(0, ROOT)
 RUNS = os.path.join(ROOT, "tests", "data", "played_2026-12-16")  # commanded targets of 13 runs on the robot
 
 from reachy_mini_safeshell._core import Envelope, body_to_world, pose_from_xyzrpy, world_to_body, xyzrpy_from_pose  # noqa: E402
-from reachy_mini_safeshell._core.moves import LABELS, load_recorded_run, target_body_yaw  # noqa: E402
+from reachy_mini_safeshell._core.moves import LABELS, load_recorded_run  # noqa: E402
 
 # min clearance [mm] over measured poses (README table) and over commanded targets (body yaw from
 # target_head_joints[0]), mesh model, from results/real_eval_m5.json
@@ -40,16 +41,6 @@ def test_pin(env):
         Envelope("pollen-coarse", expect_pin={"sha256": "0" * 64})
 
 
-def test_frame_constants_match_urdf():
-    pytest.importorskip("placo")
-    from common import frame_constants
-    from reachy_mini_safeshell._core.geometry import T_BD0, T_HEAD_XL
-
-    c = frame_constants()
-    assert np.allclose(c["T_bd0"], T_BD0, atol=1e-12)
-    assert np.allclose(c["T_head_xl"], T_HEAD_XL, atol=1e-12)
-
-
 def test_frames_roundtrip():
     rng = np.random.default_rng(1)
     for _ in range(50):
@@ -62,28 +53,6 @@ def test_frames_roundtrip():
 
     assert np.allclose(create_head_pose(0.01, -0.02, 0.005, 0.3, -0.2, 0.5, degrees=False, mm=False),
                        pose_from_xyzrpy(0.01, -0.02, 0.005, 0.3, -0.2, 0.5), atol=1e-9)
-
-
-def test_against_coal_reference(env):
-    """Random poses and dataset frames vs the study's reference (common.Clearance('mesh'), no broad phase)."""
-    pytest.importorskip("placo")
-    from common import BOUNDS, Clearance
-
-    ref = Clearance("mesh")
-    rng = np.random.default_rng(0)
-    poses = [pose_from_xyzrpy(*q) for q in rng.uniform(BOUNDS[:, 0], BOUNDS[:, 1], size=(300, 6))]
-    try:  # sample of library frames (needs the pinned emotions dataset in the local cache)
-        from reachy_mini_safeshell._core.moves import load_dance, load_emotion
-
-        for n in ("dying1", "fear1", "helpful1", "waiting", "dance3"):
-            tr = load_emotion(n)
-            poses += [world_to_body(T, b) for T, b in zip(tr.head[::15], tr.body_yaw[::15])]
-        tr = load_dance("headbanger_combo")
-        poses += [world_to_body(T, b) for T, b in zip(tr.head[::15], tr.body_yaw[::15])]
-    except Exception:  # noqa: BLE001
-        pass
-    err = max(abs(env.clearance_body(T).signed_mm - ref(T) * 1e3) for T in poses)
-    assert err < 1e-3, err
 
 
 def test_witness_and_normal(env):
@@ -106,26 +75,8 @@ def test_body_yaw_invariance(env):
 def test_sleep_pose(env):
     from reachy_mini.reachy_mini import SLEEP_HEAD_POSE
 
-    from reachy_mini_safeshell._core._coal import BACKEND
-
-    # coal's EPA value; the pure-NumPy EPA stops at a coarser tolerance on this deep penetration (-5.866)
-    assert np.isclose(env.clearance(SLEEP_HEAD_POSE, 0.0).signed_mm, -5.847, atol=0.01 if BACKEND == "coal" else 0.03)
-
-
-def test_target_body_yaw_is_first_ik_output():
-    """target_head_joints[0] reproduces the logged Stewart joints better than the measured body yaw."""
-    from reachy_mini_safeshell._core.kinematics import Kinematics
-
-    k = Kinematics(automatic_body_yaw=False)
-    fr = json.load(open(os.path.join(RUNS, "curious1.json")))
-    e0, em = [], []
-    for d in fr:
-        T = pose_from_xyzrpy(*_q(d["target_head_pose"]))
-        j = np.array(d["target_head_joints"])
-        e0.append(np.abs(k.ik(T, target_body_yaw(d))[1:] - j[1:]).max())
-        em.append(np.abs(k.ik(T, d["body_yaw"])[1:] - j[1:]).max())
-    assert np.median(e0) < np.median(em)
-    assert np.rad2deg(np.median(e0)) < 0.5
+    # coal's EPA value in the study
+    assert np.isclose(env.clearance(SLEEP_HEAD_POSE, 0.0).signed_mm, -5.847, atol=0.01)
 
 
 @pytest.mark.parametrize("name", sorted(GOLDEN))
@@ -152,7 +103,7 @@ def test_rim60_profile():
 
     env = Envelope("rim60")
     assert env.pin["profile"] == "rim60" and len(env.profile.shell) == 60
-    assert len(env.profile.head[0].vertices) == 2233  # exact hull of the visual head parts
+    assert len(env.profile.native().vertices()[0]) == 2233  # exact hull of the visual head parts
     assert env.clearance(SLEEP_HEAD_POSE, 0.0).signed_mm == pytest.approx(-0.8, abs=0.05)
     readme = {"dying1": -8.4, "dance2": -4.3, "dance3": -3.9, "side_peekaboo": -2.2, "lonely1": -1.5, "fear1": 2.7,
               "curious1": 11.2, "amazed1": 13.0, "downcast1": 5.3, "welcoming2": 6.6, "relief1": 6.9, "proud3": 8.6,

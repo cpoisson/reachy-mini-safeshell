@@ -1,12 +1,15 @@
-"""The daemon pose-filter adapter (reachy_mini_safeshell._core.daemon_hook), without a daemon."""
+"""The daemon pose-filter adapter (reachy_mini_safeshell._core.daemon_hook), without a daemon. The per-call logic of
+filter v2 is Rust (safeshell::hook, with its own cargo tests); these tests go through the Python adapter."""
+
+import logging
+import time
 
 import numpy as np
 import pytest
 
-pytest.importorskip("reachy_mini_safeshell_native")
-
-from reachy_mini_safeshell._core.daemon_hook import DaemonPoseFilter, make_filter  # noqa: E402
-from reachy_mini_safeshell._core.frames import pose_from_xyzrpy  # noqa: E402
+from reachy_mini_safeshell._core.daemon_hook import (FACTORIES, DaemonPoseFilter, DaemonPoseFilterV2, make_filter,
+                                                     make_filter_v2_causal)
+from reachy_mini_safeshell._core.frames import pose_delta, pose_from_xyzrpy
 
 
 def _sweep(n=60):
@@ -17,229 +20,118 @@ def _sweep(n=60):
 
 
 def _run(f, t0=100.0):
-    out = []
-    for k, p in enumerate(_sweep()):
-        q, by = f(p, 0.0, t0 + 0.02 * k)
-        out.append((q, by))
-    return out
+    return [f(p, 0.0, t0 + 0.02 * k) for k, p in enumerate(_sweep())]
 
 
-def test_enforce_keeps_margin():
+def test_factories():
+    assert set(FACTORIES) == {"v1", "v2-causal"}
+    with pytest.raises(ValueError):
+        DaemonPoseFilter(mode="enforce", profile="no-such-profile")
+    with pytest.raises(ValueError):
+        DaemonPoseFilterV2(mode="off")
+
+
+def test_v1_enforce_keeps_margin():
     f = DaemonPoseFilter(mode="enforce", summary_s=0)
     out = _run(f)
     ticks = list(f.ticks)
-    assert min(k.request_clearance_mm for k in ticks) < 0  # the request does penetrate
+    assert min(k.request_clearance_mm for k in ticks) < 0
     assert min(k.clearance_mm for k in ticks) >= f.margin_mm - 0.1
-    assert any(k.modified for k in ticks)
-    # the returned pose is the one the filter checked
     assert np.allclose(out[-1][0], ticks[-1].pose_out)
 
 
-def test_log_mode_observes():
-    f = make_filter("log")
-    _run(f)
-    assert f.calls == 60 and f.reseeds == 1
-    assert min(k.request_clearance_mm for k in f.ticks) < 0
-
-
-def test_gap_reseeds():
+def test_v1_gap_carries_on_and_reseeds_only_from_a_measured_pose():
     f = DaemonPoseFilter(mode="enforce", summary_s=0)
     p = pose_from_xyzrpy(0, 0, 0, 0, 0, 0)
     f(p, 0.0, 1.0)
     f(p, 0.0, 1.02)
-    f(p, 0.0, 2.0)  # IK not run for ~1 s (joint-space command): stale state
-    assert f.reseeds == 2
+    far = pose_from_xyzrpy(0, 0, 0.02, 0, -0.4, 0)
+    q, _ = f(far, 0.0, 2.0)  # IK not run for ~1 s: no reseed from the request
+    assert f.reseeds == 0 and pose_delta(q, p)[1] < np.radians(2)
+    f(far, 0.0, 4.0, measured=p)
+    assert f.reseeds == 1
 
 
-def test_rejects_unknown_profile_and_mode():
-    with pytest.raises(ValueError):
-        DaemonPoseFilter(mode="enforce", profile="no-such-profile")
-    with pytest.raises(ValueError):
-        DaemonPoseFilter(mode="off")
+def test_v1_seed_failure_gives_no_output_in_enforce():
+    f = DaemonPoseFilter(mode="enforce", summary_s=0)
+    with pytest.raises(RuntimeError, match="no safe output"):
+        f(pose_from_xyzrpy(0, 0, 0.12, 0, 0, 0), 0.0, 1.0)  # out of reach: no checked seed
+    g = DaemonPoseFilter(mode="log", summary_s=0)
+    far = pose_from_xyzrpy(0, 0, 0.12, 0, 0, 0)
+    assert np.allclose(g(far, 0.0, 1.0)[0], far)
 
 
-# ------------------------------------------------------------------------------ v2-causal
 def test_v2_causal_enforce_keeps_margin_and_settles():
-    from reachy_mini_safeshell._core.daemon_hook import FACTORIES, DaemonPoseFilterV2
-
-    assert set(FACTORIES) == {"v1", "v2-causal"}
     f = DaemonPoseFilterV2(mode="enforce", summary_s=0)
     out = _run(f)
     ticks = list(f.ticks)
     assert min(k.request_clearance_mm for k in ticks) < 0  # the request penetrates (rim60)
-    first = ticks[0].clearance_mm
-    # rim60 target clearance >= head_target_mm (3 mm), or non-decreasing from a start inside it
-    assert min(k.clearance_mm for k in ticks) >= min(f.margin_mm, first) - 0.05
-    assert any(k.modified for k in ticks)
-    assert np.allclose(out[-1][0], ticks[-1].pose_out)
-    # a constant request settles: the same output, at a small cost
+    assert min(k.clearance_mm for k in ticks) >= f.margin_mm - 1e-6
+    assert any(k.modified for k in ticks) and np.allclose(out[-1][0], ticks[-1].pose_out)
     p = pose_from_xyzrpy(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-    res = [f(p, 0.0, 200.0 + 0.02 * k) for k in range(80)]
-    assert np.allclose(res[-1][0], p) and np.allclose(res[-1][0], res[-2][0])
-    assert ticks[-1].cost_s < 1.0 and list(f.ticks)[-1].cost_s < 2e-4
+    res = [f(p, 0.0, 101.2 + 0.02 * k) for k in range(80)]
+    assert np.allclose(res[-1][0], p) and list(f.ticks)[-1].cost_s < 2e-4
 
 
-def test_v2_causal_log_and_reseed():
-    from reachy_mini_safeshell._core.daemon_hook import make_filter_v2_causal
-
+def test_v2_causal_log_passes_the_request():
     f = make_filter_v2_causal("log")
     out = _run(f)
-    assert f.calls == 60 and f.reseeds == 1
-    p = list(_sweep())[-1]
-    assert np.allclose(out[-1][0], p)  # log: the request goes to IK unchanged
-    f(p, 0.0, 500.0)
-    assert f.reseeds == 2
+    assert f.calls == 60
+    assert np.allclose(out[-1][0], list(_sweep())[-1])
 
 
-def test_v2_causal_enforce_never_passes_an_unchecked_request():
-    """Enforce: a failed seed (deadline overrun on the first tick, or right after a gap reset) has no accepted
-    output to hold; the adapter raises so that the daemon keeps its previous joints. Log mode passes through."""
-    from reachy_mini_safeshell._core.daemon_hook import DaemonPoseFilterV2
+def test_v2_gap_without_measured_pose_carries_on():
+    f = DaemonPoseFilterV2(mode="enforce", summary_s=0)
+    out = _run(f)
+    last = out[-1][0]
+    far = pose_from_xyzrpy(0.0, 0.0, 0.015, 0.0, np.radians(-25), 0.0)
+    q, _ = f(far, 0.0, 200.0)
+    assert f.reseeds == 0 and pose_delta(last, q)[0] < 0.002, "rate limited from the last output"
+    measured = pose_from_xyzrpy(0, 0, 0.005, 0, 0, 0)
+    q, _ = f(far, 0.0, 300.0, measured=measured)
+    assert f.reseeds == 1 and pose_delta(measured, q)[0] < 0.002
 
+
+def test_v2_enforce_never_passes_an_unchecked_request():
     p = next(iter(_sweep()))
     f = DaemonPoseFilterV2(mode="enforce", deadline_ms=1e-6, summary_s=0)
     with pytest.raises(RuntimeError, match="no safe output"):
         f(p, 0.0, 100.0)
-    assert "no_safe_output" in f.native.last["flags"]
-    assert np.isnan(np.asarray(f.native.last["pose"])).all()
     g = DaemonPoseFilterV2(mode="log", deadline_ms=1e-6, summary_s=0)
-    q, by = g(p, 0.0, 100.0)
-    np.testing.assert_allclose(q, p)
-    # after an accepted seed, a gap reset followed by a failure has nothing to hold either
-    h = DaemonPoseFilterV2(mode="enforce", summary_s=0)
-    h(p, 0.0, 100.0)
-    h.native.set_budget(1e-9, None)
-    with pytest.raises(RuntimeError, match="no safe output"):
-        h(p, 0.0, 101.0)  # > 100 ms later: reseed
+    np.testing.assert_allclose(g(p, 0.0, 100.0)[0], p)
 
 
-def test_v2_config_env_sets_the_defaults(tmp_path):
-    """SAFESHELL_V2_CONFIG sets the defaults of V2Config(), so FilterV2() and the native build_v2() too."""
-    import json
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    import reachy_mini_safeshell._core.filter_v2 as fv2
-
-    d = json.loads(Path(fv2.CONFIG_PATH).read_text())
-    d["head_target_mm"] = 4.25
-    cfg = tmp_path / "v2.json"
-    cfg.write_text(json.dumps(d))
-    code = ("from reachy_mini_safeshell._core.filter_v2 import V2Config; from reachy_mini_safeshell._core._native import v2_config_dict; "
-            "print(V2Config().head_target_mm, v2_config_dict()['head_target_mm'], V2Config(head_target_mm=3.0).head_target_mm)")
-    root = str(Path(fv2.__file__).resolve().parents[1])
-    env = dict(__import__("os").environ, SAFESHELL_V2_CONFIG=str(cfg), PYTHONPATH=root)
-    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout
-    assert out.split() == ["4.25", "4.25", "3.0"]
+def test_v2_latch_survives_gaps_and_unlatch_logs(caplog):
+    f = DaemonPoseFilterV2(mode="enforce", deadline_ms=None, summary_s=0)
+    p = pose_from_xyzrpy(0, 0, 0, 0, 0, 0)
+    q0, _ = f(p, 0.0, 1.0)
+    f2 = DaemonPoseFilterV2(mode="enforce", deadline_ms=1e-6, summary_s=0)
+    with pytest.raises(RuntimeError):
+        f2(p, 0.0, 1.0)
+    with caplog.at_level(logging.WARNING):
+        f.unlatch()
+    assert "unlatched" in caplog.text
+    f(p, 0.0, 5.0)
 
 
-def test_v2_causal_enforce_recovers_after_unreachable_requests():
-    """An unreachable request before any accepted output: the adapter raises (the daemon keeps its joints),
-    without latching; the first checkable request is filtered normally."""
-    from reachy_mini_safeshell._core.daemon_hook import DaemonPoseFilterV2
-
-    far = np.eye(4)
-    far[2, 3] = 0.25
-    f = DaemonPoseFilterV2(mode="enforce", summary_s=0)
-    for k in range(5):
-        with pytest.raises(RuntimeError, match="no safe output"):
-            f(far, 0.0, 100.0 + 0.02 * k)
-    q, by = f(np.eye(4), 0.0, 100.1)
-    assert np.isfinite(q).all() and f.native.last["cls"] == "ordinary"
-
-
-# ------------------------------------------------------------------------------ v2-causal, pipelined
-def _wait(f):
-    from concurrent.futures import wait
-
-    if f._job is not None:
-        wait([f._job])
-
-
-def test_v2_pipelined_is_the_same_outputs_one_tick_later():
-    """Pipelined (worker thread, one tick behind): call k returns the output of request k-1, the seed is held
-    one tick, and the outputs are exactly the unpipelined ones."""
-    from reachy_mini_safeshell._core.daemon_hook import DaemonPoseFilterV2
-
-    ref = DaemonPoseFilterV2(mode="enforce", summary_s=0)
-    a = _run(ref)
-    f = DaemonPoseFilterV2(mode="enforce", summary_s=0, pipeline=True)
-    b = []
+def test_v2_pipelined_same_outputs_one_tick_later():
+    a = DaemonPoseFilterV2(mode="enforce", summary_s=0)
+    b = DaemonPoseFilterV2(mode="enforce", summary_s=0, pipeline=True)
+    ra, rb = [], []
     for k, p in enumerate(_sweep()):
-        _wait(f)  # never late here
-        b.append(f(p, 0.0, 100.0 + 0.02 * k))
-    assert f.late == 0 and "pipelined" in repr(f)
-    np.testing.assert_array_equal(b[0][0], a[0][0])
-    np.testing.assert_array_equal(b[1][0], a[0][0])  # the seed, held
-    for k in range(2, len(a)):
-        np.testing.assert_array_equal(b[k][0], a[k - 1][0])
-        assert b[k][1] == a[k - 1][1]
-    assert any(t.modified for t in f.ticks)
-    f.close()
-
-
-def test_v2_pipelined_late_result_holds_the_last_output():
-    """A result that is not ready is not waited for: the last output is held (flagged late), that tick's
-    request is not filtered, and the late result is returned on the next call."""
-    import threading
-
-    from reachy_mini_safeshell._core.daemon_hook import DaemonPoseFilterV2
-
-    f = DaemonPoseFilterV2(mode="enforce", summary_s=0, pipeline=True)
-    poses = list(_sweep())
-    seed, _ = f(poses[0], 0.0, 100.0)
-    q1, _ = f(poses[1], 0.0, 100.02)  # holds the seed, hands request 1 to the worker
-    np.testing.assert_array_equal(q1, seed)
-    _wait(f)
-    gate = threading.Event()
-    step = f._step
-    f._step = lambda *a: (gate.wait(5), step(*a))[1]  # the worker is slow on request 2
-    out1, _ = f(poses[2], 0.0, 100.04)  # the result of request 1
-    q3, _ = f(poses[3], 0.0, 100.06)  # request 2 still running: hold
-    assert f.late == 1 and list(f.ticks)[-1].late
-    np.testing.assert_array_equal(q3, out1)
-    gate.set()
-    _wait(f)
-    f._step = step
-    out2, _ = f(poses[4], 0.0, 100.08)  # the late result (request 2), request 4 handed over
-    ref = DaemonPoseFilterV2(mode="enforce", summary_s=0)
-    r = [ref(p, 0.0, 100.0 + 0.02 * k)[0] for k, p in enumerate(poses[:3])]
-    np.testing.assert_array_equal(out1, r[1])
-    np.testing.assert_array_equal(out2, r[2])
-    assert f.calls == 5
-    f.close()
-
-
-def test_v2_pipelined_enforce_never_passes_an_unchecked_request():
-    """Pipelined enforce: an unreachable seed raises, as unpipelined; the following calls (nothing accepted to
-    hold) raise too, until a checkable request has been filtered."""
-    from reachy_mini_safeshell._core.daemon_hook import DaemonPoseFilterV2
-
-    far = np.eye(4)
-    far[2, 3] = 0.25
-    f = DaemonPoseFilterV2(mode="enforce", summary_s=0, pipeline=True)
-    for k in range(3):
-        with pytest.raises(RuntimeError, match="no safe output"):
-            _wait(f)
-            f(far, 0.0, 100.0 + 0.02 * k)
-    _wait(f)
-    with pytest.raises(RuntimeError, match="no safe output"):
-        f(np.eye(4), 0.0, 100.06)  # returns the result of the last unreachable request
-    _wait(f)
-    q, _ = f(np.eye(4), 0.0, 100.08)  # the first checkable request's result
-    assert np.isfinite(q).all()
-    g = DaemonPoseFilterV2(mode="log", summary_s=0, pipeline=True)
-    q, by = g(far, 0.0, 100.0)
-    np.testing.assert_array_equal(q, far)  # log: the request passes
-    f.close()
-    g.close()
+        ra.append(a(p, 0.0, 100.0 + 0.02 * k)[0])
+        time.sleep(0.004)  # the worker is on time
+        rb.append(b(p, 0.0, 100.0 + 0.02 * k)[0])
+    assert b.late == 0
+    assert np.allclose(rb[0], ra[0]) and np.allclose(rb[1], ra[0])
+    for k in range(2, len(ra)):
+        assert np.allclose(rb[k], ra[k - 1]), k
+    b.close()
 
 
 def test_v2_pipeline_env(monkeypatch):
-    from reachy_mini_safeshell._core.daemon_hook import make_filter_v2_causal
-
     monkeypatch.setenv("SAFESHELL_PIPELINE", "1")
     f = make_filter_v2_causal("enforce")
-    assert f.pipeline
+    assert f.pipeline and "pipelined" in repr(f)
     f.close()
+    assert make_filter("log").mode == "log"

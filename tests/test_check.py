@@ -1,4 +1,4 @@
-"""Golden tests for the animation checker (A5)."""
+"""The move checker (safeshell-check): verdicts, simulated scenarios, CLI, proposed fix."""
 
 import json
 import os
@@ -21,14 +21,11 @@ except Exception:  # dataset not cached
 
 @pytest.fixture(scope="module")
 def tools():
-    from reachy_mini_safeshell._core import Envelope
-    from reachy_mini_safeshell._core.kinematics import Kinematics
-
-    return Envelope("rim60"), Kinematics()
+    return ck.checker("rim60")
 
 
 def _check(name, tools, **kw):
-    return ck.check(load_move(name), "rim60", env=tools[0], kin=tools[1], **kw)
+    return ck.check(load_move(name), "rim60", tools=tools, **kw)
 
 
 def test_dying1_hits(tools):
@@ -91,5 +88,5 @@ def test_propose_fix_round_trip(tmp_path, capsys):
 def test_fix_of_a_clean_move_is_small(tools):
     # curious1 never nears the shell; the filter only replaces frames that ask for joints beyond the motor limits
     tr = load_move("curious1")
-    poses, by, info = ck.propose_fix(tr, "rim60", env=tools[0], kin=tools[1])
+    poses, by, info = ck.propose_fix(tr, "rim60", tools=tools)
     assert info["max_dev_mm"] < 10 and info["frames_touched"] <= 2 * info["joint_limit_frames"]
