@@ -1017,6 +1017,19 @@ pub fn rod_requirement(cfg: &V2Config, v: &Q6) -> Q6 {
     std::array::from_fn(|i| cfg.rod_static_mm[i] + (cfg.rod_tau_s[i] * (v[i] - cfg.rod_vcap_mm_s[i]).max(0.0)).min(cfg.rod_cap_mm[i]))
 }
 
+/// The gate's slack of a candidate: the smallest of its target, predicted head and predicted rod terms, a NaN
+/// term (unknown) counting as -inf.
+pub fn gate_slack(target: f64, head: f64, rod: f64) -> f64 {
+    let k = |x: f64| if x.is_nan() { f64::NEG_INFINITY } else { x };
+    pymin(pymin(k(target), k(head)), k(rod))
+}
+
+/// Whether the gate accepts a candidate's slack against the floor: a NaN slack or floor rejects, -inf (an unsolved
+/// prediction) rejects whatever the floor.
+pub fn gate_accepts(slack: f64, floor: f64) -> bool {
+    slack >= floor && slack > f64::NEG_INFINITY
+}
+
 /// Ticks past the horizon `h` where the head channel is also predicted (reference tail_ticks).
 pub fn tail_ticks(cfg: &V2Config, h: usize) -> Vec<usize> {
     if !(cfg.tail_step_s > 0.0) {
@@ -1728,7 +1741,7 @@ impl FilterV2 {
         let early = if self.fast { self.early_floor } else { None };
         let st = c.signed_mm - self.cfg.head_target_mm;
         let partial = |ph: f64, pr: f64, worst_pred, worst_rod, c0, head_c1| {
-            let slack = pymin(pymin(st, ph), pr);
+            let slack = gate_slack(st, ph, pr);
             Some(Ev { t: *t, q, head: c.signed_mm, head_w: c.witness_head, head_n: c.normal, rod, pred_head: ph, pred_rod: pr, slack, rod_c0: c0, head_c1, worst_pred, worst_rod })
         };
         if early.is_some_and(|f| st < f) {
@@ -1769,7 +1782,7 @@ impl FilterV2 {
                 }
             }
         }
-        let slack = pymin(pymin(c.signed_mm - self.cfg.head_target_mm, ph), pr);
+        let slack = gate_slack(c.signed_mm - self.cfg.head_target_mm, ph, pr);
         Ok(Some(Ev { t: *t, q, head: c.signed_mm, head_w: c.witness_head, head_n: c.normal, rod, pred_head: ph, pred_rod: pr, slack, rod_c0: c0, head_c1: h1, worst_pred, worst_rod }))
     }
 
@@ -2157,7 +2170,7 @@ impl FilterV2 {
         self.early_floor = None;
         let Some(e) = e? else { return Ok(None) };
         // slack -inf: an unsolved prediction (unknown), rejected whatever the floor
-        if e.slack < floor || e.slack == f64::NEG_INFINITY || !self.segment_ok(prev, &e, floor)? {
+        if !gate_accepts(e.slack, floor) || !self.segment_ok(prev, &e, floor)? {
             return Ok(None);
         }
         Ok(Some(e))
@@ -2190,7 +2203,7 @@ impl FilterV2 {
             };
             if let Some(e) = ev {
                 match self.segment_ok(prev, &e, floor) {
-                    Ok(true) if e.slack >= floor && e.slack > f64::NEG_INFINITY => return Ok((e, if !limited { "ordinary" } else { "shaped" })),
+                    Ok(true) if gate_accepts(e.slack, floor) => return Ok((e, if !limited { "ordinary" } else { "shaped" })),
                     Ok(_) => {}
                     Err(Abort::Budget) => {
                         self.budget_hit = true;
@@ -3463,6 +3476,20 @@ mod tests {
         let r = at(60.0);
         assert!((r[0] - 6.0).abs() < 1e-12 && (r[4] - 8.0).abs() < 1e-12); // 0.15 x 40; rod 5 capped at 8
         assert!(at(1000.0).iter().all(|x| (x - 8.0).abs() < 1e-12));
+    }
+
+    #[test]
+    fn nan_never_passes_the_gate() {
+        let nan = f64::NAN;
+        assert_eq!(gate_slack(1.0, nan, 2.0), f64::NEG_INFINITY);
+        assert_eq!(gate_slack(nan, 1.0, 2.0), f64::NEG_INFINITY);
+        assert_eq!(gate_slack(1.0, 2.0, nan), f64::NEG_INFINITY);
+        assert_eq!(gate_slack(1.0, 0.5, 2.0), 0.5);
+        assert!(!gate_accepts(nan, 0.0));
+        assert!(!gate_accepts(1.0, nan), "a NaN floor rejects");
+        assert!(!gate_accepts(f64::NEG_INFINITY, f64::NEG_INFINITY));
+        assert!(!gate_accepts(gate_slack(5.0, nan, 5.0), -1.0));
+        assert!(gate_accepts(0.0, 0.0) && gate_accepts(-0.5, -1.0) && !gate_accepts(-1.5, -1.0));
     }
 
     #[test]
