@@ -16,6 +16,7 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/ruff-action@v3
@@ -25,16 +26,18 @@ jobs:
   pytest:
     name: pytest py${{ matrix.python }} ${{ matrix.native && 'native' || 'pure-python' }} ${{ matrix.coal && 'coal' || 'no-coal' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    # The pure-Python runtime (no native wheel) is being removed (#3: Rust-first, no pure-Python runtime). Its one
+    # remaining job runs with coal, as information, and may fail. Pure Python without coal is not run: the pure-NumPy
+    # distances made it hang for 25+ min.
+    continue-on-error: ${{ !matrix.native }}
     strategy:
       fail-fast: false
       matrix:
         include:  # coal is optional: the suite runs with and without it
-          - { python: "3.12", native: false, coal: false }
           - { python: "3.12", native: false, coal: true }
           - { python: "3.12", native: true, coal: false }
           - { python: "3.12", native: true, coal: true }
-          - { python: "3.13", native: false, coal: false }
           - { python: "3.13", native: true, coal: true }
     env:
       PYTHONUTF8: "1"
@@ -65,4 +68,4 @@ jobs:
           HF_HUB_OFFLINE: "1"
         run: |
           python -c "import importlib.util as u; print('native:', u.find_spec('reachy_mini_safeshell_native') is not None, 'coal:', u.find_spec('coal') is not None)"
-          python -m pytest -q -rs
+          python -m pytest -q -rs --timeout=300

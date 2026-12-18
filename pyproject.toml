@@ -50,6 +50,7 @@ geometry = [
 dev = [
     "reachy-mini-safeshell[geometry]",
     "pytest",
+    "pytest-timeout",
     "build",
     "twine",
     "maturin>=1.7,<2",
