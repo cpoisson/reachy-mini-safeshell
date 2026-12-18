@@ -1,0 +1,71 @@
+# Lint and the test suite from a checkout, without and with the native extension, on Python 3.12 and 3.13.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.11.6"
+
+  pytest:
+    name: pytest py${{ matrix.python }} ${{ matrix.native && 'native' || 'pure-python' }} ${{ matrix.coal && 'coal' || 'no-coal' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The pure-Python runtime (no native wheel) is being removed (#3: Rust-first, no pure-Python runtime). Its one
+    # remaining job runs with coal, as information, and may fail. Pure Python without coal is not run: the pure-NumPy
+    # distances made it hang for 25+ min.
+    continue-on-error: ${{ !matrix.native }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:  # coal is optional: the suite runs with and without it
+          - { python: "3.12", native: false, coal: true }
+          - { python: "3.12", native: true, coal: false }
+          - { python: "3.12", native: true, coal: true }
+          - { python: "3.13", native: true, coal: true }
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: System libraries for PyGObject (a reachy_mini dependency on Linux)
+        run: sudo apt-get update && sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev${{ matrix.coal && ',coal' || '' }}]"
+      - name: Build and install the native extension
+        if: matrix.native
+        run: |
+          python -m pip install ./native
+          python -c "import reachy_mini_safeshell_native"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-emotions-${{ hashFiles('reachy_mini_safeshell/_core/moves.py') }}
+      - name: Fetch the emotions dataset (pinned revision) into the Hugging Face cache
+        run: python -c "from reachy_mini_safeshell._core.moves import emotions_dir; print(emotions_dir())"
+      - name: pytest
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: |
+          python -c "import importlib.util as u; print('native:', u.find_spec('reachy_mini_safeshell_native') is not None, 'coal:', u.find_spec('coal') is not None)"
+          python -m pytest -q -rs --timeout=300

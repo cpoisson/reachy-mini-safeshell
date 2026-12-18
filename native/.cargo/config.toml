@@ -1,0 +1,7 @@
+# reachy_mini_rust_kinematics also builds as a cdylib (its own Python module). On macOS that link needs the
+# Python symbols resolved at load time, as maturin does for this crate. Linux allows it by default.
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]
+
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]

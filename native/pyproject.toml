@@ -1,0 +1,27 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "reachy-mini-safeshell-native"
+version = "0.1.0"
+description = "Native (Rust, parry3d) head/shell clearance and per-tick safety filter for reachy-mini-safeshell. Community project, not affiliated with or endorsed by Pollen Robotics."
+readme = "README_PYPI.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["numpy"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Source = "https://github.com/cpoisson/reachy-mini-safeshell"
+Issues = "https://github.com/cpoisson/reachy-mini-safeshell/issues"
+
+[tool.maturin]
+module-name = "reachy_mini_safeshell_native"
+# the sdist carries the crate only
+exclude = [{ path = "tests/**/*", format = "sdist" }]
