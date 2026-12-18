@@ -112,6 +112,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install twine && python -m twine check --strict dist/*
+      - name: The licences ship in every distribution (ours and the statically linked crates')
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in dist/*.whl; do python -m zipfile -l "$f" | grep -q "dist-info/licenses/THIRD_PARTY_LICENSES.md" || { echo "::error::$f"; exit 1; }; done
+          for f in dist/*.tar.gz; do tar tzf "$f" | grep -q "/THIRD_PARTY_LICENSES.md$" || { echo "::error::$f"; exit 1; }; done
       - name: No mesh and no study data in the distributions
         shell: bash
         run: |
