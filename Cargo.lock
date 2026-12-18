@@ -868,17 +868,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "reachy_mini_safeshell_native"
-version = "0.1.0"
-dependencies = [
- "nalgebra",
- "numpy",
- "parry3d-f64",
- "pyo3",
- "reachy_mini_rust_kinematics",
-]
-
-[[package]]
 name = "regex"
 version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -912,6 +901,12 @@ name = "robust"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
+
+[[package]]
+name = "roxmltree"
+version = "0.20.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
 name = "rstar"
@@ -952,6 +947,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "96b02de82ddbe1b636e6170c21be622223aea188ef2e139be0a5b219ec215323"
 dependencies = [
  "bytemuck",
+]
+
+[[package]]
+name = "safeshell"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "nalgebra",
+ "parry3d-f64",
+ "reachy_mini_rust_kinematics",
+ "roxmltree",
+ "serde_json",
+]
+
+[[package]]
+name = "safeshell-py"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "numpy",
+ "pyo3",
+ "safeshell",
+ "serde_json",
 ]
 
 [[package]]

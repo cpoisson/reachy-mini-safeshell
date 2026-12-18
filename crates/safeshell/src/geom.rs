@@ -1,4 +1,4 @@
-//! Small pose helpers, the same formulas as `reachy_mini_safeshell/_core/frames.py`.
+//! Small pose helpers (the reference's frames.py formulas).
 //! Poses are 4x4 row-major arrays; angles in radians, lengths in metres.
 
 pub type M4 = [[f64; 4]; 4];
@@ -162,7 +162,7 @@ pub fn pose_delta(ta: &M4, tb: &M4) -> (f64, f64) {
     (dt, (0.5 * norm(&v)).atan2(0.5 * (r[0][0] + r[1][1] + r[2][2] - 1.0)))
 }
 
-/// Closest rotation (polar factor U V^T of the SVD), as the Python filter does for rounded inputs.
+/// Closest rotation (polar factor U V^T of the SVD), as the reference filter does for rounded inputs.
 pub fn orthonormalize(t: &M4) -> M4 {
     let r = rot(t);
     let m = nalgebra::Matrix3::from_fn(|i, j| r[i][j]);

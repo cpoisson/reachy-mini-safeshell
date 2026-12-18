@@ -1,0 +1,16 @@
+[package]
+name = "safeshell"
+description = "Keeps Reachy Mini's head and Stewart rods off its body shell: geometry, kinematics, tracking model, filter v2 and the move checker, in Rust with no Python. Community project, not affiliated with or endorsed by Pollen Robotics."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+include = ["src/**/*", "data/*.json", "Cargo.toml", "README.md"]
+
+[dependencies]
+parry3d-f64 = "0.31"
+# Pollen's IK/FK, called directly (same code as the daemon's AnalyticalKinematics)
+reachy_mini_rust_kinematics = { git = "https://github.com/pollen-robotics/reachy_mini_rust_kinematics", tag = "v1.0.3" }
+nalgebra = "0.32"
+serde_json = "1"
+roxmltree = "0.20"

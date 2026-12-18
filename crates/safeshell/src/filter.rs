@@ -1,8 +1,9 @@
-//! Native port of the reference head/shell filter (`reachy_mini_safeshell/_core/filter.py`, ticket B2a).
+//! Filter v1 (targets only, any geometry profile; the study's `reachy_collision/filter.py`, ticket B2a, is the
+//! reference).
 //!
 //! One call per tick: `Filter::step(request, body_yaw, now)` returns the pose to send. The state (last
-//! accepted output, deviation being released, latch) lives here. The semantics are the Python ones,
-//! candidate by candidate; see docs/filter_b2a.md and native/README.md. Differences:
+//! accepted output, deviation being released, latch) lives here. The semantics are the reference ones,
+//! candidate by candidate (the study's docs/filter_b2a.md). Differences:
 //!
 //! * the margin is a constant (`margin_mm`); the Python `margin_map` hook has no native equivalent;
 //! * a per-tick work budget (`max_queries` narrow-phase calls) and a deadline checked before every
@@ -54,7 +55,9 @@ pub mod flag {
     /// enforce mode, no accepted output to hold (failed seed, or a failure right after a reset): the returned
     /// pose is NaN and must not be sent; the caller keeps its previous command
     pub const NO_SAFE_OUTPUT: u32 = 1024;
-    pub const NAMES: [(u32, &str); 11] = [
+    /// filter v2, enforce: the seed is inside the margins (no output, the next request seeds again)
+    pub const UNSAFE_SEED: u32 = 2048;
+    pub const NAMES: [(u32, &str); 12] = [
         (MODIFIED, "modified"),
         (RATE_LIMITED, "rate_limited"),
         (LIMIT_CLAMPED, "limit_clamped"),
@@ -66,13 +69,14 @@ pub mod flag {
         (LATCHED, "latched"),
         (LOG, "log"),
         (NO_SAFE_OUTPUT, "no_safe_output"),
+        (UNSAFE_SEED, "unsafe_seed"),
     ];
     pub fn names(f: u32) -> Vec<&'static str> {
         NAMES.iter().filter(|(b, _)| f & b != 0).map(|(_, n)| *n).collect()
     }
 }
 
-/// Same fields and defaults as `reachy_mini_safeshell._core.filter.FilterConfig` (minus the Python hooks).
+/// Filter v1's settings (the reference FilterConfig, minus its Python hooks).
 #[derive(Clone, Debug)]
 pub struct Config {
     pub margin_mm: f64,
@@ -100,8 +104,55 @@ pub struct Config {
     /// narrow-phase (GJK/EPA) calls allowed per tick for the candidate search, checked before each clearance
     /// query (a tick makes at most max_queries + 2 x pieces calls); None = unbounded
     pub max_queries: Option<u64>,
-    /// requests tagged with one of these are known-safe (Python `move_allowlist`)
+    /// requests tagged with one of these are known-safe (reference `move_allowlist`)
     pub allow_tags: Vec<String>,
+}
+
+impl Config {
+    /// Applies the keys of a JSON object (the reference FilterConfig's field names; `mode`: "enforce" | "log").
+    pub fn apply(&mut self, m: &serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+        let f = |v: &serde_json::Value, k: &str| v.as_f64().ok_or_else(|| format!("{k}: a number expected"));
+        let u = |v: &serde_json::Value, k: &str| v.as_u64().ok_or_else(|| format!("{k}: an integer expected"));
+        for (k, v) in m {
+            let k = k.as_str();
+            match k {
+                "margin_mm" => self.margin_mm = f(v, k)?,
+                "rate_hz" => self.rate_hz = f(v, k)?,
+                "max_speed_mm_s" => self.max_speed_mm_s = f(v, k)?,
+                "max_speed_deg_s" => self.max_speed_deg_s = f(v, k)?,
+                "max_body_yaw_deg_s" => self.max_body_yaw_deg_s = f(v, k)?,
+                "release_mm_s" => self.release_mm_s = f(v, k)?,
+                "release_deg_s" => self.release_deg_s = f(v, k)?,
+                "release_min_scale" => self.release_min_scale = f(v, k)?,
+                "release_slack_ref_mm" => self.release_slack_ref_mm = f(v, k)?,
+                "grad_iters" => self.grad_iters = u(v, k)? as usize,
+                "pinch_mm" => self.pinch_mm = f(v, k)?,
+                "grad_overshoot_mm" => self.grad_overshoot_mm = f(v, k)?,
+                "bisect_iters" => self.bisect_iters = u(v, k)? as usize,
+                "seg_step_mm" => self.seg_step_mm = f(v, k)?,
+                "seg_max_samples" => self.seg_max_samples = u(v, k)? as usize,
+                "seg_tol_mm" => self.seg_tol_mm = f(v, k)?,
+                "fk_tol_mm" => self.fk_tol_mm = f(v, k)?,
+                "limit_tol_rad" => self.limit_tol_rad = f(v, k)?,
+                "mode" => {
+                    self.enforce = match v.as_str() {
+                        Some("enforce") => true,
+                        Some("log") => false,
+                        _ => return Err("mode must be 'enforce' or 'log'".into()),
+                    }
+                }
+                "deadline_s" => self.deadline_s = if v.is_null() { None } else { Some(f(v, k)?) },
+                "latch_after" => self.latch_after = u(v, k)? as u32,
+                "max_queries" => self.max_queries = if v.is_null() { None } else { Some(u(v, k)?) },
+                "allow_tags" => self.allow_tags = serde_json::from_value(v.clone()).map_err(|_| format!("{k}: a list of names expected"))?,
+                _ => return Err(format!("unknown config key {k}")),
+            }
+        }
+        if self.grad_iters > 64 || self.bisect_iters > 32 || self.seg_max_samples > 4096 {
+            return Err("grad_iters <= 64, bisect_iters <= 32, seg_max_samples <= 4096".into());
+        }
+        Ok(())
+    }
 }
 
 impl Default for Config {
@@ -135,7 +186,7 @@ impl Default for Config {
     }
 }
 
-/// Kinematic data, as `reachy_mini/assets/kinematics_data.json` and `reachy_mini_safeshell/_core/kinematics.py`.
+/// Kinematic data (Pollen's `reachy_mini/assets/kinematics_data.json`, see `assets::Assets::kinematics`).
 pub struct KinParams {
     pub motor_arm_length: f64,
     pub rod_length: f64,
@@ -147,7 +198,7 @@ pub struct KinParams {
     pub max_body_yaw: f64,
 }
 
-pub(crate) struct Kin {
+pub struct Kin {
     k: Kinematics,
     pub(crate) p: KinParams,
 }
@@ -161,7 +212,7 @@ fn from_na4(m: &nalgebra::Matrix4<f64>) -> M4 {
 }
 
 impl Kin {
-    pub(crate) fn new(p: KinParams) -> Self {
+    pub fn new(p: KinParams) -> Self {
         let mut k = Kinematics::new(p.motor_arm_length, p.rod_length);
         for (b, t, s) in &p.branches {
             k.add_branch(nalgebra::Vector3::new(b[0], b[1], b[2]), na4(t), *s);
@@ -170,7 +221,7 @@ impl Kin {
     }
 
     /// 7 joints [body_yaw, stewart_1..6], NaN when unreachable (Kinematics.ik with automatic body yaw).
-    pub(crate) fn ik(&mut self, pose: &M4, body_yaw: f64) -> [f64; 7] {
+    pub fn ik(&mut self, pose: &M4, body_yaw: f64) -> [f64; 7] {
         let mut p = *pose;
         p[2][3] += self.p.head_z_offset;
         let (mr, mb) = (self.p.max_relative_yaw, self.p.max_body_yaw);
@@ -243,7 +294,7 @@ impl Kin {
         std::array::from_fn(|i| j[i].max(self.p.joint_limits[i][0]).min(self.p.joint_limits[i][1]))
     }
 
-    pub(crate) fn within_limits(&self, j: &[f64; 7], tol: f64) -> bool {
+    pub fn within_limits(&self, j: &[f64; 7], tol: f64) -> bool {
         (0..7).all(|i| j[i].is_finite() && j[i] >= self.p.joint_limits[i][0] - tol && j[i] <= self.p.joint_limits[i][1] + tol)
     }
 }
@@ -296,7 +347,7 @@ pub struct TickOut {
     pub error: Option<String>,
 }
 
-/// Context of an allowlist decision (Python TickContext).
+/// Context of an allowlist decision (reference TickContext).
 pub struct AllowCtx<'a> {
     pub pose: &'a M4,
     pub body_yaw: f64,
@@ -320,7 +371,7 @@ pub const REJECTIONS: [&str; 5] = ["non-finite", "joint limits", "fk", "slack", 
 
 pub struct Filter {
     pub core: Core,
-    kin: Kin,
+    pub kin: Kin,
     pub cfg: Config,
     head_r_mm: f64,
     pub state: Option<St>,
@@ -346,6 +397,30 @@ pub struct Filter {
 }
 
 impl Filter {
+    /// Filter v1 on a geometry profile and Pollen's kinematics.
+    pub fn build(assets: &crate::assets::Assets, profile: &crate::assets::Profile, cfg: Config) -> Result<Filter, String> {
+        Ok(Filter::new(profile.core()?, assets.kinematics()?, cfg, profile.head_radius_mm))
+    }
+
+    /// A whole move at its own rate, one step per present frame, seeded on the first request (a move starts where
+    /// the robot is; inside the margin, the slack may then only increase). None for missing frames.
+    pub fn run_move(&mut self, heads: &[M4], body_yaws: &[f64], t: &[f64], missing: Option<&[bool]>, tag: Option<&str>) -> Vec<Option<TickOut>> {
+        let n = heads.len();
+        let ok = |k: usize| missing.is_none_or(|m| !m[k]);
+        let mut d: Vec<f64> = t.windows(2).map(|w| w[1] - w[0]).collect();
+        if !d.is_empty() {
+            d.sort_by(f64::total_cmp);
+            let m = d.len();
+            let med = if m % 2 == 1 { d[m / 2] } else { 0.5 * (d[m / 2 - 1] + d[m / 2]) };
+            self.cfg.rate_hz = 1.0 / med;
+        }
+        let Some(first) = (0..n).find(|&k| ok(k)) else { return vec![None; n] };
+        let b0 = body_yaws[first];
+        let (p0, _, _) = self.reachable_request(&heads[first], b0);
+        self.reset(&p0, b0);
+        (0..n).map(|k| ok(k).then(|| self.step(&heads[k], body_yaws[k], t[k], tag, None))).collect()
+    }
+
     pub fn new(core: Core, kin: KinParams, cfg: Config, head_radius_mm: f64) -> Self {
         let dt = if cfg.rate_hz > 0.0 { 1.0 / cfg.rate_hz } else { 0.0 };
         Filter {
@@ -674,7 +749,7 @@ impl Filter {
         Ok(best)
     }
 
-    /// Candidates in order; the first accepted one wins (Python `_step`, candidate part).
+    /// Candidates in order; the first accepted one wins (reference `_step`, candidate part).
     #[allow(clippy::too_many_arguments)]
     fn search(&mut self, cx: &Ctx, pose: &M4, body_yaw: f64, r: &Eval, releasing: bool) -> Result<Option<(Acc, Cls)>, Abort> {
         let cfg = self.cfg.clone();
@@ -863,7 +938,18 @@ impl Filter {
         if self.state.is_none() {
             let (p, _, _) = self.reachable_request(&pose, body_yaw);
             self.reset(&p, body_yaw);
+            // a seed out of reach or beyond the joint limits is not a checked output
+            let tol = self.cfg.limit_tol_rad;
+            if self.state.is_some_and(|st| !self.kin.within_limits(&st.joints, tol)) {
+                self.state = None;
+            }
             if self.state.is_none() {
+                if self.cfg.enforce {
+                    // nothing checked to send: no output (NaN), the caller keeps its previous command
+                    let mut o = self.passthrough(&[[f64::NAN; 4]; 4], f64::NAN, flag::ERROR | flag::NO_SAFE_OUTPUT, Some("cannot seed".into()));
+                    o.flags &= !flag::LOG;
+                    return o;
+                }
                 return self.passthrough(&pose, body_yaw, flag::ERROR, Some("cannot seed".into()));
             }
         }

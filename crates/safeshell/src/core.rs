@@ -1,30 +1,19 @@
-//! Native head/shell signed clearance for Reachy Mini.
+//! Head/shell signed clearance (parry3d GJK/EPA on convex hulls).
 //!
-//! Geometry (all vertices supplied from Python, loaded once):
+//! Geometry (a `Profile`, built once):
 //! * one convex head hull, expressed in the SDK *head* frame;
 //! * N convex shell pieces, expressed in the *body_down* frame (rotating body).
 //!
-//! A query takes the SDK head pose (world frame, head_z_offset NOT removed is not
-//! needed: the SDK convention of `create_head_pose` is used, i.e. z offset removed)
-//! plus the body yaw, converts it to the rotating-body frame and returns the signed
-//! minimum distance (mm): > 0 separated, < 0 penetration depth (GJK + EPA via
-//! parry's `contact`; plain `distance` would give 0 on overlap).
+//! A query takes the SDK head pose (z offset removed, the convention of `create_head_pose`) in the rotating
+//! body frame and returns the signed minimum distance (mm): > 0 separated, < 0 penetration depth (GJK + EPA
+//! via parry's `contact`; plain `distance` would give 0 on overlap).
 
-use numpy::{PyArray1, PyArray2, PyReadonlyArrayDyn, PyUntypedArrayMethods};
 use parry3d_f64::math::{Matrix, Pose, Rotation, Vector};
 use parry3d_f64::query;
 use parry3d_f64::shape::SupportMap;
 use std::sync::atomic::{AtomicU32, Ordering};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
-pub mod filter;
-pub mod geom;
-mod py_filter;
-mod py_v2;
-pub mod v2;
-
-use geom::M4;
+use crate::geom::{self, M4};
 
 /// Result of one query. Lengths in millimetres, vectors in the body_down frame.
 #[derive(Clone, Copy, Debug)]
@@ -72,7 +61,7 @@ fn lut_cell(d: Vector) -> usize {
 }
 
 impl Hull {
-    fn new(points: &[Vector]) -> Option<Hull> {
+    pub(crate) fn new(points: &[Vector]) -> Option<Hull> {
         let (pts, tris) = parry3d_f64::transformation::try_convex_hull(points).ok()?;
         if pts.len() < 4 || tris.is_empty() {
             return None;
@@ -115,6 +104,12 @@ impl Hull {
             }
         }
         Some(Hull { pts, adj_off, adj, start: AtomicU32::new(0), lut })
+    }
+}
+
+impl Clone for Hull {
+    fn clone(&self) -> Self {
+        Hull { pts: self.pts.clone(), adj_off: self.adj_off.clone(), adj: self.adj.clone(), start: AtomicU32::new(0), lut: self.lut.clone() }
     }
 }
 
@@ -164,6 +159,7 @@ impl Hull {
     }
 }
 
+#[derive(Clone)]
 struct Sphere {
     c: Vector,
     r: f64,
@@ -186,11 +182,35 @@ pub struct Core {
     /// last GJK/EPA normal per shell piece (shell frame, from the head toward the piece): the warm-started
     /// separating direction of the stage-1 bound
     normals: Vec<Option<Vector>>,
+    /// `best_contact`: the per-piece contacts of the last pose queried (a second query on the same pose, e.g.
+    /// the minimum distance then the regional slack, reuses them)
+    cache: Option<(M4, Vec<Option<Option<Contact>>>)>,
 }
 
-use geom::mm4;
+use crate::geom::mm4;
 
-/// A contact in the SDK body frame (z offset removed), as `reachy_mini_safeshell._core.envelope.Contact`.
+impl Clone for Core {
+    fn clone(&self) -> Self {
+        let z = |n: usize| (0..n).map(|_| AtomicU32::new(0)).collect::<Vec<_>>();
+        Core {
+            head: self.head.clone(),
+            head_start: z(self.shell.len()),
+            head_start_c: z(self.shell.len()),
+            head_sphere: self.head_sphere.clone(),
+            shell: self.shell.clone(),
+            shell_sphere: self.shell_sphere.clone(),
+            shell_id: self.shell_id,
+            t_bd0_inv: self.t_bd0_inv,
+            t_bd0: self.t_bd0,
+            z_offset: self.z_offset,
+            calls: 0,
+            normals: vec![None; self.shell.len()],
+            cache: None,
+        }
+    }
+}
+
+/// A contact in the SDK body frame (z offset removed).
 #[derive(Clone, Copy, Debug)]
 pub struct Contact {
     pub signed_mm: f64,
@@ -198,19 +218,17 @@ pub struct Contact {
     pub witness_head: [f64; 3],
     /// unit vector, body frame: translating the head along it increases the clearance
     pub normal: [f64; 3],
+    /// closest point on the shell piece, body frame [m]
+    pub witness_shell: [f64; 3],
+    /// index of the shell piece (-1: unknown, a bound with no witness)
+    pub piece: i64,
 }
 
-fn rpy_to_m4(p: &[f64]) -> M4 {
-    // extrinsic xyz euler: R = Rz(yaw) Ry(pitch) Rx(roll)
-    let (sr, cr) = p[3].sin_cos();
-    let (sp, cp) = p[4].sin_cos();
-    let (sy, cy) = p[5].sin_cos();
-    [
-        [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr, p[0]],
-        [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr, p[1]],
-        [-sp, cp * sr, cp * cr, p[2]],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+impl Contact {
+    /// A distance (or a lower bound of it) with no witness.
+    pub fn bound(signed_mm: f64) -> Contact {
+        Contact { signed_mm, witness_head: [f64::NAN; 3], normal: [f64::NAN; 3], witness_shell: [f64::NAN; 3], piece: -1 }
+    }
 }
 
 fn to_pose(m: &M4) -> Pose {
@@ -253,7 +271,7 @@ impl Core {
         let head_start = (0..shell.len()).map(|_| AtomicU32::new(0)).collect();
         let normals = vec![None; shell.len()];
         let head_start_c = (0..shell.len()).map(|_| AtomicU32::new(0)).collect();
-        Ok(Core { head, head_start, head_start_c, head_sphere, shell, shell_sphere, shell_id: Pose::IDENTITY, t_bd0_inv, t_bd0, z_offset, calls: 0, normals })
+        Ok(Core { head, head_start, head_start_c, head_sphere, shell, shell_sphere, shell_id: Pose::IDENTITY, t_bd0_inv, t_bd0, z_offset, calls: 0, normals, cache: None })
     }
 
     /// GJK/EPA contact between the head at `pose_h` (shell frame) and shell piece `i`, world (shell) frame.
@@ -424,18 +442,36 @@ impl Core {
                 continue;
             }
             rq.swap_remove(r.unwrap());
-            self.calls += 1;
-            let Some(c) = self.contact(&pose_h, i) else { continue };
-            self.normals[i] = Some(c.normal1);
-            let n = -c.normal1;
-            let h = Hit {
-                signed_mm: c.dist * 1e3,
-                witness_head: [c.point1.x * 1e3, c.point1.y * 1e3, c.point1.z * 1e3],
-                witness_shell: [c.point2.x * 1e3, c.point2.y * 1e3, c.point2.z * 1e3],
-                normal: [n.x, n.y, n.z],
-                piece: i as i64,
+            let cached = match &self.cache {
+                Some((m, v)) if m == t_body => v[i],
+                _ => None,
             };
-            let cb = self.to_body(&h);
+            let cb = match cached {
+                Some(c) => c,
+                None => {
+                    self.calls += 1;
+                    let cb = self.contact(&pose_h, i).map(|c| {
+                        self.normals[i] = Some(c.normal1);
+                        let n = -c.normal1;
+                        let h = Hit {
+                            signed_mm: c.dist * 1e3,
+                            witness_head: [c.point1.x * 1e3, c.point1.y * 1e3, c.point1.z * 1e3],
+                            witness_shell: [c.point2.x * 1e3, c.point2.y * 1e3, c.point2.z * 1e3],
+                            normal: [n.x, n.y, n.z],
+                            piece: i as i64,
+                        };
+                        self.to_body(&h)
+                    });
+                    if !matches!(&self.cache, Some((m, _)) if m == t_body) {
+                        self.cache = Some((*t_body, vec![None; self.shell.len()]));
+                    }
+                    if let Some((_, v)) = self.cache.as_mut() {
+                        v[i] = Some(cb);
+                    }
+                    cb
+                }
+            };
+            let Some(cb) = cb else { continue };
             let v = val(&cb);
             if best.as_ref().is_none_or(|b| v < b.0) {
                 best = Some((v, cb));
@@ -483,15 +519,19 @@ impl Core {
     fn to_body(&self, h: &Hit) -> Contact {
         let t = &self.t_bd0;
         let p = [h.witness_head[0] * 1e-3, h.witness_head[1] * 1e-3, h.witness_head[2] * 1e-3];
+        let ps = [h.witness_shell[0] * 1e-3, h.witness_shell[1] * 1e-3, h.witness_shell[2] * 1e-3];
         let mut q = [0.0; 3];
+        let mut qs = [0.0; 3];
         let mut n = [0.0; 3];
         for i in 0..3 {
             q[i] = t[i][0] * p[0] + t[i][1] * p[1] + t[i][2] * p[2] + t[i][3];
+            qs[i] = t[i][0] * ps[0] + t[i][1] * ps[1] + t[i][2] * ps[2] + t[i][3];
             n[i] = t[i][0] * h.normal[0] + t[i][1] * h.normal[1] + t[i][2] * h.normal[2];
         }
         q[2] -= self.z_offset;
+        qs[2] -= self.z_offset;
         let l = geom::norm(&n);
-        Contact { signed_mm: h.signed_mm, witness_head: q, normal: [n[0] / l, n[1] / l, n[2] / l] }
+        Contact { signed_mm: h.signed_mm, witness_head: q, normal: [n[0] / l, n[1] / l, n[2] / l], witness_shell: qs, piece: h.piece }
     }
 
     /// Signed clearance [mm] of a head pose given in the body frame.
@@ -506,7 +546,7 @@ impl Core {
         let h = self.hits(&m, None);
         match h.first() {
             Some(h) => self.to_body(h),
-            None => Contact { signed_mm: f64::NAN, witness_head: [f64::NAN; 3], normal: [f64::NAN; 3] },
+            None => Contact::bound(f64::NAN),
         }
     }
 
@@ -568,103 +608,3 @@ impl Core {
     }
 }
 
-pub(crate) fn parse_m4(a: &[f64]) -> Result<M4, String> {
-    match a.len() {
-        16 => Ok([[a[0], a[1], a[2], a[3]], [a[4], a[5], a[6], a[7]], [a[8], a[9], a[10], a[11]], [0.0, 0.0, 0.0, 1.0]]),
-        6 => Ok(rpy_to_m4(a)),
-        n => Err(format!("pose must be a 4x4 matrix or xyzrpy (6), got {n} values")),
-    }
-}
-
-pub(crate) fn pts3(a: PyReadonlyArrayDyn<f64>) -> PyResult<Vec<[f64; 3]>> {
-    let s: Vec<f64> = a.as_array().iter().copied().collect(); // logical (C) order, any strides
-    if a.shape().len() != 2 || a.shape()[1] != 3 {
-        return Err(PyValueError::new_err("vertices must be (n,3)"));
-    }
-    Ok(s.chunks(3).map(|c| [c[0], c[1], c[2]]).collect())
-}
-
-#[pyclass(name = "Clearance", module = "reachy_mini_safeshell_native")]
-struct PyClearance {
-    core: Core,
-}
-
-type PyHit = (f64, [f64; 3], [f64; 3], [f64; 3], i64);
-fn tup(h: Hit) -> PyHit {
-    (h.signed_mm, h.witness_head, h.witness_shell, h.normal, h.piece)
-}
-
-#[pymethods]
-impl PyClearance {
-    /// head_vertices (n,3) m in the SDK head frame; shell_pieces: list of (n,3) m in the
-    /// body_down frame; t_bd0_inv (4,4): world -> body_down at yaw 0; head_z_offset in m.
-    #[new]
-    #[pyo3(signature = (head_vertices, shell_pieces, t_bd0_inv, head_z_offset=0.177))]
-    fn new(
-        head_vertices: PyReadonlyArrayDyn<f64>,
-        shell_pieces: Vec<PyReadonlyArrayDyn<f64>>,
-        t_bd0_inv: PyReadonlyArrayDyn<f64>,
-        head_z_offset: f64,
-    ) -> PyResult<Self> {
-        let h = pts3(head_vertices)?;
-        let s: Vec<Vec<[f64; 3]>> = shell_pieces.into_iter().map(pts3).collect::<PyResult<_>>()?;
-        let t = parse_m4(&t_bd0_inv.as_array().iter().copied().collect::<Vec<_>>()).map_err(PyValueError::new_err)?;
-        let core = Core::new(&h, &s, t, head_z_offset).map_err(PyValueError::new_err)?;
-        Ok(PyClearance { core })
-    }
-
-    /// clearance(pose, body_yaw=0.0, accept_above_mm=None)
-    /// -> (signed_mm, witness_head_mm, witness_shell_mm, normal, piece_index)
-    #[pyo3(signature = (pose, body_yaw=0.0, accept_above_mm=None))]
-    fn clearance(&self, pose: PyReadonlyArrayDyn<f64>, body_yaw: f64, accept_above_mm: Option<f64>) -> PyResult<PyHit> {
-        let m = parse_m4(&pose.as_array().iter().copied().collect::<Vec<_>>()).map_err(PyValueError::new_err)?;
-        Ok(tup(self.core.clearance(&m, body_yaw, accept_above_mm)))
-    }
-
-    /// poses (N,6) or (N,4,4); body_yaw float or (N,).
-    /// -> (signed_mm (N,), witness_head (N,3), witness_shell (N,3), normal (N,3), piece (N,))
-    #[pyo3(signature = (poses, body_yaw=None, accept_above_mm=None))]
-    #[allow(clippy::type_complexity)]
-    fn clearance_batch<'py>(
-        &self,
-        py: Python<'py>,
-        poses: PyReadonlyArrayDyn<f64>,
-        body_yaw: Option<PyReadonlyArrayDyn<f64>>,
-        accept_above_mm: Option<f64>,
-    ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>, Bound<'py, PyArray1<i64>>)> {
-        let sh = poses.shape().to_vec();
-        let w = match sh.as_slice() {
-            [_, 6] => 6,
-            [_, 4, 4] => 16,
-            _ => return Err(PyValueError::new_err("poses must be (N,6) or (N,4,4)")),
-        };
-        let n = sh[0];
-        let data: Vec<f64> = poses.as_array().iter().copied().collect();
-        let yaws: Vec<f64> = match body_yaw {
-            None => vec![0.0; n],
-            Some(a) => {
-                let s: Vec<f64> = a.as_array().iter().copied().collect();
-                if s.len() == 1 { vec![s[0]; n] } else if s.len() == n { s } else {
-                    return Err(PyValueError::new_err("body_yaw must be scalar or (N,)"));
-                }
-            }
-        };
-        let ms: Vec<M4> = (0..n).map(|i| parse_m4(&data[i * w..(i + 1) * w])).collect::<Result<_, _>>().map_err(PyValueError::new_err)?;
-        let hits: Vec<Hit> = py.allow_threads(|| ms.iter().zip(&yaws).map(|(m, y)| self.core.clearance(m, *y, accept_above_mm)).collect());
-        let d = PyArray1::from_iter(py, hits.iter().map(|h| h.signed_mm));
-        let mk = |f: fn(&Hit) -> [f64; 3]| -> PyResult<Bound<'py, PyArray2<f64>>> {
-            let v: Vec<Vec<f64>> = hits.iter().map(|h| f(h).to_vec()).collect();
-            PyArray2::from_vec2(py, &v).map_err(|e| PyValueError::new_err(e.to_string()))
-        };
-        let p = PyArray1::from_iter(py, hits.iter().map(|h| h.piece));
-        Ok((d, mk(|h| h.witness_head)?, mk(|h| h.witness_shell)?, mk(|h| h.normal)?, p))
-    }
-}
-
-#[pymodule]
-fn reachy_mini_safeshell_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<PyClearance>()?;
-    m.add_class::<py_filter::PyFilter>()?;
-    m.add_class::<py_v2::PyFilterV2>()?;
-    Ok(())
-}
