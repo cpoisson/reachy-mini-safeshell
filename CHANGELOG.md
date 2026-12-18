@@ -15,6 +15,9 @@ First release of the package from its own repository. The code comes from the st
 - Filter v2 synced with the study's main at a3e2639: coupled tracking model, head margin from the approach speed
   per region, rod 5's own rule, shaping smoothing. Python only: the native causal filter (daemon hook) keeps the
   per-motor lag models and the static regional margin until the native port catches up.
+- coal-library is optional (`[coal]` extra), no longer a default dependency: its dependencies need numpy < 2.4.
+  Distances come from the native wheel where a caller can use it, then coal, then the pure-NumPy GJK/EPA.
+  `check()` scans use the native wheel when it is installed.
 - `Trajectory.duration` and `Trajectory.evaluate(t)`, so a protected copy replaces a reachy_mini `Move`.
 - `safeshell.check` stays callable after `import reachy_mini_safeshell.check`.
 - The filter v2 lag models are referenced as `data/...` in `filter_v2_config.json`. `results/...` references still

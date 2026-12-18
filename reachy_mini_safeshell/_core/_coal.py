@@ -1,14 +1,21 @@
 """Distance backend: ``coal`` when it is installed, else a small pure-NumPy stand-in with the same calls.
 
-coal (the hpp-fcl successor, installed from the ``coal-library`` wheel) has no Windows wheels and no wheels
-for Python 3.14. On those platforms ``from ._coal import coal`` returns ``numpy_coal``: the subset of the
+Backend order for distance queries: the native wheel (``reachy-mini-safeshell-native``, parry3d) where a caller
+can use it, then coal, then pure NumPy. The native wheel serves the filters (``SafePoseFilter``, filter v2, the
+daemon hook) and the witness-free head-shell clearances of ``Envelope`` (``Envelope.backend``). This module
+serves everything else: witness points, rods, mesh loading and convex hulls.
+
+coal (the hpp-fcl successor) is optional: ``pip install "reachy-mini-safeshell[coal]"``. It has no Windows
+wheels, no wheels for Python 3.14, and its dependencies need numpy < 2.4. Without it ``from ._coal import coal``
+returns ``numpy_coal``: the subset of the
 coal API this package uses (``MeshLoader``, ``Convex``, ``Sphere``, ``Capsule``, ``Transform3s``,
 ``DistanceRequest``, ``DistanceResult``, ``distance``), implemented with GJK for separated shapes and EPA
 for overlapping ones, on convex hulls from scipy's Qhull. It returns the same signed distance, witness points
 and normal convention as coal (the normal points from the first shape to the second). It is slower than
 coal (about 10x per query); the native wheel (``reachy-mini-safeshell-native``) avoids it on the hot path.
 
-Set ``REACHY_SAFESHELL_BACKEND=numpy`` to force the stand-in (used by the tests).
+Set ``REACHY_SAFESHELL_BACKEND=numpy`` to force the stand-in, or ``coal`` to keep coal; either value also keeps
+``Envelope`` off the native wheel.
 """
 
 from __future__ import annotations

@@ -61,35 +61,37 @@ installed `reachy_mini`, and it stays under Pollen's licence.
 
 ## What it costs
 
-| Platform | Distances | Native wheel | Shell model build |
+| Platform | Native wheel (`[native]`) | coal (`[coal]`, optional) | Shell model build |
 |---|---|---|---|
-| Linux aarch64 (Wireless) and x86_64 | coal | yes | yes |
-| macOS arm64 | coal | yes | yes |
-| Windows x86_64 | pure NumPy, about 25× slower | yes | yes |
-| macOS x86_64 | coal | not built | no CoACD wheel: copy a built cache, or use the coarse fallback |
+| Linux aarch64 (Wireless) and x86_64 | yes | yes | yes |
+| macOS arm64 | yes | yes | yes |
+| Windows x86_64 | yes | no | yes |
+| macOS x86_64 | not built | yes | no CoACD wheel: copy a built cache, or use the coarse fallback |
 
-Python 3.12 and 3.13 are tested in CI. On Python 3.14, which has no coal wheel yet, the pure-NumPy distances are
-used. Windows on arm64 is not supported, because `reachy_mini` does not install there.
+Distances come from the native wheel where a caller can use it, then from coal when it is installed, then from
+a pure-NumPy GJK/EPA (about 10× slower than coal per query). coal is an extra, not a default dependency: its
+dependencies need numpy < 2.4, and pip would downgrade a newer numpy to install it. Python 3.12 and 3.13 are
+tested in CI, with and without coal. Windows on arm64 is not supported, because `reachy_mini` does not install
+there.
 
 **Which filter runs where.** The study's latest filter v2 (study PR #45) is in Python only. The native port
 still has the earlier version until study issue #44, so the two differ:
 
 | Call | Filter | Backend |
 |---|---|---|
-| `check(move)` | None: the clearance of the commanded poses | Python (coal, or pure NumPy) |
+| `check(move)` | None: the clearance of the commanded poses | Python; scans use the native wheel when installed, witness points coal or NumPy |
 | `protect(move)` | Filter v2, latest: coupled tracking model, head margin by approach speed per region, per-rod rules (rod 5 its own), smoothing of the shaping | Python; its distance queries use the native wheel when it is installed |
 | `SafePoseFilter` | Filter v1: commanded targets only | Native wheel, else Python |
 | `daemon_hook.make_filter_v2_causal` | Filter v2, causal, earlier version: per-motor lag models, a static margin per region | Native only |
 
-* **Install:** numpy and scipy, plus `reachy_mini`, which your app already has. coal is installed too, except
-  where it has no wheel. Its dependencies currently need numpy < 2.4, so pip downgrades a newer numpy unless
-  told not to: see [docs/e2e-checklist.md](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/e2e-checklist.md).
-  Without coal, the native wheel and pure NumPy compute the distances. The native wheel is recommended for live
-  targets. Building the shell model once takes 5 to 10 s on a Mac; not yet timed on the robot.
-* **`protect`:** about 6 s for `dying1` (5.7 s long) on an Apple-silicon Mac. The result is cached on disk, so the
-  next call is instant.
-* **`SafePoseFilter`, per tick on an M2 Pro:** about 27 µs median with the native wheel. In pure Python, about
-  0.3 ms median but up to 150 ms on a hard tick, which can miss 50 Hz ticks. Use the native wheel for live
+* **Install:** numpy and scipy, plus `reachy_mini`, which your app already has. Only numpy >= 1.26 and scipy >= 1.11
+  are required, so pip leaves newer versions in place. Install `[native]`; add `[coal]` only where no native wheel exists. Building the
+  shell model once takes 5 to 10 s on a Mac; not yet timed on the robot.
+* **`protect`, on an Apple-silicon Mac:** about 5 s for `dying1` (5.7 s long) with the native wheel. With
+  neither the native wheel nor coal it takes about 130 s. The result is cached on disk, so the next call is
+  instant.
+* **`SafePoseFilter`, per tick on an M2 Pro:** about 27 µs median with the native wheel. In Python with coal, about
+  0.3 ms median but up to 150 ms on a hard tick (slower with pure NumPy), which can miss 50 Hz ticks. Use the native wheel for live
   targets.
 
 ## Integrate it
@@ -101,12 +103,12 @@ check that does not give the expected output. Each step is detailed in
 **1. Install, then build the shell model.**
 
 ```sh
-pip install "reachy-mini-safeshell[geometry,native]"
+pip install "reachy-mini-safeshell[geometry,native]"     # macOS x86_64: "reachy-mini-safeshell[coal]"
 python -m reachy_mini_safeshell.build_geometry           # once per machine and reachy_mini version
 ```
 
 Expected output: a JSON block with `"verified": true`, then the cache path, and exit code 0. On macOS x86_64,
-install without `geometry,native` (neither has wheels there) and copy the cache's `geometry/` directory from
+where neither `geometry` nor `native` has wheels, copy the cache's `geometry/` directory from
 another machine into the user cache directory (`~/Library/Caches/reachy-mini-safeshell` on macOS) or the one
 set by `REACHY_SAFESHELL_CACHE`. Adding the package to an existing
 environment, such as the robot's apps venv, without upgrading anything is covered in
@@ -140,7 +142,7 @@ safeshell-check dying1        # last line "Verdict: hits the model (plain move)"
 python -c "import reachy_mini_safeshell as s; t = s.protect('dying1'); print(t.meta['filter'], t.meta['geometry'], s.check(t).plain_verdict != 'hits the model')"
 # v2 rim60 True
 python -c "import reachy_mini_safeshell as s; print(s.SafePoseFilter().backend)"
-# native   (or "python (coal)" without the native wheel)
+# native   (or "python (coal)" / "python (numpy)" without the native wheel)
 ```
 
 **4. Failure modes.**
@@ -149,7 +151,7 @@ python -c "import reachy_mini_safeshell as s; print(s.SafePoseFilter().backend)"
 |---|---|---|
 | `RuntimeWarning: ... Falling back to geometry='pollen-coarse'`, and `meta['geometry'] == 'pollen-coarse'` | Shell model not built, and the `geometry` extra is missing | Install `[geometry]` and run `build_geometry` |
 | `build_geometry` prints `"verified": false`, exit code 1 | The meshes differ from the reference (another `reachy_mini` version) | Open an issue. `REACHY_SAFESHELL_ALLOW_UNVERIFIED=1` uses the build at your own risk |
-| `SafePoseFilter().backend` starts with `python` | No native wheel | Install `[native]`; otherwise use `protect` offline |
+| `SafePoseFilter().backend` starts with `python` | No native wheel | Install `[native]`; where it has no wheel, add `[coal]` and use `protect` offline |
 | pip cannot resolve `reachy_mini` | The app pins `reachy_mini` ≥ 1.17 | Wait for a checked release; do not force the bound |
 | `check`/`protect` fail to find a move with no network | The emotions library is fetched from Hugging Face the first time | Fetch it once online; then `HF_HUB_OFFLINE=1` works |
 | `safeshell-check` exit code 2 or 3 | 2: unreadable input. 3: only the simulated tracking or wobble hits | Fix the input; for 3, see "Limits" in docs/integration.md |

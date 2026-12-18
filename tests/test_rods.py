@@ -83,7 +83,7 @@ def test_rods_off_is_the_head_shell_model(envs):
 
 def test_rod_check_matches_brute_force(envs):
     """The vectorised broad phase must not skip the closest rod pair."""
-    import coal
+    from reachy_mini_safeshell._core._coal import coal
 
     _, e = envs
     req, res = coal.DistanceRequest(), coal.DistanceResult()

@@ -55,7 +55,7 @@ class Envelope:
     ROD_ROD_SOCKETS = False  # socket-socket pairs: 6 mm spheres around free-rolling discs, too conservative
 
     def __init__(self, geometry: str | GeometryProfile = "pollen-coarse", expect_pin: dict | None = None,
-                 rods: bool = False):
+                 rods: bool = False, native: bool = False):
         from ._coal import coal
 
         self._coal = coal
@@ -76,6 +76,13 @@ class Envelope:
         self._req = coal.DistanceRequest()
         self._res = coal.DistanceResult()
         self.calls = 0  # narrow-phase calls (for cost accounting)
+        # native=True: witness-free head-shell clearances from the native wheel when it is installed (the checker's
+        # scans); the filters keep one backend for all their queries
+        self._nat = _native_clearance(self.profile) if native and not rods else None
+        from ._coal import BACKEND
+
+        # distance backend of the witness-free head-shell queries: native > coal > numpy (``_coal`` docstring)
+        self.backend = "native" if self._nat is not None else BACKEND
         self.rods = None
         if rods:
             from .kinematics import Kinematics
@@ -100,6 +107,9 @@ class Envelope:
         return q
 
     def clearance_body(self, T_body: np.ndarray, witness: bool = True) -> Contact | float:
+        if self._nat is not None and not witness:
+            self.calls += 1
+            return float(self._nat.contact_body(np.ascontiguousarray(T_body, float))[0])
         coal = self._coal
         X = self._head_in_shell(T_body)
         best = (np.inf, None, None, None, "")
@@ -257,3 +267,18 @@ def _rod_shape(coal, c):
     x /= math.sqrt(x @ x)
     y = np.array([z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]])
     return coal.Capsule(c.r, L), coal.Transform3s(np.column_stack([x, y, z]), 0.5 * (c.a + c.b))
+
+
+def _native_clearance(profile):
+    """The native wheel's head-shell query object for a profile (witness-free clearances), or None: no wheel, a
+    profile it cannot take (more than one head piece), or ``REACHY_SAFESHELL_BACKEND`` set to coal or numpy."""
+    import os
+
+    if os.environ.get("REACHY_SAFESHELL_BACKEND", "").lower() in ("coal", "numpy"):
+        return None
+    try:
+        from ._native import build_filter
+
+        return build_filter(profile)
+    except Exception:  # noqa: BLE001 - ImportError without the wheel, ValueError for an unsupported profile
+        return None

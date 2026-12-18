@@ -25,18 +25,19 @@ classifiers = [
 # reachy_mini: the meshes the geometry is built from, the kinematics data and the daemon's IK. Every app has it
 # already. The upper bound is deliberate: the geometry and kinematics are verified for 1.15.1 and 1.16.0
 # (identical files); a new SDK release is checked before the bound moves.
-# coal: GJK/EPA distances. No wheels for Windows or Python 3.14, where a pure-NumPy backend is used instead.
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
     "platformdirs>=3",
     "reachy_mini>=1.15.1,<1.17",
     "reachy_mini_dances_library>=0.2.1,<0.3",
-    "coal-library>=3,<4; sys_platform != 'win32' and python_version < '3.14'",
 ]
 
 [project.optional-dependencies]
 native = ["reachy-mini-safeshell-native==0.1.0"]
+# coal: faster GJK/EPA than the pure-NumPy fallback where the native wheel is not used. Optional: no wheels for
+# Windows or Python 3.14, and its dependencies (cmeel-boost) need numpy < 2.4, so pip would downgrade a newer numpy
+coal = ["coal-library>=3,<4; sys_platform != 'win32' and python_version < '3.14'"]
 # build the rim60 shell pieces locally (python -m reachy_mini_safeshell.build_geometry); coacd has no macOS x86_64 wheel
 geometry = [
     "coacd>=1.0.14,<1.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",

@@ -39,28 +39,17 @@ installed from PyPI, as any user would install it. Commands are run on the robot
 P=/venvs/apps_venv/bin
 $P/pip list --format=freeze > ~/apps_venv_before.txt          # snapshot, and the rollback reference
 $P/pip install -c ~/apps_venv_before.txt "reachy-mini-safeshell[native]==0.1.0"
-```
-
-`-c` pins every package already in the venv to its current version. pip then installs only the two
-packages and the dependencies that are missing (often `scipy`, `coal-library` and its `cmeel-*`/`eigenpy`
-packages). It refuses rather than upgrading or downgrading anything.
-
-**If pip stops with `ResolutionImpossible` because of numpy** (for example: "cmeel-boost ... depends on
-numpy<2.4", when the venv has numpy 2.4 or later), skip `coal-library`. The native wheel computes the
-distances for the filters, and the rest falls back to pure NumPy:
-
-```sh
-$P/pip install -c ~/apps_venv_before.txt --no-deps "reachy-mini-safeshell==0.1.0" "reachy-mini-safeshell-native==0.1.0"
-$P/pip check                     # lists the requirements still missing
-$P/pip install -c ~/apps_venv_before.txt "scipy>=1.11"   # each one listed (scipy, typically), never coal-library
-```
-
-Then check that nothing already present changed:
-
-```sh
 $P/pip list --format=freeze | diff ~/apps_venv_before.txt -     # only ">" lines (additions)
+```
+
+`-c` pins every package already in the venv to its current version. pip installs the two packages and only
+the dependencies that are missing (typically `scipy`), and it refuses rather than changing anything already
+there. numpy is left alone. Do not add the `[coal]` extra here: its dependencies need numpy < 2.4. The native
+wheel does the distance work.
+
+```sh
 $P/python -c "import reachy_mini_safeshell as s; from reachy_mini_safeshell._core._coal import BACKEND; print(s.__version__, s.SafePoseFilter().backend, BACKEND)"
-# 0.1.0 native coal      (or "numpy" in place of "coal" when coal-library was skipped)
+# 0.1.0 native numpy     (numpy: the fallback for the few queries the native wheel does not serve)
 $P/python -c "import reachy_mini_safeshell as s; t = s.protect('dying1'); print(t.meta['filter'], t.meta['geometry'])"
 # v2 rim60               ("pollen-coarse" means the shell model is not in this user's cache: see step 4)
 ```
@@ -85,4 +74,4 @@ note what you see and hear. Risky moves from the study (`dying1`, `dance2`, `dan
 | CPU | The app keeps its loop rate (`top`: no core pinned at 100 % by the app) |
 
 Write the results in study issue #48: each move with its outcome, what stays uncovered, and the installed
-versions (`pip list | grep -i -E "safeshell|coal|numpy|reachy"`).
+versions (`pip list | grep -i -E "safeshell|numpy|scipy|reachy"`).

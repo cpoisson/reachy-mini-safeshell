@@ -23,13 +23,19 @@ jobs:
           version: "0.11.6"
 
   pytest:
-    name: pytest py${{ matrix.python }} ${{ matrix.native && 'native' || 'pure-python' }}
+    name: pytest py${{ matrix.python }} ${{ matrix.native && 'native' || 'pure-python' }} ${{ matrix.coal && 'coal' || 'no-coal' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.13"]
-        native: [false, true]
+        include:  # coal is optional: the suite runs with and without it
+          - { python: "3.12", native: false, coal: false }
+          - { python: "3.12", native: false, coal: true }
+          - { python: "3.12", native: true, coal: false }
+          - { python: "3.12", native: true, coal: true }
+          - { python: "3.13", native: false, coal: false }
+          - { python: "3.13", native: true, coal: true }
     env:
       PYTHONUTF8: "1"
     steps:
@@ -42,7 +48,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev${{ matrix.coal && ',coal' || '' }}]"
       - name: Build and install the native extension
         if: matrix.native
         run: |
@@ -58,5 +64,5 @@ jobs:
         env:
           HF_HUB_OFFLINE: "1"
         run: |
-          python -c "import importlib.util as u; print('native:', u.find_spec('reachy_mini_safeshell_native') is not None)"
+          python -c "import importlib.util as u; print('native:', u.find_spec('reachy_mini_safeshell_native') is not None, 'coal:', u.find_spec('coal') is not None)"
           python -m pytest -q -rs

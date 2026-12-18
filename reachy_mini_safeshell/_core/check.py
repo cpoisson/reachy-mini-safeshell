@@ -193,7 +193,7 @@ class Scenario:
 def check(traj: Trajectory, geometry="rim60", margin=None, anchor=None, wobble=False, allow_retract=False,
           env=None, kin=None) -> dict:
     margin = DEFAULT_MARGIN[geometry] if margin is None else margin
-    env = env or Envelope(geometry)
+    env = env or Envelope(geometry, native=True)
     kin = kin or Kinematics()
     retract = allow_retract and traj.name in KNOWN_SAFE_RETRACT
     floor = RETRACT_ALLOWANCE[geometry] if retract else 0.0
@@ -276,7 +276,7 @@ def propose_fix(traj: Trajectory, geometry="rim60", margin=None, allow_retract=F
     from .offline import run
 
     margin = DEFAULT_MARGIN[geometry] if margin is None else margin
-    env = env or Envelope(geometry)
+    env = env or Envelope(geometry)  # the filter: one backend for all its queries
     kin = kin or Kinematics()
     cfg = FilterConfig(margin_mm=margin)
     if allow_retract and traj.name in KNOWN_SAFE_RETRACT:
@@ -379,7 +379,7 @@ def library_names() -> list[str]:
 
 
 def scan_library(geometry, margin, anchor, wobble, allow_retract, progress=None) -> list[dict]:
-    env, kin = Envelope(geometry), Kinematics()
+    env, kin = Envelope(geometry, native=True), Kinematics()
     rows = []
     for i, spec in enumerate(library_names()):
         from .moves import load_move
@@ -454,11 +454,11 @@ def main(argv=None) -> int:
         return 2
     if a.move.startswith(("emo:", "dance:")):
         traj.name = a.move.split(":", 1)[1]
-    env, kin = Envelope(a.geometry), Kinematics()
+    env, kin = Envelope(a.geometry, native=True), Kinematics()
     r = check(traj, a.geometry, margin, a.anchor, a.wobble, a.allow_retract, env, kin)
     fix = None
     if a.propose_fix:
-        poses, by, info = propose_fix(traj, a.geometry, margin, a.allow_retract, env, kin)
+        poses, by, info = propose_fix(traj, a.geometry, margin, a.allow_retract, None, kin)
         export_dataset(a.propose_fix, traj, poses, by,
                        f"Proposed fix of {traj.name}: B2a filter ({a.geometry}, margin {margin:g} mm) plus smoothing, "
                        "no faster than the original. Review before re-recording.")

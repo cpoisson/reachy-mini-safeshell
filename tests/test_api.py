@@ -1,6 +1,7 @@
 """Public API of the package (D1a): protect, check, SafePoseFilter, the alias package, the distance backends,
 the geometry build verification and the fallback when rim60 is not built."""
 
+import importlib.util
 import os
 import sys
 import warnings
@@ -202,3 +203,21 @@ def test_dataset_name_never_becomes_a_path(tmp_path):
          "set_target_data": [{"head": np.eye(4).tolist(), "antennas": [0, 0], "body_yaw": 0.0}] * 3}
     tr = safeshell.load(d)
     assert victim.read_text() == "keep" and tr.name == str(tmp_path / "victim")
+
+
+def test_checker_scans_use_the_native_wheel_when_installed():
+    """Backend order native > coal > numpy: the checker's witness-free clearances come from the native wheel when it
+    is installed and agree with the coal/NumPy path; the filters' Envelope keeps one backend."""
+    from reachy_mini_safeshell._core._coal import BACKEND
+    from reachy_mini_safeshell._core.envelope import Envelope
+    from reachy_mini_safeshell._core.frames import pose_from_xyzrpy
+
+    has_native = (importlib.util.find_spec("reachy_mini_safeshell_native") is not None
+                  and os.environ.get("REACHY_SAFESHELL_BACKEND", "").lower() not in ("coal", "numpy"))
+    e_nat, e_ref = Envelope("pollen-coarse", native=True), Envelope("pollen-coarse")
+    assert e_ref.backend == BACKEND and e_nat.backend == ("native" if has_native else BACKEND)
+    rng = np.random.default_rng(0)
+    for _ in range(30):
+        T = pose_from_xyzrpy(*rng.uniform(-0.02, 0.02, 3), *rng.uniform(-0.4, 0.4, 3))
+        a, b = e_nat.clearance_body(T, witness=False), e_ref.clearance_body(T, witness=False)
+        assert a == pytest.approx(b, abs=1e-3)
