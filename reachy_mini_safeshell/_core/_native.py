@@ -129,12 +129,21 @@ V2_CAUSAL_DEFAULTS = dict(extrapolate="velocity", speed_window_s=0.5, max_querie
                           bisect_iters=4)
 
 
-def _track_dict(ref):
+def _track_dict(ref, legacy=None):
+    """The per-motor lag model the native port runs. A coupled model (results/tracking_model.json, #42, Python
+    only) falls back to ``legacy`` (the #30 per-motor file of that channel) until the port takes it."""
     from reachy_mini_safeshell._core.filter_v2 import JOINTS, load_track_model
 
     doc = load_track_model(ref)
+    if "coupled" in doc and legacy is not None:
+        doc = load_track_model(legacy)
     return dict(lags=[[float(doc["joints"][j][k]) for k in ("d", "w", "z")] for j in JOINTS[1:]],
                 K=np.asarray(doc["static"]["K"], float).tolist(), b=np.asarray(doc["static"]["b"], float).tolist())
+
+
+# Python-only keys (#42): the head speed rule; the native port keeps the #30 regional bias (head_bias_mm)
+NATIVE_SKIPS = ("head_static_mm", "head_tau_s", "head_cap_mm", "head_vfloor_mm_s", "head_margin_mm", "head_window_s",
+                "head_speed_band_mm")
 
 
 def v2_config_dict(cfg=None, **overrides):
@@ -145,8 +154,8 @@ def v2_config_dict(cfg=None, **overrides):
     d = {}
     for f in fields(cfg):
         v = getattr(cfg, f.name)
-        if f.name in ("track_model", "track_model_rods", "shape_smooth_ticks"):  # the last: Python only (#30)
-            continue
+        if f.name in ("track_model", "track_model_rods", "shape_smooth_ticks") or f.name in NATIVE_SKIPS:
+            continue  # shape_smooth_ticks (#30) and the head speed rule (#42): Python only
         if f.name.startswith("rod_") and f.name not in ("rod_window_s",):
             v = cfg.rod_param(f.name).tolist()
         elif f.name == "head_bias_mm":
@@ -163,7 +172,7 @@ def build_v2(cfg=None, causal=False, **overrides):
 
     ``causal=True`` adds the causal defaults (V2_CAUSAL_DEFAULTS: velocity extrapolation, 400-query budget,
     enforce); ``overrides`` replace any config key."""
-    from reachy_mini_safeshell._core.filter_v2 import V2Config
+    from reachy_mini_safeshell._core.filter_v2 import MODEL_PATH, ROD_MODEL_PATH, V2Config
     from reachy_mini_safeshell._core.geometry import HEAD_Z_OFFSET, T_BD0
     from reachy_mini_safeshell._core.rod_lip import lip_table
     from reachy_mini_safeshell._core.rods import StewartRods
@@ -181,5 +190,5 @@ def build_v2(cfg=None, causal=False, **overrides):
     rod = dict(t_motor=np.array(rods.geo.T_motor, float), head_ball=np.asarray(rods.head_ball_sdk, float),
                t_bd0_inv=np.linalg.inv(T_BD0), z_offset=float(HEAD_Z_OFFSET))
     return rcn.FilterV2(head, shell, np.linalg.inv(p.T_bd0), p.head_radius_m() * 1e3, kinematics_data(),
-                        np.ascontiguousarray(lip_table(), float), rod, _track_dict(cfg.track_model),
-                        _track_dict(cfg.track_model_rods), d)
+                        np.ascontiguousarray(lip_table(), float), rod, _track_dict(cfg.track_model, MODEL_PATH),
+                        _track_dict(cfg.track_model_rods, ROD_MODEL_PATH), d)

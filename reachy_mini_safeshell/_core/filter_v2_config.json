@@ -1,6 +1,13 @@
 {
- "_doc": "Tunable parameters of filter v2, shared by the Python filter (reachy_mini_safeshell._core.filter_v2.V2Config) and the native port (reachy_mini_safeshell_native.FilterV2 through reachy_mini_safeshell._core._native.build_v2). Edit and rerun: no rebuild. Per-rod lists are rods 1..6 (a scalar applies to all six). Head biases: azimuth of the head witness in the body frame [deg, 0 = front, 90 = left] -> mm added to head_target_mm on predicted poses. Rod rule per rod: need c >= rod_static_mm + min(rod_cap_mm, rod_tau_s * (v - rod_vcap_mm_s)) + rod_margin_mm, v the approach speed toward the lip. horizon_s: the gate checks the predicted head and rod poses at every tick up to horizon_s, then (head) every tail_step_s up to tail_s (the fitted step responses peak 0.22-0.33 s after a step) and at steady state. track_model*: lag model (per motor dead time d [s], natural frequency w [rad/s], damping z; static offset K, b), a path relative to the reachy_mini_safeshell._core package directory or an inline object of the same form as data/overshoot_model.json. shape_smooth_ticks: the head shaping envelope is widened by this many ticks on each side and averaged (0: off); Python only, dropped from the native config (#30).",
+ "_doc": "Tunable parameters of filter v2, shared by the Python filter (reachy_mini_safeshell._core.filter_v2.V2Config) and the native port (reachy_mini_safeshell_native.FilterV2 through reachy_mini_safeshell._core._native.build_v2). Edit and rerun: no rebuild. Per-rod lists are rods 1..6 (a scalar applies to all six). Head rule on predicted poses (#42, Python): per region (azimuth of the head witness in the body frame [deg, 0 = front, 90 = left], 45-degree sectors blended over +-7.5 deg), need clearance >= head_static_mm + min(head_cap_mm, head_tau_s * (v - head_vfloor_mm_s)) + head_margin_mm, v the head's approach speed toward the shell (largest closing speed of the predicted minimum clearance over head_window_s, within head_speed_band_mm), calibrated by tools/head_rule_calibrate.py in the study. head_bias_mm: the static regional bias of #30 (need >= head_target_mm + bias), kept for the native port until it takes the speed rule. head_target_mm: the margin on commanded poses. Rod rule per rod: need c >= rod_static_mm + min(rod_cap_mm, rod_tau_s * (v - rod_vcap_mm_s)) + rod_margin_mm, v the approach speed toward the lip. horizon_s: the gate checks the predicted head and rod poses at every tick up to horizon_s, then (head) every tail_step_s up to tail_s (the fitted step responses peak 0.22-0.33 s after a step) and at steady state. track_model*: tracking model, a path relative to the reachy_mini_safeshell/_core package directory or an inline object: the coupled form of data/tracking_model.json (tools/tracking_model.py in the study, #42; Python) or the per-motor lag form of data/overshoot_model.json (per motor dead time d [s], natural frequency w [rad/s], damping z; static offset K, b). The native port reads the per-motor form: for a coupled file it falls back to data/overshoot_model.json (head) and data/overshoot_model_rods.json (rods). shape_smooth_ticks: the head shaping envelope is widened by this many ticks on each side and averaged (0: off); Python only, dropped from the native config (#30).",
  "head_target_mm": 3.0,
+ "head_static_mm": {"0": 0.0, "45": 1.1, "90": 1.1, "135": 4.21, "180": 0.02, "225": 3.98, "270": 2.35, "315": 2.35},
+ "head_tau_s": {"0": 0.06, "45": 0.08, "90": 0.08, "135": 0.08, "180": 0.045, "225": 0.0, "270": 0.045, "315": 0.045},
+ "head_cap_mm": {"0": 6.0, "45": 2.0, "90": 2.0, "135": 8.0, "180": 8.0, "225": 2.0, "270": 2.0, "315": 2.0},
+ "head_vfloor_mm_s": 25.0,
+ "head_margin_mm": 0.3,
+ "head_window_s": 0.1,
+ "head_speed_band_mm": 15.0,
  "head_bias_mm": {"0": 2.6, "45": 6.5, "90": 3.0, "135": 6.7, "180": 5.6, "225": 5.6, "270": 3.0, "315": 3.0},
  "rod_static_mm": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
  "rod_vcap_mm_s": [20.0, 20.0, 20.0, 20.0, 0.0, 20.0],
@@ -17,6 +24,6 @@
  "preview_s": 0.14,
  "release_s": 0.14,
  "shape_smooth_ticks": 2,
- "track_model": "data/overshoot_model.json",
- "track_model_rods": "data/overshoot_model_rods.json"
+ "track_model": "data/tracking_model.json",
+ "track_model_rods": "data/tracking_model.json"
 }

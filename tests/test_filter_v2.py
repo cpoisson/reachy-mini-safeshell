@@ -37,6 +37,58 @@ class Tracking(unittest.TestCase):
         np.testing.assert_allclose(xyzrpy_from_pose(P), xyzrpy_from_pose(whole["poses"][k + 1]), atol=1e-3)  # FK precision
 
 
+class CoupledTracking(unittest.TestCase):
+    def test_step_response_matches_the_fitting_simulation(self):
+        from reachy_mini_safeshell._core.filter_v2 import coupled_step_response, load_track_model
+        from _tracking_sim import simulate
+
+        c = load_track_model("data/tracking_model.json")["coupled"]
+        A, B, d = (np.asarray(c[k], float) for k in ("A", "B", "d"))
+        G = coupled_step_response(A, B, d, 0.01, 60)
+        u = np.zeros((60, 1, 6))
+        u[1:, 0, 2] = 1.0  # a step of stewart_3 at the first sample
+        ref = simulate(u, np.zeros((1, 6)), A, B, d)[:, 0]
+        # simulate() ramps the input over one sample: within a few percent of the exact held step
+        self.assertLess(np.max(np.abs(G[:, 2, :59].T - ref[1:])), 0.05)
+        np.testing.assert_allclose(G[:, :, -1], np.eye(6), atol=0.03)  # settles on the target
+        self.assertGreater(np.max(np.abs(G[[0, 1, 3, 4, 5], 2])), 0.01)  # the motors are coupled
+
+    def test_filter_runs_on_the_coupled_model(self):
+        self.assertTrue(F.track.coupled and F.track_rods.coupled)
+        q = np.array([0.6, -0.6, 0.6, -0.6, 0.6, -0.6])
+        pred = F.track.predict(np.tile(q, (F.track.M, 1)), q)
+        np.testing.assert_allclose(pred, np.tile(F.track.static(q[None]), (len(pred), 1)), atol=1e-9)
+
+    def test_native_keeps_the_per_motor_models(self):
+        try:
+            from reachy_mini_safeshell._core import _native
+        except ImportError:
+            self.skipTest("native extension not installed")
+        from reachy_mini_safeshell._core.filter_v2 import MODEL_PATH, V2Config
+
+        d = _native._track_dict("data/tracking_model.json", MODEL_PATH)
+        self.assertEqual(len(d["lags"]), 6)
+        keys = _native.v2_config_dict(V2Config())
+        self.assertIn("head_bias_mm", keys)
+        self.assertFalse(set(_native.NATIVE_SKIPS) & set(keys))
+
+
+class HeadSpeedRule(unittest.TestCase):
+    def test_slow_approach_needs_less_than_a_fast_one(self):
+        for az in (0.0, 45.0, 180.0, 315.0):
+            slow, fast = float(F.head_need(az, 5.0)), float(F.head_need(az, 150.0))
+            self.assertGreaterEqual(fast, slow)
+            self.assertAlmostEqual(slow, F.cfg.head_static_mm[az])
+        self.assertGreater(float(F.head_need(45.0, 150.0)), float(F.head_need(45.0, 5.0)))
+
+    def test_speeds_count_only_near_the_shell(self):
+        t = np.arange(12) * 0.02
+        c = np.r_[np.full(6, 40.0), np.linspace(10.0, 4.0, 6)]  # 6 mm in 0.1 s near the shell: 60 mm/s
+        v = F.head_speeds(t, c)
+        self.assertEqual(float(v[:7].max()), 0.0)  # far, and the jump into the band
+        self.assertAlmostEqual(float(v[-1]), 60.0, delta=1.0)
+
+
 class RodLip(unittest.TestCase):
     def test_table_and_neutral(self):
         from reachy_mini_safeshell._core.rod_lip import ROWS, lip_table
@@ -94,7 +146,8 @@ class Filter(unittest.TestCase):
         self.assertGreater(np.nanmin(out["rod"]), 0.5)
         self.assertGreaterEqual(np.nanmin(out["rod_gate"]), -0.1)  # the filter's own
         y = lambda key: np.ptp([xyzrpy_from_pose(getattr(t, key))[1] for t in ticks])  # noqa: E731
-        self.assertGreater(y("body_pose") / y("request_body_pose"), 0.85)  # y amplitude mostly kept (0.89)
+        # y amplitude mostly kept: 0.83 with the coupled tracking model (#42), which predicts the lateral overshoot
+        self.assertGreater(y("body_pose") / y("request_body_pose"), 0.80)
 
     def test_retract_pose_reaches_and_stays_down(self):
         _, ticks = self.run_move("waiting")

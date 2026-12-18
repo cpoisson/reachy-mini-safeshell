@@ -1,6 +1,7 @@
 """Native filter v2: full-mode parity with the Python filter v2, the causal mode's invariants (slack, speed,
 rod rule), deadline and budget fail-safes, and the shared parameter file. Needs the emotions dataset in the HF
 cache (HF_HUB_OFFLINE=1)."""
+import dataclasses
 import json
 import math
 import os
@@ -18,6 +19,19 @@ from reachy_mini_safeshell._core.frames import pose_delta, world_to_body  # noqa
 from reachy_mini_safeshell._core.moves import load_move  # noqa: E402
 
 TOL_MM, TOL_DEG = 0.1, 0.1
+
+
+def native_equivalent(base=None, **kw):
+    """The Python filter v2 configured as the native port runs it until the port takes the #42 changes (study
+    #44): per-motor lag models, the #30 static regional head bias (head_target_mm + head_bias_mm, no speed term) and
+    no shaping smoothing. The default Python filter (coupled tracking model, head speed rule) differs from native."""
+    base = base or V2Config()
+    zero = {a: 0.0 for a in base.head_bias_mm}
+    d = dict(track_model="data/overshoot_model.json", track_model_rods="data/overshoot_model_rods.json",
+             head_static_mm={a: base.head_target_mm + b for a, b in base.head_bias_mm.items()}, head_tau_s=zero,
+             head_cap_mm=dict(zero), head_margin_mm=0.0, shape_smooth_ticks=0)
+    d.update(kw)
+    return dataclasses.replace(base, **d)
 PARITY = ["fear1", "helpful1", "side_to_side_sway", "waiting", "lonely1"]
 
 
@@ -39,8 +53,7 @@ def _causal(name, **kw):
 @pytest.mark.parametrize("name", PARITY)
 def test_full_mode_matches_python(name):
     m = load_move(name)
-    # the head shaping smoothing (shape_smooth_ticks) is Python only: the native port matches the Python filter without it
-    _, py = filter_move(m, V2Config(rate_hz=_rate(m), shape_smooth_ticks=0))
+    _, py = filter_move(m, native_equivalent(rate_hz=_rate(m)))
     nf = build_v2(V2Config(rate_hz=_rate(m)))
     r = nf.run(np.asarray(m.head, float), [float(x) for x in m.body_yaw], m.name)
     for k, a in enumerate(py):
@@ -52,8 +65,8 @@ def test_full_mode_matches_python(name):
 
 def test_prediction_and_rod_rule_match_python_per_rod():
     """predict_move (lag model, FK, regional head slack, per-rod rule with different parameters per rod)."""
-    cfg = V2Config(rod_tau_s=(0.15, 0.1, 0.2, 0.25, 0.12, 0.15), rod_margin_mm=(0.3, 0.3, 0.5, 0.5, 0.8, 0.3),
-                   rod_cap_mm=(8, 8, 9, 9, 10, 8), rod_vcap_mm_s=(20, 20, 15, 15, 10, 20))
+    cfg = native_equivalent(rod_tau_s=(0.15, 0.1, 0.2, 0.25, 0.12, 0.15), rod_margin_mm=(0.3, 0.3, 0.5, 0.5, 0.8, 0.3),
+                            rod_cap_mm=(8, 8, 9, 9, 10, 8), rod_vcap_mm_s=(20, 20, 15, 15, 10, 20))
     m = load_move("dance2")
     f = FilterV2(cfg)
     body = [world_to_body(np.asarray(h, float), float(b)) for h, b in zip(m.head, m.body_yaw)][:400]
@@ -153,7 +166,7 @@ def test_parameter_file_is_shared(tmp_path):
     p.write_text(json.dumps(src))
     cfg = V2Config.from_file(p)
     assert cfg.head_bias_mm[45.0] == 7.5 and cfg.rod_param("rod_margin_mm")[4] == 1.5
-    f = FilterV2(cfg)
+    f = FilterV2(native_equivalent(cfg))  # the bias is the native head rule; Python reads it as its static need
     nf = build_v2(cfg)
     w = np.array([math.cos(math.radians(45)), math.sin(math.radians(45)), 0.0])
     assert f.bias(w) == pytest.approx(7.5)
@@ -243,11 +256,12 @@ def test_enforce_seed_failure_returns_no_pose():
     np.testing.assert_allclose(pose, far)
 
 
-def _unsolvable_track():
+def _unsolvable_track(ref=None):
     from reachy_mini_safeshell._core.filter_v2 import load_track_model
 
-    doc = json.loads(json.dumps(load_track_model(V2Config().track_model)))
-    doc["static"]["b"] = [2.0] * 6  # +2 rad on every predicted joint: no FK solution
+    doc = json.loads(json.dumps(load_track_model(ref or V2Config().track_model)))
+    static = doc["coupled"]["static"] if "coupled" in doc else doc["static"]
+    static["b"] = [2.0] * 6  # +2 rad on every predicted joint: no FK solution
     return doc
 
 
@@ -260,8 +274,8 @@ def test_unsolved_prediction_rejects_python_and_native():
     e = py._evaluate(T, np.tile(q, (py.track.M, 1)), False)
     assert e.pred_head == -math.inf and e.pred_rod == -math.inf and e.slack == -math.inf
     m = load_move("yes1")
-    nf = build_v2(V2Config(rate_hz=_rate(m), track_model=_unsolvable_track(), track_model_rods=_unsolvable_track()),
-                  causal=True)
+    legacy = _unsolvable_track("data/overshoot_model.json")  # the per-motor form the native port reads
+    nf = build_v2(V2Config(rate_hz=_rate(m), track_model=legacy, track_model_rods=legacy), causal=True)
     out = []
     for k in range(40):
         nf.step(np.asarray(m.head[k], float), 0.0, float(m.t[k]), m.name)
