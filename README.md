@@ -1,5 +1,7 @@
 # reachy-mini-safeshell
 
+![Reachy Mini with a turquoise highlight along the gap between its tilted head and body shell](docs/assets/reachy-mini-safeshell.png)
+
 **Community project, not affiliated with or endorsed by Pollen Robotics.**
 
 Keeps Reachy Mini's head and Stewart rods from hitting or scraping its body shell, while every animation keeps its
