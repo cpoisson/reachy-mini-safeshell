@@ -37,6 +37,29 @@ class Trajectory:
     def __len__(self):
         return len(self.t)
 
+    # the reachy_mini ``Move`` interface (``duration``, ``evaluate``), so a protected copy can replace the move an
+    # app evaluates per tick (package addition, not in the study)
+    @property
+    def duration(self) -> float:
+        return float(self.t[-1]) if len(self.t) else 0.0
+
+    def evaluate(self, t: float):
+        """(head pose 4x4, antennas (2,) or None, body yaw) at time t [s], interpolated between the frames (linear
+        translation, geodesic rotation); held before the first and after the last frame."""
+        from .frames import interpolate
+
+        k = int(np.clip(np.searchsorted(self.t, t, side="right") - 1, 0, len(self.t) - 1))
+        j = min(k + 1, len(self.t) - 1)
+        span = float(self.t[j] - self.t[k])
+        u = float(np.clip((t - self.t[k]) / span, 0.0, 1.0)) if span > 0 else 0.0
+        head = interpolate(np.asarray(self.head[k], float), np.asarray(self.head[j], float), u)
+        by = float(self.body_yaw[k] + u * (self.body_yaw[j] - self.body_yaw[k]))
+        a0 = self.antennas[k] if k < len(self.antennas) else None
+        a1 = self.antennas[j] if j < len(self.antennas) else None
+        ant = None if a0 is None else np.asarray(a0, float) if a1 is None else (
+            (1 - u) * np.asarray(a0, float) + u * np.asarray(a1, float))
+        return head, ant, by
+
 
 @lru_cache(maxsize=1)
 def emotions_dir() -> str:

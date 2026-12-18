@@ -32,6 +32,29 @@ def cache(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_check_stays_callable_after_importing_the_cli_module():
+    import reachy_mini_safeshell.check  # noqa: F401
+
+    assert callable(safeshell.check) and hasattr(safeshell.check, "main")
+    _dataset()
+    assert safeshell.check("curious1").verdict == "OK"
+
+
+def test_trajectory_is_a_reachy_mini_move():
+    """A protected copy can replace a Move an app evaluates per tick: duration and evaluate(t)."""
+    t = np.array([0.0, 0.02, 0.04])
+    head = np.array([np.eye(4)] * 3)
+    head[1, 2, 3] = 0.01
+    tr = safeshell.Trajectory("m", "sdk", t, head, np.array([0.0, 0.1, 0.2]), [[0.0, 0.0], [0.2, -0.2], None])
+    assert tr.duration == pytest.approx(0.04)
+    h, a, b = tr.evaluate(0.01)
+    assert h[2, 3] == pytest.approx(0.005) and b == pytest.approx(0.05) and np.allclose(a, [0.1, -0.1])
+    h, a, b = tr.evaluate(1.0)  # held after the end
+    assert np.allclose(h, head[2]) and b == pytest.approx(0.2) and a is None
+    assert np.allclose(tr.evaluate(-1.0)[0], head[0])
+    assert len(safeshell.load(tr)) == 3
+
+
 def test_alias_exports():
     for n in ("protect", "check", "SafePoseFilter", "play", "to_dataset", "load", "Verdict", "Trajectory"):
         assert hasattr(safeshell, n), n
