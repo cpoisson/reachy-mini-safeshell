@@ -1,7 +1,6 @@
 # Integrating reachy-mini-safeshell into an app
 
-For a developer, or their coding agent, adding the package to a Reachy Mini app. The short version is in the
-README, under "Integrate it". This page covers the choices and limits behind it.
+Start with [installation](../README.md#install). This guide covers how to check, correct and play motion from an app.
 
 ## Choose the pattern
 
@@ -41,6 +40,18 @@ replace the move an app evaluates in its own control loop.
 * `f.last` holds the tick's class (`ordinary`, `shaped`, `projected`, `bisected`, `held`, `allowed`, `fallback`),
   the slack in mm and the flags. Log it while testing.
 
+## Verify your setup
+
+```sh
+safeshell-check curious1   # OK, exit 0
+safeshell-check dying1     # hits the model, exit 1
+```
+
+- `GeometryNotBuilt`: run the [one-time build](../README.md#install) as the user running the app. Expect `"verified": true`. If verification fails, check the SDK version; no coarser model is used as a fallback.
+- If CoACD has no wheel for your platform, copy the `geometry/` cache from a machine that built it from the same SDK meshes. On macOS the default cache is `~/Library/Caches/reachy-mini-safeshell`.
+- An import error can mean there is no wheel for your platform. Published wheel targets are Linux x86_64/aarch64, macOS arm64 and Windows x86_64. Building SafeShell from source requires Rust; there is no pure-Python fallback.
+- The emotions library is downloaded from Hugging Face the first time you use a library move. Fetch the moves before going offline, or load a local file instead.
+
 ## Settings
 
 | Variable | Effect |
@@ -60,5 +71,6 @@ replace the move an app evaluates in its own control loop.
   shell or hold; they never speed the move up.
 * The margins (3 mm on targets for rim60, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
   blocks with filter v1) and the tracking model come from runs on one robot. See the study for the evidence.
-* The rim60 shell model is required: a missing build raises `GeometryNotBuilt` with the build command; it never
-  falls back to another model.
+* An app filter only sees the targets your app sends through it. The daemon can add offsets later, and joint-space commands bypass this path entirely.
+
+See the [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) for measurements and the proposed daemon integration.
