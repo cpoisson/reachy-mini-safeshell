@@ -2,6 +2,12 @@
 
 ## 2026-12-18
 
+- Rust-first (#3): decision 0001; README and the crate README with "what has run where"; integration.md and the
+  prompt for SafePoseFilter as filter v2 causal (the move name as `tag`, `NoSafeOutput`, protected copies, one
+  install line, no re-lock of reachy_mini); daemon-hook.md (gaps, measured reseeds, latch, never run on the
+  robot); e2e-checklist.md and publishing.md for one project and the 0.1.0a1 pre-release from a tag on main;
+  development.md for the crates and parity from the study.
+
 - coal made optional (`[coal]` extra): README cost table and install lines, e2e-checklist.md install without the
   coal workaround (#1).
 

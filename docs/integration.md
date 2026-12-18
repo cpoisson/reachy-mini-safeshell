@@ -8,7 +8,7 @@ README, under "Integrate it". This page covers the choices and limits behind it.
 | How the app moves the head | Use | Why |
 |---|---|---|
 | Plays library moves or its own recorded or dataset moves | `protect(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Filter v2 sees the whole move, predicts the motors' lag and overshoot, and checks the Stewart rods. The result is cached |
-| Builds targets live (tracking, generated motion, teleoperation, sliders) | `SafePoseFilter().step(pose, body_yaw)` before every `set_target` | One call per tick. Filter v1 checks targets only |
+| Builds targets live (tracking, generated motion, teleoperation, sliders) | `SafePoseFilter().step(pose, body_yaw, tag)` before every `set_target` | One call per tick. Filter v2, causal: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
 | Ships moves to other people | `check(move)` in tests or CI, `protect` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
 | Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `protect` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
 
@@ -20,14 +20,26 @@ replace the move an app evaluates in its own control loop.
 
 ## Live targets
 
-* Seed the filter with the current pose: call `f.reset(head_pose, body_yaw)` when the app starts and after any
-  motion that did not go through the filter, such as `goto_target` or a joint-space command.
-* Send the returned body yaw too. The filter resolves the automatic body yaw the same way the daemon's IK does.
-* `f.last` holds the tick's class (`ordinary`, `releasing`, `projecting`, `penetrating`, `fallback`) and the
-  slack in mm. Log it while testing.
-* Pass `tag="sleep"` (or the move's name) during retract moves. The filter then lets the head rest gently on the
-  shell instead of stopping it short.
-* Use the native wheel. The Python fallback has the same behaviour, but a hard tick can take 150 ms.
+* `SafePoseFilter()` is filter v2 in its causal mode (rim60). `SafePoseFilter(filter="v1", geometry=...)` is the
+  targets-only filter on any profile.
+* Pass the move's name as `tag` on every tick. Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`,
+  `toc-toc-toc`) are then followed down to the shell gently instead of being held at the margin.
+* Send the returned pose and body yaw, and store them wherever the app remembers "the last commanded pose". The
+  filter resolves the automatic body yaw the same way the daemon's IK does.
+* `step` returns an output the filter accepted, or the last one (held). When it has none, it raises
+  `NoSafeOutput`: keep the previous command. That happens when the first target is inside the margins or out of
+  reach, or after a latch. A target is never passed through unchecked, except in `mode="log"` (it only reports)
+  and for `protected=True` targets (below).
+* After motion that did not go through the filter (`goto_target`, a joint-space command), call
+  `f.reset(measured_head_pose, body_yaw)`: the filter continues from where the head is. Without a measured pose,
+  `f.reset()` makes the next target seed, accepted only outside the margins.
+* Repeated failures (deadline, error) latch the filter: it holds until `f.unlatch()`, which logs a warning. A
+  reset does not clear a latch.
+* A protected copy (`protect`) was filtered with the whole move known. Pass its frames with `protected=True`, or
+  play it with `play(traj, mini, safe_filter=f)`, which does it: they are not filtered a second time, and the next
+  live target continues from the last one.
+* `f.last` holds the tick's class (`ordinary`, `shaped`, `projected`, `bisected`, `held`, `allowed`, `fallback`),
+  the slack in mm and the flags. Log it while testing.
 
 ## Settings
 
@@ -35,7 +47,8 @@ replace the move an app evaluates in its own control loop.
 |---|---|
 | `REACHY_SAFESHELL_CACHE` | Cache directory (default: the platform's user cache, `reachy-mini-safeshell`). Everything in it can be deleted |
 | `REACHY_SAFESHELL_ALLOW_UNVERIFIED=1` | Use a shell-model build that failed verification. At your own risk |
-| `SAFESHELL_V2_CONFIG` | Another filter v2 parameter file (default: the shipped `filter_v2_config.json`) |
+| `SAFESHELL_V2_CONFIG` | Another filter v2 parameter file (default: the shipped `reachy_mini_safeshell/data/filter_v2_config.json`) |
+| `REACHY_SAFESHELL_AUTO_BUILD=1` | Build the shell model on first use when it is missing (needs the `geometry` extra in that environment) |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
 
 ## Limits
@@ -45,5 +58,7 @@ replace the move an app evaluates in its own control loop.
   move's amplitude near the shell, or use the daemon hook.
 * `protect` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
   shell or hold; they never speed the move up.
-* The margins (3 mm for rim60, 5 mm for Pollen's coarse blocks) and the lag models come from runs on one robot.
-  See the study for the evidence.
+* The margins (3 mm on targets for rim60, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
+  blocks with filter v1) and the tracking model come from runs on one robot. See the study for the evidence.
+* The rim60 shell model is required: a missing build raises `GeometryNotBuilt` with the build command; it never
+  falls back to another model.
