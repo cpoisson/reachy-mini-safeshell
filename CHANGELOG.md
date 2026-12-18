@@ -1,6 +1,40 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0a1 (unreleased)
+
+The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in one distribution.
+
+- One distribution, `reachy-mini-safeshell`, with the Rust extension (`reachy_mini_safeshell._native`, abi3 wheels
+  for Linux x86_64/aarch64, macOS arm64, Windows x86_64). The `reachy-mini-safeshell-native` distribution and the
+  `[native]` and `[coal]` extras are gone; numpy is the only scientific dependency (scipy and coal are no longer
+  needed). An unsupported platform fails at import with the list of wheels.
+- The Rust crate `safeshell` (crates/safeshell) is the product, usable without Python: geometry (STL meshes,
+  hulls, the rim band, the rod geometry read from the installed reachy_mini), filters v1 and v2, the checker, the
+  daemon-hook logic. The Python filters, GJK/EPA fallbacks and lag models are removed from the package; the Python
+  reference filter lives in the study.
+- Filter v2 in Rust is the study's latest (#41, #44): the coupled 9-parameter tracking model, the per-region head
+  approach-speed rule, rod 5's own rule, shape_smooth_ticks, everything read from the shared parameter file
+  (shipped with the crate and the package). Saturating the targets at the joint limits before the tracking model is
+  ported but off by default (`saturate_targets`): see decision 0001.
+- `SafePoseFilter` is filter v2 in its causal mode (rim60); `filter="v1"` keeps the targets-only filter. Pass the
+  move's name as `tag` so that retract moves rest on the shell. It raises `NoSafeOutput` when it has nothing
+  checked to send; `reset(measured_pose)` continues from a measured pose; `unlatch()` is explicit and logged;
+  `protected=True` targets (a protected copy) are not filtered twice, and `play(..., safe_filter=f)` does it.
+- Enforce semantics (app filter and daemon hook): a seed inside the margins after the projections is never
+  accepted; after a gap in the calls the filter carries on from its last output, or reseeds from a measured pose,
+  never silently from the request; a latch is cleared only by `unlatch()`; filter v1's seed out of reach gives no
+  output. The pipelined daemon-hook mode runs on a Rust worker thread.
+- A missing rim60 shell model raises `GeometryNotBuilt` with the build command
+  (`uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry`); there is no
+  silent fallback to Pollen's coarse blocks (`REACHY_SAFESHELL_AUTO_BUILD=1` builds on first use).
+- `Envelope` keeps the head-shell queries; its `rods=True` option (rod capsules against the shell) is removed.
+- `safeshell-bench --full` times the full mode.
+- The wheel and the sdist ship `THIRD_PARTY_LICENSES.md`, the licences of the statically linked crates (Pollen's
+  kinematics crate, parry3d, nalgebra, PyO3, ...).
+- The gate rejects a NaN slack or floor; a NaN term of a candidate counts as -inf.
+- Publishing: one trusted publisher; publish only from a `v*` tag on `main`; the publish action is pinned.
+
+## Bootstrap (not published)
 
 First release of the package from its own repository. The code comes from the study repository
 (cpoisson/reachy_mini_collisions_study), whose own pre-release history stays there.

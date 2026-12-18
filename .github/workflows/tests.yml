@@ -1,4 +1,4 @@
-# Lint and the test suite from a checkout, without and with the native extension, on Python 3.12 and 3.13.
+# Lint, the Rust tests (cargo) and the Python tests (pytest, on the built extension), Python 3.12 and 3.13.
 name: tests
 
 on:
@@ -22,23 +22,16 @@ jobs:
       - uses: astral-sh/ruff-action@v3
         with:
           version: "0.11.6"
+      - run: cargo clippy -p safeshell --release -- -D clippy::correctness
 
-  pytest:
-    name: pytest py${{ matrix.python }} ${{ matrix.native && 'native' || 'pure-python' }} ${{ matrix.coal && 'coal' || 'no-coal' }}
+  test:
+    name: test py${{ matrix.python }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    # The pure-Python runtime (no native wheel) is being removed (#3: Rust-first, no pure-Python runtime). Its one
-    # remaining job runs with coal, as information, and may fail. Pure Python without coal is not run: the pure-NumPy
-    # distances made it hang for 25+ min.
-    continue-on-error: ${{ !matrix.native }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:  # coal is optional: the suite runs with and without it
-          - { python: "3.12", native: false, coal: true }
-          - { python: "3.12", native: true, coal: false }
-          - { python: "3.12", native: true, coal: true }
-          - { python: "3.13", native: true, coal: true }
+        python: ["3.12", "3.13"]
     env:
       PYTHONUTF8: "1"
     steps:
@@ -46,17 +39,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - uses: Swatinem/rust-cache@v2
       - name: System libraries for PyGObject (a reachy_mini dependency on Linux)
         run: sudo apt-get update && sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config
-      - name: Install
+      - name: Install (builds the Rust extension)
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev${{ matrix.coal && ',coal' || '' }}]"
-      - name: Build and install the native extension
-        if: matrix.native
+          python -m pip install -e ".[dev]"
+          python -c "import reachy_mini_safeshell._native as n; print('extension', n.__version__)"
+      - name: Build the rim60 shell model (the one-time setup step)
+        run: safeshell-build-geometry
+      - name: cargo test (Rust unit tests, and the robot-geometry tests on the installed reachy_mini and rim60)
+        if: matrix.python == '3.12'
         run: |
-          python -m pip install ./native
-          python -c "import reachy_mini_safeshell_native"
+          export PYO3_PYTHON="$(which python)"
+          export SAFESHELL_TEST_REACHY_MINI="$(python -c 'from reachy_mini_safeshell._core._cache import reachy_mini_dir; print(reachy_mini_dir())')"
+          export SAFESHELL_TEST_RIM60="$(python -c 'from reachy_mini_safeshell._core.build_geometry import rim60_pieces_dir; print(rim60_pieces_dir())')"
+          export SAFESHELL_TEST_REQUIRE_ASSETS=1
+          cargo test -p safeshell --release
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
@@ -66,6 +66,4 @@ jobs:
       - name: pytest
         env:
           HF_HUB_OFFLINE: "1"
-        run: |
-          python -c "import importlib.util as u; print('native:', u.find_spec('reachy_mini_safeshell_native') is not None, 'coal:', u.find_spec('coal') is not None)"
-          python -m pytest -q -rs --timeout=300
+        run: python -m pytest -q -rs --timeout=300

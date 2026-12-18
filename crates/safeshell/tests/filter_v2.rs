@@ -1,0 +1,267 @@
+//! Filter v2 on the robot's geometry (fixtures: tests/common/mod.rs): the reference's predictions and safety
+//! verdicts (golden vectors of the study's Python), the cascades' conservativeness, the causal mode's fail-safe,
+//! deadline, latch and seed semantics.
+mod common;
+use common::*;
+use safeshell::config::V2Config;
+use safeshell::filter::flag;
+use safeshell::geom::*;
+use safeshell::v2::{xyzrpy, pose6, FilterV2};
+
+fn golden() -> serde_json::Value {
+    serde_json::from_str(include_str!("data/golden_v2.json")).unwrap()
+}
+
+fn cfg(json: &str) -> V2Config {
+    let mut c = V2Config::shipped().unwrap();
+    c.apply_json(json, None).unwrap();
+    c
+}
+
+fn opt(v: &serde_json::Value) -> f64 {
+    v.as_f64().unwrap_or(f64::NAN)
+}
+
+/// (min head-rule slack, min rod criterion) of a body-pose sequence, with the filter's own prediction (the rod
+/// contact criterion of the study: c < min(8, 0.1 (v - 20))).
+fn safety(f: &mut FilterV2, body: &[M4]) -> (f64, f64) {
+    let p = f.predict_move(body).unwrap();
+    let hr = p.head_rule.iter().copied().filter(|x| x.is_finite()).fold(f64::INFINITY, f64::min);
+    let rod = p.rod_c.iter().zip(&p.rod_v).flat_map(|(c, v)| (0..6).map(move |i| c[i] - (0.1 * (v[i] - 20.0).max(0.0)).min(8.0))).filter(|x| x.is_finite()).fold(f64::INFINITY, f64::min);
+    (hr, rod)
+}
+
+/// Tolerances of the comparison with the reference: the golden vectors were computed on the study's reference rim60
+/// pieces; a rim60 built on another machine (CoACD) agrees with them within the build's probe tolerance (0.5 mm).
+/// SAFESHELL_TEST_RIM60 pointing to the reference pieces (`geometry/shell_rim_60` of the study) with
+/// SAFESHELL_TEST_STRICT=1 checks at 0.05 mm.
+fn tol() -> (f64, f64, f64) {
+    if std::env::var("SAFESHELL_TEST_STRICT").is_ok_and(|v| v == "1") { (0.05, 2.5, 0.1) } else { (0.5, 25.0, 2.0) }
+}
+
+#[test]
+fn predictions_match_the_reference() {
+    let Some((a, p)) = fixtures() else { return };
+    let g = golden();
+    let (t_mm, t_v, t_rule) = tol();
+    // the reference does not saturate the targets at the joint limits: compared without
+    let mut f = FilterV2::build(&a, &p, cfg(r#"{"saturate_targets": false}"#)).unwrap();
+    let mut worst = [0.0f64; 4];
+    for (name, m) in risky_moves() {
+        let w = &g["moves"][name];
+        assert_eq!(w["n"].as_u64().unwrap() as usize, m.len(), "{name}: the synthetic move differs from the study's");
+        let pm = f.predict_move(&m).unwrap();
+        let (mut rule, mut rule_py) = (f64::INFINITY, f64::INFINITY);
+        for k in 0..m.len() {
+            for (i, (got, want)) in [(pm.head[k], &w["head"][k]), (pm.head_v[k], &w["head_v"][k])].into_iter().enumerate() {
+                let want = opt(want);
+                assert_eq!(got.is_finite(), want.is_finite(), "{name} {k}");
+                if got.is_finite() {
+                    worst[i] = worst[i].max((got - want).abs());
+                }
+            }
+            rule = rule.min(pm.head_rule[k]);
+            rule_py = rule_py.min(opt(&w["head_rule"][k]));
+            for r in 0..6 {
+                let want = opt(&w["rod_c"][k][r]);
+                assert_eq!(pm.rod_c[k][r].is_finite(), want.is_finite());
+                if want.is_finite() {
+                    worst[3] = worst[3].max((pm.rod_c[k][r] - want).abs());
+                }
+            }
+        }
+        worst[2] = worst[2].max((rule - rule_py).abs());
+    }
+    eprintln!("max |Rust - Python|: head {:.1e} mm, head speed {:.1e} mm/s, min head rule per move {:.1e} mm, rod {:.1e} mm", worst[0], worst[1], worst[2], worst[3]);
+    // the rods do not depend on the shell pieces: exact up to the kinematics' round-off
+    assert!(worst[3] < 0.05, "rods: {worst:?}");
+    assert!(worst[0] < t_mm && worst[1] < t_v && worst[2] < t_rule, "{worst:?}");
+}
+
+#[test]
+fn full_mode_keeps_the_references_verdicts() {
+    let Some((a, p)) = fixtures() else { return };
+    let g = golden();
+    for sat in [false, true] {
+        let c = cfg(&format!(r#"{{"saturate_targets": {sat}}}"#));
+        let mut f = FilterV2::build(&a, &p, c).unwrap();
+        for (name, m) in risky_moves() {
+            let (ticks, _) = f.run(&m, &vec![0.0; m.len()], Some(name)).unwrap();
+            let body: Vec<M4> = ticks.iter().map(|t| t.body_pose).collect();
+            let (hr, rod) = safety(&mut f, &body);
+            let s = &g["moves"][name]["safety"];
+            let (whr, wrod) = (s["head_rule"].as_f64().unwrap(), s["rod"].as_f64().unwrap());
+            eprintln!("{name} saturate {sat}: head rule {hr:+.2} (py {whr:+.2}), rod {rod:+.2} (py {wrod:+.2})");
+            assert_eq!(hr < 0.0, s["head_contact"].as_bool().unwrap(), "{name}: head verdict");
+            assert_eq!(rod < 0.0, s["rod_contact"].as_bool().unwrap(), "{name}: rod verdict");
+            let t = tol().0;
+            assert!(hr >= whr.min(0.0) - t && rod >= wrod.min(0.0) - 0.1, "{name}");
+            let tgt = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
+            assert!(tgt >= f.cfg.head_target_mm - 0.05, "{name}: target clearance {tgt}");
+        }
+    }
+}
+
+/// Poses around the risky moves (perturbed by up to 12 mm / 12 deg), body frame.
+fn sample_poses(n_per: usize) -> Vec<M4> {
+    let mut s = 0x2545F4914F6CDD1Du64;
+    let mut rnd = || {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        (s >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+    };
+    let mut out = vec![];
+    for (_, m) in risky_moves() {
+        for t in m.iter().step_by((m.len() / n_per).max(1)) {
+            let x = xyzrpy(t);
+            out.push(pose6(&std::array::from_fn(|i| x[i] + rnd() * if i < 3 { 0.012 } else { 12f64.to_radians() })));
+        }
+    }
+    out
+}
+
+#[test]
+fn cascades_are_conservative_and_exact() {
+    let Some((a, p)) = fixtures() else { return };
+    let mut f = FilterV2::build(&a, &p, V2Config::shipped().unwrap()).unwrap();
+    let (mut n, mut bad, mut inexact, mut rod_bad) = (0, 0, 0, 0);
+    for t in sample_poses(60) {
+        let d = f.core.distance_body(&t);
+        if d > 40.0 {
+            continue;
+        }
+        if f.core.lower_bound_body(&t, f64::INFINITY) > d + 1e-9 {
+            eprintln!("distance bound {} > {d}", f.core.lower_bound_body(&t, f64::INFINITY));
+            bad += 1;
+        }
+        for v in [0.0, 30.0, 60.0, 120.0, 400.0, 2000.0] {
+            n += 1;
+            let exact = f.regional(&t, v).unwrap().1;
+            if f.regional_lower_bound(&t, v) > exact + 1e-9 {
+                eprintln!("regional bound {} > {exact} at v {v}, distance {d}", f.regional_lower_bound(&t, v));
+                let cs = f.core.contacts_body(&t, 30.0);
+                for c in &cs {
+                    let az = c.witness_head[1].atan2(c.witness_head[0]).to_degrees().rem_euclid(360.0);
+                    let b = f.debug_piece_bounds(&t, v).into_iter().find(|x| x.0 as i64 == c.piece).unwrap();
+                    eprintln!("  piece {} d {:.3} az {:.1} need {:.3} -> {:.3} | lb {:.3} dabs {:.3} needmax {:.3} -> {:.3}", c.piece, c.signed_mm, az, f.rule.need(az, v), c.signed_mm - f.rule.need(az, v), b.1, b.2, b.3, b.1 - b.3);
+                }
+                bad += 1;
+            }
+            if (f.regional_cascade(&t, v) - exact).abs() > 1e-9 {
+                inexact += 1;
+            }
+        }
+        if let Some((lb, causal, exact)) = f.rod_stage1_check(&t, None) {
+            for r in 0..6 {
+                if lb[r] > causal[r] + 1e-9 || (exact[r] < 15.0 && (causal[r] - exact[r]).abs() > 1e-9) {
+                    rod_bad += 1;
+                }
+            }
+        }
+    }
+    eprintln!("{n} head bounds checked");
+    assert!(n > 1000);
+    assert_eq!((bad, inexact, rod_bad), (0, 0, 0), "violations: bound above the value, cascade value differs, rod bound");
+}
+
+fn causal(json: &str) -> Option<FilterV2> {
+    let (a, p) = fixtures()?;
+    let mut c = V2Config::shipped().unwrap().causal();
+    c.apply_json(json, None).unwrap();
+    Some(FilterV2::build(&a, &p, c).unwrap())
+}
+
+#[test]
+fn causal_keeps_the_margins_from_a_safe_start() {
+    let Some(mut f) = causal("{}") else { return };
+    for (name, m) in risky_moves() {
+        f.reset();
+        for (k, h) in m.iter().enumerate() {
+            let o = f.step(h, 0.0, k as f64 * 0.02, Some(name));
+            assert!(o.error.is_none() && o.flags & flag::NO_SAFE_OUTPUT == 0, "{name} {k}: {:?}", o.error);
+            // an accepted output keeps the margins; a hold (the last output, predicted held) may read slightly below
+            if o.cls != "held" {
+                assert!(o.slack >= -1e-9, "{name} {k}: {} slack {}", o.cls, o.slack);
+            }
+            assert!(o.target_head >= f.cfg.head_target_mm - 1e-6);
+        }
+    }
+}
+
+#[test]
+fn deadline_holds_then_latches_and_only_unlatch_clears() {
+    let Some(mut f) = causal("{}") else { return };
+    let m = &risky_moves()[0].1;
+    let first = f.step(&m[0], 0.0, 0.0, None); // seeding is not under the deadline budget only for queries
+    assert!(first.flags & flag::NO_SAFE_OUTPUT == 0);
+    f.cfg.deadline_s = Some(1e-9);
+    for k in 1..=3 {
+        let o = f.step(&m[k * 10], 0.0, k as f64 * 0.02, None);
+        assert!(o.flags & flag::DEADLINE != 0 || o.flags & flag::LATCHED != 0, "{k}");
+        assert_eq!(o.pose, first.pose, "a failed tick holds the last accepted output");
+    }
+    assert!(f.latched);
+    f.cfg.deadline_s = None;
+    let o = f.step(&m[40], 0.0, 1.0, None);
+    assert!(o.flags & flag::LATCHED != 0 && o.pose == first.pose);
+    f.reset(); // a reset does not clear the latch: nothing to hold any more, no output
+    assert!(f.latched);
+    let o = f.step(&m[40], 0.0, 1.02, None);
+    assert!(o.flags & flag::NO_SAFE_OUTPUT != 0 && o.pose[0][0].is_nan());
+    f.unlatch();
+    let o = f.step(&m[0], 0.0, 1.04, None);
+    assert!(!f.latched && o.flags & flag::NO_SAFE_OUTPUT == 0 && o.pose[0][0].is_finite());
+}
+
+#[test]
+fn seed_inside_the_margins_gives_no_output() {
+    // without projections the seed stays where the request is: inside the margins, never accepted
+    let Some(mut f) = causal(r#"{"proj_iters": 0}"#) else { return };
+    let deep = pose(0.0, 0.0, -20.0, 0.0, 40.0, 0.0);
+    assert!(f.core.distance_body(&deep) < f.cfg.head_target_mm, "the request must be inside the margin");
+    let o = f.step(&deep, 0.0, 0.0, None);
+    assert!(o.flags & flag::NO_SAFE_OUTPUT != 0 && o.flags & flag::UNSAFE_SEED != 0 && o.pose[0][0].is_nan(), "{:?}", flag::names(o.flags));
+    assert!(!f.latched && !f.has_output());
+    // a safe request then seeds
+    let o = f.step(&eye(), 0.0, 0.02, None);
+    assert!(o.flags & flag::NO_SAFE_OUTPUT == 0 && f.has_output());
+    // with projections, an accepted seed is always outside the margins
+    let Some(mut g) = causal("{}") else { return };
+    let o = g.step(&deep, 0.0, 0.0, None);
+    assert!(o.flags & flag::NO_SAFE_OUTPUT != 0 || o.slack >= 0.0);
+}
+
+#[test]
+fn seeding_from_a_measured_pose_continues_from_it() {
+    let Some(mut f) = causal("{}") else { return };
+    let measured = pose(0.0, 0.0, -5.0, 0.0, 10.0, 0.0);
+    f.seed_measured(&measured, 0.0).unwrap();
+    assert!(f.has_output());
+    // a far request: the output moves from the measured pose at the release rate, not to the request
+    let o = f.step(&pose(0.0, 0.0, 10.0, 0.0, -20.0, 0.0), 0.0, 0.0, None);
+    let (dl, da) = pose_delta(&measured, &o.pose);
+    assert!(dl * 1e3 <= 25.0 * 0.02 * 1.2 + 1e-6 && da.to_degrees() <= 30.0 * 0.02 * 1.2 + 1e-6, "{dl} {da}");
+}
+
+#[test]
+fn log_mode_passes_the_request_and_budget_holds_are_checked() {
+    let Some(mut f) = causal(r#"{"mode": "log"}"#) else { return };
+    let m = &risky_moves()[0].1;
+    for (k, h) in m.iter().enumerate().step_by(5) {
+        let o = f.step(h, 0.0, k as f64 * 0.02, None);
+        assert!(o.flags & flag::LOG != 0 && o.pose == orthonormalize(h));
+    }
+    let Some(mut f) = causal(r#"{"max_queries": 3}"#) else { return };
+    let mut prev: Option<M4> = None;
+    for (k, h) in m.iter().enumerate() {
+        let o = f.step(h, 0.0, k as f64 * 0.02, None);
+        assert!(o.pose[0][0].is_finite());
+        if o.cls == "held" || o.cls == "fallback" {
+            assert_eq!(Some(o.pose), prev.or(Some(o.pose)), "{k}: a hold is the last output");
+        } else {
+            assert!(o.slack >= -1e-9, "{k}: accepted with slack {}", o.slack);
+        }
+        prev = Some(o.pose);
+    }
+}

@@ -1,7 +1,11 @@
-"""Build the ``rim60`` shell pieces from the meshes of the installed ``reachy_mini`` package.
+"""Build the ``rim60`` shell pieces from the meshes of the installed ``reachy_mini`` package (once per machine).
 
-    python -m reachy_mini_safeshell.build_geometry          # or: python -m reachy_mini_safeshell._core.build_geometry
-    python -m reachy_mini_safeshell.build_geometry --force  # rebuild
+    uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry   # a throw-away tool env
+    safeshell-build-geometry --force                                         # rebuild (with the geometry extra)
+
+The build is a setup step, not part of the runtime: the filters and the checker (Rust) read the pieces from the
+user cache. It stays Python tooling (docs/decisions/0001-rust-first.md): CoACD and trimesh's mesh repair have no
+Rust equivalent, and the result is verified against the study's reference instead of being reproduced bit for bit.
 
 No mesh is shipped with this package. The refined shell model (ticket A1b of the study,
 ``geometry/README.md`` there) is rebuilt on the user's machine from Pollen's visual shell ``body_top_3dprint.stl``:
@@ -9,9 +13,9 @@ the shell is made watertight, cut 65 mm above the shell origin, decomposed with 
 seed 0) and every piece is replaced by its convex hull. The pieces go to the user cache directory. The exact
 head hull needs no build: it is computed from the head meshes at load time.
 
-The build needs the ``geometry`` extra (``pip install "reachy-mini-safeshell[geometry]"``: coacd, trimesh,
-mapbox-earcut) and takes 5-10 s. CoACD has no wheel for macOS x86_64; there, copy a cache directory built
-on another machine, or use ``geometry="pollen-coarse"``.
+The build needs the ``geometry`` extra (coacd, trimesh, mapbox-earcut; keep it out of an app's dependencies: run
+the tool with ``uvx`` as above, or from a separate environment) and takes 5-10 s. CoACD has no wheel for macOS
+x86_64; there, copy a cache directory built on another machine. ``REACHY_SAFESHELL_CACHE`` sets the cache directory.
 
 **Verification.** CoACD's output depends on its version and on the triangulation of the cut, so a rebuild
 does not give the study's pieces byte for byte. Two checks are run instead and stored in ``build.json``:
@@ -47,21 +51,28 @@ SHELL_MESH = "body_top_3dprint.stl"
 T_SHELL_XYZ, T_SHELL_RPY = [0, 0, 0.195], [5.72119e-18, 0, -3.14159]  # body_top_3dprint visual origin
 
 
+BUILD_COMMAND = 'uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry'
+# set to 1 to build the pieces on first use (needs the geometry extra in this environment)
+AUTO_BUILD_ENV = "REACHY_SAFESHELL_AUTO_BUILD"
+
+
 class GeometryNotBuilt(RuntimeError):
-    """The rim60 pieces are not in the cache and cannot be built here."""
+    """The rim60 pieces are not in the cache (or not verified)."""
 
 
 def reference() -> dict:
-    return json.loads(resources.files("reachy_mini_safeshell._core").joinpath("data/rim60_reference.json").read_text())
+    return json.loads(resources.files("reachy_mini_safeshell").joinpath("data/rim60_reference.json").read_text())
 
 
 def _sha(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def source_hashes() -> dict:
-    from .geometry import HEAD_PARTS
+HEAD_PARTS = ["head_front_3dprint", "head_back_3dprint", "head_mic_3dprint", "glasses_dolder_3dprint",
+              "antenna_holder_l_3dprint", "antenna_holder_r_3dprint", "lens_cap_d30_3dprint", "lens_cap_d40_3dprint"]
 
+
+def source_hashes() -> dict:
     a = reachy_mini_assets()
     return {n: _sha(a / n) for n in [SHELL_MESH] + [f"{h}.stl" for h in HEAD_PARTS]}
 
@@ -113,16 +124,13 @@ def _band(z_low: float):
 
 def probe_clearances(pieces_dir: Path, probes: list | None = None) -> np.ndarray:
     """Clearance [mm] of the rim60 model built from ``pieces_dir`` at the probe poses (body frame)."""
-    from .envelope import Envelope
+    from ._cache import reachy_mini_dir
+    from ._ext import native
     from .frames import pose_from_xyzrpy
-    from .geometry import GeometryProfile, _finish, _load_convex, exact_head_hull
 
     probes = probes if probes is not None else reference()["probes"]
-    files = sorted(Path(pieces_dir).glob("piece_*.stl"))
-    shell = [_load_convex(str(f), np.eye(4), f.stem) for f in files]
-    prof = _finish(GeometryProfile(name="rim60-candidate", head=[exact_head_hull()], shell=shell))
-    env = Envelope(prof)
-    return np.array([env.clearance_body(pose_from_xyzrpy(*p["pose"]), witness=False) for p in probes])
+    g = native.Geometry.rim60(str(reachy_mini_dir()), str(pieces_dir))
+    return np.asarray(g.distances_body(np.array([pose_from_xyzrpy(*p["pose"]) for p in probes], float)))
 
 
 def verify(pieces_dir: Path) -> dict:
@@ -151,9 +159,8 @@ def build(force: bool = False, quiet: bool = False) -> Path:
         import trimesh
     except ImportError as e:
         raise GeometryNotBuilt(
-            "building the rim60 geometry needs the 'geometry' extra: pip install \"reachy-mini-safeshell[geometry]\" "
-            f"({e}). CoACD has no wheel for macOS x86_64; there, copy a cache built elsewhere or use "
-            "geometry='pollen-coarse'.") from e
+            f"building the rim60 geometry needs the 'geometry' extra ({e}); run: {BUILD_COMMAND}. CoACD has no wheel "
+            "for macOS x86_64; there, copy a cache built elsewhere.") from e
     say = (lambda *a: None) if quiet else (lambda *a: print(*a, file=sys.stderr))
     say(f"reachy-mini-safeshell: building the rim60 shell pieces from the reachy_mini meshes into {out} ...")
     t0 = time.time()
@@ -195,15 +202,19 @@ def build(force: bool = False, quiet: bool = False) -> Path:
     return out
 
 
-def rim60_pieces_dir(auto_build: bool = True) -> Path:
-    """Where the rim60 pieces are: the study's reference pieces when set, else the cache (built now if possible)."""
+def rim60_pieces_dir(auto_build: bool | None = None) -> Path:
+    """Where the rim60 pieces are: the study's reference pieces when set, else the cache. Missing: GeometryNotBuilt
+    with the build command, or built now when ``auto_build`` (default: REACHY_SAFESHELL_AUTO_BUILD=1)."""
     d = study_dir()
     if d is not None:
         return d
     out = build_dir()
+    if auto_build is None:
+        auto_build = os.environ.get(AUTO_BUILD_ENV) == "1"
     if not (out / "build.json").exists():
         if not auto_build:
-            raise GeometryNotBuilt("rim60 geometry not built; run: python -m reachy_mini_safeshell.build_geometry")
+            raise GeometryNotBuilt(f"the rim60 geometry is not built on this machine (cache: {out}). Build it once: "
+                                   f"{BUILD_COMMAND}")
         try:
             build()
         except GeometryNotBuilt:
@@ -218,7 +229,7 @@ def rim60_pieces_dir(auto_build: bool = True) -> Path:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m reachy_mini_safeshell.build_geometry", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="safeshell-build-geometry", description=__doc__.split("\n\n")[0])
     ap.add_argument("--force", action="store_true", help="rebuild even if the cache holds a build")
     ap.add_argument("--verify-only", action="store_true", help="only re-run the verification of the cached build")
     a = ap.parse_args(argv)

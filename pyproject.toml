@@ -1,14 +1,14 @@
 [build-system]
-requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
 
 [project]
 name = "reachy-mini-safeshell"
-version = "0.1.0"
-description = "Community project, not affiliated with or endorsed by Pollen Robotics. Keeps Reachy Mini's head off its body shell: filters moves and live head targets against a convex model of the shell."
+version = "0.1.0a1"
+description = "Community project, not affiliated with or endorsed by Pollen Robotics. Keeps Reachy Mini's head and Stewart rods off its body shell: filters moves and live head targets against a convex model of the shell, in Rust."
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.md"]
 requires-python = ">=3.12"
 keywords = ["reachy-mini", "robotics", "collision", "safety"]
 classifiers = [
@@ -17,28 +17,25 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Rust",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Topic :: Scientific/Engineering",
 ]
-# reachy_mini: the meshes the geometry is built from, the kinematics data and the daemon's IK. Every app has it
-# already. The upper bound is deliberate: the geometry and kinematics are verified for 1.15.1 and 1.16.0
-# (identical files); a new SDK release is checked before the bound moves.
+# reachy_mini: the meshes the geometry is built from, the kinematics data. Every app has it already. The upper
+# bound is deliberate: the geometry and kinematics are verified for 1.15.1 and 1.16.0 (identical files); a new SDK
+# release is checked before the bound moves.
 dependencies = [
     "numpy>=1.26",
-    "scipy>=1.11",
     "platformdirs>=3",
     "reachy_mini>=1.15.1,<1.17",
     "reachy_mini_dances_library>=0.2.1,<0.3",
 ]
 
 [project.optional-dependencies]
-native = ["reachy-mini-safeshell-native==0.1.0"]
-# coal: faster GJK/EPA than the pure-NumPy fallback where the native wheel is not used. Optional: no wheels for
-# Windows or Python 3.14, and its dependencies (cmeel-boost) need numpy < 2.4, so pip would downgrade a newer numpy
-coal = ["coal-library>=3,<4; sys_platform != 'win32' and python_version < '3.14'"]
-# build the rim60 shell pieces locally (python -m reachy_mini_safeshell.build_geometry); coacd has no macOS x86_64 wheel
+# the one-time build of the rim60 shell pieces (safeshell-build-geometry); not an app dependency. coacd has no
+# macOS x86_64 wheel
 geometry = [
     "coacd>=1.0.14,<1.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "trimesh>=4",
@@ -46,14 +43,14 @@ geometry = [
     "shapely>=2",
     "networkx>=3",
     "rtree>=1",
+    "scipy>=1.11",  # trimesh's convex hulls
 ]
 dev = [
     "reachy-mini-safeshell[geometry]",
     "pytest",
     "pytest-timeout",
-    "build",
-    "twine",
     "maturin>=1.7,<2",
+    "twine",
 ]
 
 [project.urls]
@@ -66,24 +63,23 @@ safeshell-check = "reachy_mini_safeshell._core.check:main"
 safeshell-build-geometry = "reachy_mini_safeshell._core.build_geometry:main"
 safeshell-bench = "reachy_mini_safeshell._core.bench:main"
 
-[tool.setuptools.packages.find]
-# the library only: native/ (its own distribution), tests/ and docs/ stay out; no mesh anywhere
-include = ["reachy_mini_safeshell", "reachy_mini_safeshell.*"]
-
-[tool.setuptools]
-include-package-data = false
-
-[tool.setuptools.package-data]
-# the lag models fitted in the study, the rim60 build reference, and filter v2's tunable parameters (shared with
-# the native port)
-"reachy_mini_safeshell._core" = ["data/*.json", "filter_v2_config.json"]
+[tool.maturin]
+manifest-path = "crates/safeshell-py/Cargo.toml"
+module-name = "reachy_mini_safeshell._native"
+python-packages = ["reachy_mini_safeshell"]
+profile = "release"
+# the sdist carries the Rust workspace and the package; no test data, no mesh
+exclude = [{ path = "tests/**/*", format = "sdist" }, { path = "crates/safeshell/tests/**/*", format = "sdist" }]
+# the macOS link flags Pollen's kinematics crate needs, for builds from the sdist
+include = [{ path = ".cargo/config.toml", format = "sdist" }]
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["target"]
 
 [tool.ruff.lint]
 # the code keeps the study's compact style (one-line statements, short names such as l for a length)
 ignore = ["E701", "E702", "E731", "E741"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "native/tests"]
+testpaths = ["tests"]

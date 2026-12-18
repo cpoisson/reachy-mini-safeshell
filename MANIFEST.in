@@ -1,8 +1,0 @@
-# sdist of reachy-mini-safeshell: the library and the docs a reader needs. No mesh, no test data, no native crate.
-prune native
-prune tests
-prune docs
-prune upstream
-prune .github
-include README.md CHANGELOG.md LICENSE pyproject.toml
-global-exclude *.stl *.obj *.dae *.ply *.npz *.png *.mp4 *.pyc

@@ -6,17 +6,17 @@
     print(safeshell.check("curious1"))          # verdict of the A5 checker
     safeshell.play(traj, mini)                  # set_target loop through the reachy_mini SDK
 
-Everything works on commanded targets. The daemon adds face tracking, speech wobble and tracking lag after
-the app's ``set_target``; an app cannot see them, so a protected move is protected against the shell model
-for the targets it sends, not against what the daemon adds on top.
+Everything runs in Rust (``reachy_mini_safeshell._native``). An app works on commanded targets: the daemon adds
+face tracking and speech wobble after ``set_target``, which an app cannot see; the daemon hook
+(``reachy_mini_safeshell.daemon_hook``) filters after them.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
-import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,8 +25,6 @@ import numpy as np
 from .moves import DT, Trajectory
 
 FILTERS = ("v2", "v1")
-FALLBACK_GEOMETRY = "pollen-coarse"
-_RIM60_MISSING = False
 
 
 def _version() -> str:
@@ -82,41 +80,39 @@ def _content_hash(tr: Trajectory) -> str:
     return h.hexdigest()
 
 
-def _resolve_geometry(geometry: str) -> str:
-    """``geometry``, or the fallback when rim60 is not built and cannot be built here (with a warning)."""
-    if geometry != "rim60":
-        return geometry
-    from .build_geometry import GeometryNotBuilt
+def _profile(geometry):
+    """The geometry profile; rim60 missing raises GeometryNotBuilt with the build command (never a silent fallback)."""
     from .geometry import get_profile
 
-    global _RIM60_MISSING
-    if _RIM60_MISSING:
-        return FALLBACK_GEOMETRY
-    try:
-        get_profile("rim60")
-        return "rim60"
-    except GeometryNotBuilt as e:
-        _RIM60_MISSING = True  # warn and try to build once per process
-        warnings.warn(f"{e}\nFalling back to geometry='{FALLBACK_GEOMETRY}' (Pollen's coarse blocks, filter v1, "
-                      "5 mm margin): coarser and more conservative. Build rim60 with "
-                      "`python -m reachy_mini_safeshell.build_geometry`.", RuntimeWarning, stacklevel=3)
-        return FALLBACK_GEOMETRY
+    return get_profile(geometry)
+
+
+def _rm() -> str:
+    from ._cache import reachy_mini_dir
+
+    return str(reachy_mini_dir())
 
 
 # ------------------------------------------------------------------------------------------- protect
 def _v2_settings_hash() -> str:
-    """Hash of filter v2's effective settings (parameter file and lag models), so a cached result is not reused
-    after a tuning change (#30)."""
-    import dataclasses
-    import json
+    """Hash of filter v2's effective settings (the parameter file in use and the tracking models it names), so a
+    cached result is not reused after a tuning change (#30)."""
+    import os
 
-    from .filter_v2 import V2Config, load_track_model
+    from ._ext import native
 
-    cfg = V2Config()
-    d = dataclasses.asdict(cfg)
-    d["track_model"] = load_track_model(cfg.track_model)
-    d["track_model_rods"] = load_track_model(cfg.track_model_rods)
-    return ":" + hashlib.sha256(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    h = hashlib.sha256()
+    path = os.environ.get("SAFESHELL_V2_CONFIG")
+    text = Path(path).read_text() if path else native.shipped_config()
+    h.update(text.encode())
+    h.update(native.shipped_tracking_model().encode())
+    if path:
+        for k, v in json.loads(text).items():
+            if k.startswith("track_model") and isinstance(v, str):
+                p = Path(path).parent / v
+                if p.is_file():
+                    h.update(p.read_bytes())
+    return ":" + h.hexdigest()[:16]
 
 
 def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = True) -> Trajectory:  # noqa: A002
@@ -124,59 +120,52 @@ def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = 
     close to the shell (or the Stewart rods to the rim, with v2). Antennas are unchanged.
 
     ``move``: an emotion or dance name, a dataset file, a ``Trajectory`` or a reachy_mini ``Move`` (see
-    ``load``). ``filter``: ``"v2"`` (offline, predicts the measured pose, needs ``geometry="rim60"``) or
-    ``"v1"`` (the per-tick filter run over the move). ``cache``: the result is stored in the user cache dir,
-    keyed by the move content, the filter, its effective settings (v2), the geometry hash and the package version.
+    ``load``). ``filter``: ``"v2"`` (full mode: the whole move known, predicts the measured pose, needs
+    ``geometry="rim60"``) or ``"v1"`` (the per-tick target filter run over the move, any profile). ``cache``: the
+    result is stored in the user cache dir, keyed by the move content, the filter, its effective settings (v2), the
+    geometry hash and the package version.
 
-    The result's ``meta`` dict says which filter and geometry were used and how many frames changed.
+    The result's ``meta`` dict says which filter and geometry were used and how many frames changed; play it with
+    ``play`` (a protected copy is not filtered a second time).
     """
     if filter not in FILTERS:
         raise ValueError(f"filter must be one of {FILTERS}")
-    tr = load(move)
-    geo = _resolve_geometry(geometry)
-    flt = filter
-    if flt == "v2" and geo != "rim60":
-        if geometry == "rim60":  # fell back: say what runs instead
-            flt = "v1"
-        else:
-            raise ValueError("filter v2 is calibrated for geometry='rim60' only; use filter='v1' for other profiles")
-    from .geometry import get_profile
+    if filter == "v2" and geometry != "rim60":
+        raise ValueError("filter v2 is calibrated for geometry='rim60' only; use filter='v1' for other profiles")
+    from ._ext import native
 
-    pin = get_profile(geo).sha256
-    key = hashlib.sha256(f"{_content_hash(tr)}|{flt}{_v2_settings_hash() if flt == 'v2' else ''}|{geo}|{pin}|"
-                         f"{_version()}".encode()).hexdigest()[:32]
+    tr = load(move)
+    prof = _profile(geometry)
+    pin = prof.sha256
+    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{_v2_settings_hash() if filter == 'v2' else ''}|{geometry}|"
+                         f"{pin}|{_version()}".encode()).hexdigest()[:32]
     path = None
     if cache:
-        from ._cache import cache_dir
-
         import re
+
+        from ._cache import cache_dir
 
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", tr.name).lstrip(".")[:64] or "move"  # the name never makes a path
         path = cache_dir() / "protected" / f"{safe}-{key}.npz"
         if path.exists():
             return _load_npz(path)
-    if flt == "v2":
-        from .filter_v2 import filter_move
-
-        _, ticks = filter_move(tr, tag=tr.name)
-        head = np.array([k.pose for k in ticks])
-        by = np.array([k.body_yaw for k in ticks], float)
-        modified = int(sum(bool(k.modified) for k in ticks))
+    heads = np.ascontiguousarray(tr.head, float)
+    dt = np.diff(tr.t)
+    rate = 1.0 / float(np.median(dt)) if len(dt) else 50.0
+    if filter == "v2":
+        f = native.FilterV2(prof.native(), _rm(), overrides=json.dumps({"rate_hz": rate}))
+        r = f.run(heads, [float(x) for x in tr.body_yaw], tr.name)
     else:
         from .check import DEFAULT_MARGIN
-        from .envelope import Envelope
-        from .filter import KNOWN_SAFE_RETRACT, FilterConfig, move_allowlist
-        from .offline import run
 
-        cfg = FilterConfig(margin_mm=DEFAULT_MARGIN.get(geo, 5.0))
-        if tr.name in KNOWN_SAFE_RETRACT:
-            cfg.allowlist = move_allowlist()
-        _, res = run(tr, cfg, Envelope(geo), tag=tr.name)
-        head = np.array([r.pose if r is not None else tr.head[k] for k, r in enumerate(res)])
-        by = np.array([r.body_yaw if r is not None else tr.body_yaw[k] for k, r in enumerate(res)], float)
-        modified = int(sum(bool(r and r.modified) for r in res))
+        cfg = dict(margin_mm=DEFAULT_MARGIN.get(geometry, 5.0), allow_tags=list(native.KNOWN_SAFE_RETRACT))
+        f = native.Filter(prof.native(), _rm(), json.dumps(cfg))
+        r = f.run_move(heads, [float(x) for x in tr.body_yaw], [float(x) for x in tr.t], tr.name)
+    head = np.asarray(r["pose"])
+    by = np.asarray(r["body_yaw"], float)
+    modified = int(np.sum(r["modified"]))
     out = Trajectory(tr.name, tr.source, np.array(tr.t, float), head, by, list(tr.antennas), tr.missing)
-    out.meta = dict(protected=True, filter=flt, geometry=geo, geometry_sha256=pin, package_version=_version(),
+    out.meta = dict(protected=True, filter=filter, geometry=geometry, geometry_sha256=pin, package_version=_version(),
                     frames=len(tr), frames_modified=modified, key=key)
     if path is not None:
         _save_npz(path, out)
@@ -236,7 +225,7 @@ class Verdict:
 
 def check(move, *, geometry: str = "rim60", margin: float | None = None, anchor: str | None = None,
           wobble: bool = False, allow_retract: bool = False) -> Verdict:
-    """Check a move against the head/shell model (the A5 checker, ``safeshell-check``).
+    """Check a move against the head/shell model (``safeshell-check``).
 
     ``anchor`` ("face-down-left", "face-down-right") and ``wobble`` add simulated scenarios: a face-tracking
     offset and the worst-case speech wobble, which the app cannot see at run time. ``allow_retract`` accepts
@@ -245,95 +234,138 @@ def check(move, *, geometry: str = "rim60", margin: float | None = None, anchor:
     from .check import format_report, to_json
 
     tr = load(move)
-    geo = _resolve_geometry(geometry)
-    r = _check(tr, geo, margin, anchor, wobble, allow_retract)
+    r = _check(tr, geometry, margin, anchor, wobble, allow_retract)
     plain = r["scenarios"][0]
-    return Verdict(tr.name, r["verdict"], plain.verdict, plain.min_clearance_mm, r["margin_mm"], geo,
+    return Verdict(tr.name, r["verdict"], plain.verdict, plain.min_clearance_mm, r["margin_mm"], geometry,
                    plain.ranges, format_report(r), to_json(r))
 
 
 # ------------------------------------------------------------------------------------------- per tick
+class NoSafeOutput(RuntimeError):
+    """Enforce mode: the filter has no accepted output to send for this target (its seed is inside the margins or
+    out of reach, or it is latched after a reset). Keep the previous command; do not send the target."""
+
+
+log = logging.getLogger("reachy_mini_safeshell")
+
+
 class SafePoseFilter:
-    """Per-tick filter (v1, ticket B2a) for live targets: call ``step`` with each target before ``set_target``.
+    """Per-tick filter for live targets: call ``step`` with each target before ``set_target``.
 
-    Uses the native wheel (``reachy-mini-safeshell-native``, Rust) when it is installed, else the Python
-    reference with the same semantics. Cost per tick on an M2 Pro Mac, rim60 at 3 mm:
+    Filter v2 in its causal mode (default): the tracking model predicts the measured pose from the outputs already
+    sent, the target is extrapolated over the horizon, and the gate keeps the predicted head (per-region speed rule)
+    and the Stewart rods (per-rod speed rule) off the shell; rim60 geometry. ``filter="v1"`` is the targets-only
+    filter on any profile (``margin_mm``). Both run in Rust with a per-tick query budget (``max_queries``).
 
-    * native: about 27 µs median; with the default ``max_queries=256`` budget the worst tick measured was
-      1.7 ms (when the budget runs out, the last safe output is held);
-    * Python: about 0.3 ms median but up to about 150 ms on a hard tick, so it can miss 50 Hz ticks. On
-      Windows or Python 3.14 (no coal wheel) the pure-NumPy distance backend is a further ~25x slower:
-      use the native wheel for live use there, or ``protect`` moves offline.
+    Enforce semantics: ``step`` returns an output the gate accepted, or the last one (held), or raises
+    ``NoSafeOutput`` when there is none (seed inside the margins or out of reach, latch after a reset); a target
+    is never passed through unchecked. The exceptions are explicit: ``protected=True`` (a target of a protected
+    copy, already filtered offline, see ``play``) and ``mode="log"`` (the target passes; the filter only reports).
 
-    The robot's CM4 is about 10x slower than the Mac (estimate, not measured).
+    Pass the move name as ``tag``: Pollen's retract moves (``mini-deep-sleep``, ``sleep``, ``waiting``,
+    ``toc-toc-toc``) are then followed down to the shell with the gentle-approach rule instead of being held up.
     """
 
-    def __init__(self, geometry: str = "rim60", margin_mm: float | None = None, *, rate_hz: float = 50.0,
-                 native: bool | None = None, max_queries: int | None = 256):
-        from .check import DEFAULT_MARGIN
-        from .filter import KNOWN_SAFE_RETRACT, FilterConfig
+    def __init__(self, geometry: str = "rim60", margin_mm: float | None = None, *, filter: str = "v2",  # noqa: A002
+                 rate_hz: float = 50.0, max_queries: int | None = 600, mode: str = "enforce",
+                 config: str | None = None):
+        from ._ext import native
 
-        self.geometry = _resolve_geometry(geometry)
-        self.margin_mm = DEFAULT_MARGIN.get(self.geometry, 5.0) if margin_mm is None else float(margin_mm)
-        cfg = FilterConfig(margin_mm=self.margin_mm, rate_hz=rate_hz)
-        self._nat = None
-        if native is not False:
-            try:
-                from ._native import build_filter
-
-                self._nat = build_filter(self.geometry, cfg, allow_tags=list(KNOWN_SAFE_RETRACT),
-                                         max_queries=max_queries)
-            except ImportError:
-                if native:
-                    raise
-        if self._nat is not None:
-            self.backend = "native"
+        if filter not in FILTERS:
+            raise ValueError(f"filter must be one of {FILTERS}")
+        if mode not in ("enforce", "log"):
+            raise ValueError("mode must be 'enforce' or 'log'")
+        if filter == "v2" and geometry != "rim60":
+            raise ValueError("filter v2 is calibrated for geometry='rim60' only; use filter='v1' for other profiles")
+        self.geometry, self.filter, self.mode = geometry, filter, mode
+        prof = _profile(geometry)
+        if filter == "v2":
+            self._f = native.FilterV2(prof.native(), _rm(), config, causal=True,
+                                      overrides=json.dumps(dict(rate_hz=rate_hz, max_queries=max_queries, mode=mode)))
+            self.margin_mm = self._f.head_target_mm
         else:
-            from ._coal import BACKEND
-            from .envelope import Envelope
-            from .filter import SafetyFilter, move_allowlist
+            from .check import DEFAULT_MARGIN
 
-            cfg.allowlist = move_allowlist()
-            self._py = SafetyFilter(Envelope(self.geometry), cfg)
-            self.backend = f"python ({BACKEND})"
+            self.margin_mm = DEFAULT_MARGIN.get(geometry, 5.0) if margin_mm is None else float(margin_mm)
+            self._f = native.Filter(prof.native(), _rm(), json.dumps(dict(
+                margin_mm=self.margin_mm, rate_hz=rate_hz, max_queries=max_queries, mode=mode,
+                allow_tags=list(native.KNOWN_SAFE_RETRACT))))
+        self.backend = "native"
+        self._after_protected: tuple | None = None
         self.last: dict = {}
 
-    def reset(self, head_pose, body_yaw: float = 0.0) -> None:
-        """Seed with the current (measured or last commanded) head pose and body yaw."""
-        if self._nat is not None:
-            self._nat.reset(np.ascontiguousarray(head_pose, float), float(body_yaw))
-        else:
-            self._py.reset(np.asarray(head_pose, float), float(body_yaw))
+    @property
+    def latched(self) -> bool:
+        return bool(self._f.latched)
 
-    def step(self, head_pose, body_yaw: float = 0.0, tag: str | None = None):
-        """Safe (head pose 4x4, body yaw) to send for this target. ``tag`` names the move (retract moves
-        such as "sleep" are allowed to go below the margin gently)."""
-        if self._nat is not None:
-            pose, by, cls, slack, flags = self._nat.step(np.ascontiguousarray(head_pose, float), float(body_yaw),
-                                                         time.monotonic(), tag)
-            self.last = dict(cls=cls, slack_mm=float(slack), flags=flags)
-            return np.asarray(pose), float(by)
-        r = self._py.step(np.asarray(head_pose, float), float(body_yaw), tag)
-        self.last = dict(cls=r.cls, slack_mm=float(r.slack_mm), modified=bool(r.modified), clearance_mm=r.clearance_mm)
-        return np.asarray(r.pose), float(r.body_yaw)
+    def reset(self, measured_pose=None, body_yaw: float = 0.0) -> None:
+        """Forget the filter's state. With the measured head pose (and body yaw) the filter continues from there;
+        without it, the next target seeds (accepted only outside the margins). A latch stays: see ``unlatch``."""
+        self._after_protected = None
+        if self.filter == "v2":
+            if measured_pose is None:
+                self._f.reset()
+            else:
+                self._f.seed_measured(np.ascontiguousarray(measured_pose, float), float(body_yaw))
+        elif measured_pose is not None:
+            self._f.reset(np.ascontiguousarray(measured_pose, float), float(body_yaw))
+        else:
+            raise ValueError("filter v1 seeds from a pose: pass the measured head pose")
+
+    def unlatch(self, measured_pose=None, body_yaw: float = 0.0) -> None:
+        """Clear a latch (after repeated failures: deadline, error) and reset. An explicit decision: logged."""
+        log.warning("safeshell: SafePoseFilter unlatched by the caller (%s)", self.filter)
+        if self.filter == "v2":
+            self._f.unlatch()
+            if measured_pose is not None:
+                self._f.seed_measured(np.ascontiguousarray(measured_pose, float), float(body_yaw))
+        else:
+            if measured_pose is None:
+                raise ValueError("filter v1 seeds from a pose: pass the measured head pose")
+            self._f.unlatch(np.ascontiguousarray(measured_pose, float), float(body_yaw))
+
+    def step(self, head_pose, body_yaw: float = 0.0, tag: str | None = None, *, protected: bool = False):
+        """Safe (head pose 4x4, body yaw) to send for this target. ``tag``: the move's name (retract moves are
+        allowed down to the shell gently). ``protected``: the target comes from a protected copy (``protect``):
+        it passes as is, and the next unprotected target continues from it. Raises NoSafeOutput (enforce) when
+        there is nothing checked to send."""
+        pose = np.ascontiguousarray(head_pose, float)
+        if protected:
+            self._after_protected = (pose, float(body_yaw))
+            self.last = dict(cls="protected", flags=["protected"])
+            return pose, float(body_yaw)
+        if self._after_protected is not None:
+            p, b = self._after_protected
+            self._after_protected = None
+            self.reset(p, b)
+        out_pose, out_by, cls, slack, flags = self._f.step(pose, float(body_yaw), time.monotonic(), tag)
+        self.last = dict(self._f.last or {}, cls=cls, slack_mm=float(slack), flags=list(flags))
+        if "no_safe_output" in flags:
+            raise NoSafeOutput(f"safeshell: no safe output ({', '.join(flags)})")
+        return np.asarray(out_pose), float(out_by)
 
     __call__ = step
 
 
 # ------------------------------------------------------------------------------------------- SDK helpers
-def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True) -> None:
-    """Play a (protected) trajectory through the reachy_mini SDK: ``goto_target`` to the first frame in
-    ``goto_start_s`` seconds, then one ``set_target`` per frame at the trajectory's timestamps.
+def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
+         safe_filter: SafePoseFilter | None = None) -> None:
+    """Play a trajectory through the reachy_mini SDK: ``goto_target`` to the first frame in ``goto_start_s``
+    seconds, then one ``set_target`` per frame at the trajectory's timestamps.
 
-    ``mini``: a connected ``ReachyMini``; if None, one is opened (and closed) with the default settings.
-    The approach to the first frame is the SDK's interpolation and is not filtered: start from a neutral pose.
+    ``safe_filter``: a SafePoseFilter the frames go through (tagged with the move's name). A protected copy
+    (``protect``) is not filtered twice: its frames pass the filter as ``protected`` targets, and the filter
+    continues from the last one afterwards. ``mini``: a connected ``ReachyMini``; if None, one is opened (and closed)
+    with the default settings. The approach to the first frame is the SDK's interpolation and is not filtered:
+    start from a neutral pose.
     """
     if mini is None:
         from reachy_mini import ReachyMini
 
         with ReachyMini() as m:
-            return play(traj, m, goto_start_s=goto_start_s, antennas=antennas)
+            return play(traj, m, goto_start_s=goto_start_s, antennas=antennas, safe_filter=safe_filter)
     tr = load(traj)
+    protected = bool(getattr(tr, "meta", {}).get("protected"))
 
     def ant(k):
         a = tr.antennas[k] if antennas and k < len(tr.antennas) else None
@@ -348,7 +380,13 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True) -
         wait = t0 + float(tr.t[k]) - time.monotonic()
         if wait > 0:
             time.sleep(wait)
-        mini.set_target(head=tr.head[k], antennas=ant(k), body_yaw=float(tr.body_yaw[k]))
+        head, by = tr.head[k], float(tr.body_yaw[k])
+        if safe_filter is not None:
+            try:
+                head, by = safe_filter.step(head, by, tr.name, protected=protected)
+            except NoSafeOutput:
+                continue  # keep the previous command
+        mini.set_target(head=head, antennas=ant(k), body_yaw=by)
     return None
 
 

@@ -15,7 +15,8 @@ change without notice.
 """
 
 from ._core import Envelope, Trajectory, __version__, available_profiles  # noqa: F401
-from ._core.api import SafePoseFilter, Verdict, check, load, play, protect, to_dataset  # noqa: F401
+from ._core.api import NoSafeOutput, SafePoseFilter, Verdict, check, load, play, protect, to_dataset  # noqa: F401
+from ._core.build_geometry import GeometryNotBuilt  # noqa: F401
 
-__all__ = ["Envelope", "SafePoseFilter", "Trajectory", "Verdict", "__version__", "available_profiles", "check", "load",
-           "play", "protect", "to_dataset"]
+__all__ = ["Envelope", "GeometryNotBuilt", "NoSafeOutput", "SafePoseFilter", "Trajectory", "Verdict", "__version__",
+           "available_profiles", "check", "load", "play", "protect", "to_dataset"]

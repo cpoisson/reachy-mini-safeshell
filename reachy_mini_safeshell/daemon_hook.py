@@ -6,9 +6,8 @@ repository; not in Pollen's daemon today)::
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal --pose-filter-mode log
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter --pose-filter-mode enforce
 
-``make_filter_v2_causal`` (filter v2, causal: lag-model prediction, rods, rim60) and ``make_filter`` (filter v1,
-targets only) need the native wheel (``reachy-mini-safeshell[native]``). Settings come from ``SAFESHELL_*``
-environment variables; see ``docs/daemon-hook.md``.
+``make_filter_v2_causal`` (filter v2, causal: tracking-model prediction, rods, rim60) and ``make_filter`` (filter v1,
+targets only). Settings come from ``SAFESHELL_*`` environment variables; see ``docs/daemon-hook.md``.
 """
 
 from ._core.daemon_hook import (  # noqa: F401
