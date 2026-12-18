@@ -116,8 +116,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for f in dist/*.whl; do python -m zipfile -l "$f" | grep -q "dist-info/licenses/THIRD_PARTY_LICENSES.md" || { echo "::error::$f"; exit 1; }; done
-          for f in dist/*.tar.gz; do tar tzf "$f" | grep -q "/THIRD_PARTY_LICENSES.md$" || { echo "::error::$f"; exit 1; }; done
+          # listings to files first: grep -q on a pipe would kill the lister (SIGPIPE) under pipefail
+          for f in dist/*.whl; do python -m zipfile -l "$f" > list.txt; grep "dist-info/licenses/THIRD_PARTY_LICENSES.md" list.txt || { echo "::error::$f"; exit 1; }; done
+          for f in dist/*.tar.gz; do tar tzf "$f" > list.txt; grep "/THIRD_PARTY_LICENSES.md$" list.txt || { echo "::error::$f"; exit 1; }; done
       - name: No mesh and no study data in the distributions
         shell: bash
         run: |
