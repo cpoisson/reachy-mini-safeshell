@@ -1,4 +1,5 @@
-"""Animation checker (ticket A5): ``safeshell-check``.
+"""Move checker: ``safeshell-check``. The geometry (IK, clearances, wobble corners, the proposed fix) runs in Rust;
+this module loads the moves and formats the report.
 
 Checks a move against the head/shell model and reports where it comes close to, or reaches, the shell.
 Optionally simulates a face-tracking anchor and the worst-case speech wobble (reported separately from
@@ -11,20 +12,17 @@ time, and the findings hold for one unit and one shell (see docs/plan.md).
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
-import math
 import os
 import sys
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from .envelope import Envelope
-from .filter import KNOWN_SAFE_RETRACT, FilterConfig, move_allowlist
-from .frames import interpolate, pose_delta, world_to_body, xyzrpy_from_pose
-from .kinematics import JOINT_LIMITS, Kinematics
+from ._ext import native
 from .moves import DT, Trajectory
+
+KNOWN_SAFE_RETRACT = tuple(native.KNOWN_SAFE_RETRACT)
 
 SCHEMA = "reachy-collision-trajectory/1"
 DEFAULT_MARGIN = {"rim60": 3.0, "pollen-coarse": 5.0}
@@ -41,71 +39,17 @@ WOBBLE_DEG = (3.375, 6.75, 11.25)
 GAP_FRAMES = 2  # risky frames closer than this many frames are merged into one range
 
 
-@dataclass
-class Frames:
-    """Per-frame results for one scenario."""
+def checker(geometry: str = "rim60"):
+    """The Rust checker of a geometry profile, and its piece names."""
+    from ._cache import reachy_mini_dir
+    from .geometry import get_profile
 
-    t: np.ndarray
-    clearance: np.ndarray
-    piece: list
-    pose: np.ndarray  # (n, 6) body-frame x, y, z [mm], roll, pitch, yaw [deg] at each frame
-    body_yaw: np.ndarray  # resolved body yaw [rad]
+    prof = get_profile(geometry)
+    return native.Checker(prof.native(), str(reachy_mini_dir())), prof.piece_names
 
 
-def _resolve(env, kin, poses, by_req):
-    out = Frames(np.zeros(len(poses)), np.zeros(len(poses)), [], np.zeros((len(poses), 6)), np.zeros(len(poses)))
-    for k, (T, b) in enumerate(zip(poses, by_req)):
-        j = kin.ik(T, b)
-        by = float(j[0]) if np.isfinite(j[0]) else float(b)
-        Tb = world_to_body(T, by)
-        c = env.clearance_body(Tb)
-        out.clearance[k] = c.signed_mm
-        out.piece.append(c.piece)
-        q = xyzrpy_from_pose(Tb)
-        out.pose[k] = [q[0] * 1e3, q[1] * 1e3, q[2] * 1e3, *np.degrees(q[3:])]
-        out.body_yaw[k] = by
-    return out
-
-
-def head_offset(x, y, z, roll, pitch, yaw, degrees=True, mm=True) -> np.ndarray:
-    from reachy_mini.utils import create_head_pose
-
-    return create_head_pose(x, y, z, roll, pitch, yaw, degrees=degrees, mm=mm)
-
-
-def compose(T: np.ndarray, off: np.ndarray) -> np.ndarray:
-    """Translations add, rotations multiply in the world frame (R = R_off @ R_move), as the daemon does."""
-    out = np.eye(4)
-    out[:3, :3] = off[:3, :3] @ T[:3, :3]
-    out[:3, 3] = T[:3, 3] + off[:3, 3]
-    return out
-
-
-def wobble_bound_mm(head_radius_mm: float) -> float:
-    """Largest displacement of any head point under the wobble box: the translation corner plus the rotation
-    corner times the head radius. Clearance is 1-Lipschitz in point displacement, so a frame whose
-    clearance exceeds margin + this bound cannot be pushed below the margin and is skipped."""
-    return float(np.linalg.norm(WOBBLE_MM) + math.radians(float(np.linalg.norm(WOBBLE_DEG))) * head_radius_mm)
-
-
-def wobble_worst(env, kin, poses, by_req, margin: float, plain_clear: np.ndarray):
-    """Worst-case clearance over the 64 corners of the wobble box for each frame; frames that provably stay
-    above the margin keep their plain clearance (a valid lower bound is not needed there)."""
-    bound = wobble_bound_mm(env.profile.head_radius_m() * 1e3)
-    corners = [head_offset(*c[:3], *c[3:]) for c in
-               (tuple(s * v for s, v in zip(sg, WOBBLE_MM + WOBBLE_DEG)) for sg in itertools.product((-1, 1), repeat=6))]
-    # corners as (mm, mm, mm, deg, deg, deg)
-    out = np.array(plain_clear, copy=True)
-    pieces = [""] * len(poses)
-    for k in np.flatnonzero(plain_clear < margin + bound):
-        for off in corners:
-            T = compose(poses[k], off)
-            j = kin.ik(T, by_req[k])
-            by = float(j[0]) if np.isfinite(j[0]) else float(by_req[k])
-            c = env.clearance_body(world_to_body(T, by), witness=True)
-            if c.signed_mm < out[k]:
-                out[k], pieces[k] = c.signed_mm, c.piece
-    return out, pieces
+def _names(idx, names):
+    return [names[i] if i >= 0 else "" for i in idx]
 
 
 # ---------------------------------------------------------------------------------------------- loading
@@ -191,38 +135,40 @@ class Scenario:
 
 
 def check(traj: Trajectory, geometry="rim60", margin=None, anchor=None, wobble=False, allow_retract=False,
-          env=None, kin=None) -> dict:
+          tools=None) -> dict:
     margin = DEFAULT_MARGIN[geometry] if margin is None else margin
-    env = env or Envelope(geometry, native=True)
-    kin = kin or Kinematics()
+    ck, names = tools or checker(geometry)
     retract = allow_retract and traj.name in KNOWN_SAFE_RETRACT
     floor = RETRACT_ALLOWANCE[geometry] if retract else 0.0
     thr = margin  # a retract move still lists its ranges below the margin; only its verdict is relaxed
+    by = [float(x) for x in traj.body_yaw]
 
     def scen(label, simulated, poses, wob=False):
-        base = _resolve(env, kin, poses, traj.body_yaw)
-        cl, pc = base.clearance, list(base.piece)
+        poses = np.ascontiguousarray(poses, float)
+        cl, piece, pose, _ = ck.resolve(poses, by)
+        cl = np.asarray(cl)
+        pc = _names(piece, names)
         if wob:
-            cl, wp = wobble_worst(env, kin, poses, traj.body_yaw, margin, base.clearance)
-            pc = [w or p for w, p in zip(wp, pc)]
-        s = Scenario(label, simulated, cl, pc, base.pose)
+            cl, wp = ck.wobble_worst(poses, by, float(margin), [float(x) for x in cl])
+            cl = np.asarray(cl)
+            pc = [names[w] if w >= 0 else p for w, p in zip(wp, pc)]
+        s = Scenario(label, simulated, cl, pc, np.asarray(pose))
         s.min_clearance_mm = float(cl.min())
         s.verdict = verdict(s.min_clearance_mm, margin, floor)
         s.retract_allowed = retract
         if retract and s.verdict == "near the margin":
             s.verdict = "OK"
             s.note = "retract pose, allowed (known-safe, gentle approach advised)"
-        s.ranges = ranges(traj.t, cl, pc, base.pose, thr)
+        s.ranges = ranges(traj.t, cl, pc, np.asarray(pose), thr)
         return s
 
-    scens = [scen("plain move", False, list(traj.head))]
+    heads = np.ascontiguousarray(traj.head, float)
+    scens = [scen("plain move", False, heads)]
     if anchor and anchor != "neutral":
-        A = head_offset(*ANCHORS[anchor])
-        scens.append(scen(f"simulated: anchor {anchor}", True, [compose(T, A) for T in traj.head]))
+        scens.append(scen(f"simulated: anchor {anchor}", True, native.compose_offset(heads, list(ANCHORS[anchor]))))
     if wobble:
-        A = head_offset(*ANCHORS[anchor or "neutral"])
         lab = "simulated: worst-case wobble" + (f" on anchor {anchor}" if anchor and anchor != "neutral" else "")
-        scens.append(scen(lab, True, [compose(T, A) for T in traj.head], wob=True))
+        scens.append(scen(lab, True, native.compose_offset(heads, list(ANCHORS[anchor or "neutral"])), wob=True))
     order = ["OK", "near the margin", "hits the model"]
     worst = max((s.verdict for s in scens), key=order.index)
     return dict(move=traj.name, source=traj.source, geometry=geometry, margin_mm=margin, frames=len(traj),
@@ -262,93 +208,25 @@ def to_json(r: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- fix
-def propose_fix(traj: Trajectory, geometry="rim60", margin=None, allow_retract=False, env=None, kin=None,
+def propose_fix(traj: Trajectory, geometry="rim60", margin=None, allow_retract=False, tools=None,
                 smooth_window: int = 7):
-    """Reference filter, then smoothing of the changed stretches. Returns (poses, body_yaw, info).
+    """Filter v1, then smoothing of the changed stretches (in Rust). Returns (poses, body_yaw, info).
 
-    Smoothing: a centred moving average (``smooth_window`` frames, on translation and rotation vector) of the
-    filter output over the frames the filter changed and their neighbours; each smoothed frame is kept only if
-    it stays above the margin (or the filter's own clearance, when the move starts inside the margin), has
-    finite IK within the joint limits, and no step exceeds the filter's speed rule: no faster than the
-    original move or the filter output at the same tick, except the filter's release floor. Frames that fail go back to the filter
-    output until the whole stretch passes."""
-    from .frames import so3_exp, so3_log
-    from .offline import run
-
+    Smoothing: a centred moving average (``smooth_window`` frames, on translation and rotation vector) of the filter
+    output over the frames the filter changed and their neighbours; each smoothed frame is kept only if it stays
+    above the margin (or the filter's own clearance, when the move starts inside the margin), has finite IK within
+    the joint limits, and no step exceeds the filter's speed rule: no faster than the original move or the filter
+    output at the same tick, except the filter's release floor. Frames that fail go back to the filter output until
+    the whole stretch passes."""
     margin = DEFAULT_MARGIN[geometry] if margin is None else margin
-    env = env or Envelope(geometry)  # the filter: one backend for all its queries
-    kin = kin or Kinematics()
-    cfg = FilterConfig(margin_mm=margin)
-    if allow_retract and traj.name in KNOWN_SAFE_RETRACT:
-        cfg.allowlist = move_allowlist()
-    f, res = run(traj, cfg, env, kin, tag=traj.name)
-    P = [np.array(r.pose) for r in res]
-    B = np.array([r.body_yaw for r in res])
-    clr = np.array([r.clearance_mm for r in res])
-    n = len(P)
-    changed = np.array([pose_delta(P[k], traj.head[k])[0] > 1e-6 or pose_delta(P[k], traj.head[k])[1] > 1e-5
-                        or abs(B[k] - traj.body_yaw[k]) > 1e-9 for k in range(n)])
-    half = smooth_window // 2
-    zone = np.zeros(n, bool)
-    for k in np.flatnonzero(changed):
-        zone[max(0, k - half):k + half + 1] = True
-    S, SB = list(P), B.copy()
-    for k in np.flatnonzero(zone):
-        a, b = max(0, k - half), min(n, k + half + 1)
-        R0 = P[k][:3, :3]
-        w = np.mean([so3_log(P[i][:3, :3] @ R0.T) for i in range(a, b)], axis=0)
-        T = np.eye(4)
-        T[:3, :3] = so3_exp(w) @ R0
-        T[:3, 3] = np.mean([P[i][:3, 3] for i in range(a, b)], axis=0)
-        S[k], SB[k] = T, float(np.mean(B[a:b]))
-    dt = 1.0 / f.cfg.rate_hz
-    floor_mm, floor_deg = f.cfg.release_mm_s * dt, f.cfg.release_deg_s * dt
-
-    def frame_ok(k):
-        j = kin.ik(S[k], SB[k])
-        if not np.all(np.isfinite(j)) or np.any(j < JOINT_LIMITS[:, 0] - 1e-3) or np.any(j > JOINT_LIMITS[:, 1] + 1e-3):
-            return False
-        by = float(j[0])
-        c = env.clearance_body(world_to_body(S[k], by), witness=False)
-        return c >= min(margin, clr[k]) - 1e-6 or (allowed[k] and c >= clr[k] - 1e-6)
-
-    def step_ok(k):  # step from frame k-1 to k: no faster than the original, the filter output or the floor
-        if k == 0:
-            return True
-        lin, ang = pose_delta(S[k - 1], S[k])
-        fl, fa = pose_delta(P[k - 1], P[k])
-        rl, ra = pose_delta(traj.head[k - 1], traj.head[k])
-        by = math.degrees(abs(SB[k] - SB[k - 1]))
-        fby = math.degrees(abs(B[k] - B[k - 1]))
-        rby = math.degrees(abs(traj.body_yaw[k] - traj.body_yaw[k - 1]))
-        return (lin * 1e3 <= max(max(rl, fl) * 1e3, floor_mm) + 1e-9
-                and math.degrees(ang) <= max(math.degrees(max(ra, fa)), floor_deg) + 1e-9
-                and by <= max(rby, fby, floor_deg) + 1e-9)
-
-    def seg_ok(k):
-        if k == 0:
-            return True
-        Ta, Tb = world_to_body(S[k - 1], SB[k - 1]), world_to_body(S[k], SB[k])
-        c = env.clearance_body(interpolate(Ta, Tb, 0.5), witness=False)
-        return c >= min(margin, clr[k], clr[k - 1]) - 1e-6
-
-    allowed = np.array([bool(r.allowed) for r in res])
-    smoothed = {int(k) for k in np.flatnonzero(zone)}
-    while True:  # revert frames that fail, until the remaining smoothed frames all pass
-        bad = [k for k in smoothed if not (frame_ok(k) and step_ok(k) and seg_ok(k) and (k + 1 >= n or step_ok(k + 1)))]
-        if not bad:
-            break
-        for k in bad:
-            S[k], SB[k] = P[k], B[k]
-            smoothed.discard(k)
-    dev = [pose_delta(S[k], traj.head[k]) for k in range(n)]
-    touched = [k for k in range(n) if dev[k][0] > 1e-6 or dev[k][1] > 1e-5 or abs(SB[k] - traj.body_yaw[k]) > 1e-9]
-    info = dict(frames=n, frames_touched=len(touched), share_touched=len(touched) / max(n, 1),
-                max_dev_mm=max(d[0] for d in dev) * 1e3, max_dev_deg=math.degrees(max(d[1] for d in dev)),
-                max_body_yaw_dev_deg=float(math.degrees(np.max(np.abs(SB - traj.body_yaw)))),
-                filter_modified=int(changed.sum()), joint_limit_frames=int(sum(r.limit_clamped for r in res)), frames_smoothed=len(smoothed),
-                touched_ranges=_runs([traj.t[k] for k in touched], traj.t, touched))
-    return S, SB, info
+    ck, _ = tools or checker(geometry)
+    cfg = dict(margin_mm=margin, allow_tags=list(KNOWN_SAFE_RETRACT) if allow_retract else [])
+    S, SB, info = ck.propose_fix(np.ascontiguousarray(traj.head, float), [float(x) for x in traj.body_yaw],
+                                 [float(x) for x in traj.t], float(margin), traj.name, json.dumps(cfg), smooth_window)
+    touched = info.pop("touched")
+    info["share_touched"] = len(touched) / max(len(traj), 1)
+    info["touched_ranges"] = _runs(None, traj.t, touched)
+    return np.asarray(S), np.asarray(SB), info
 
 
 def _runs(_, t, idx):
@@ -379,13 +257,13 @@ def library_names() -> list[str]:
 
 
 def scan_library(geometry, margin, anchor, wobble, allow_retract, progress=None) -> list[dict]:
-    env, kin = Envelope(geometry, native=True), Kinematics()
+    tools = checker(geometry)
     rows = []
     for i, spec in enumerate(library_names()):
         from .moves import load_move
 
         tr = load_move(spec)
-        r = check(tr, geometry, margin, anchor, wobble, allow_retract, env, kin)
+        r = check(tr, geometry, margin, anchor, wobble, allow_retract, tools)
         plain = r["scenarios"][0]
         worst = min(r["scenarios"], key=lambda s: s.min_clearance_mm)
         rows.append(dict(move=spec, source=tr.source, verdict=r["verdict"], plain_verdict=plain.verdict,
@@ -454,13 +332,17 @@ def main(argv=None) -> int:
         return 2
     if a.move.startswith(("emo:", "dance:")):
         traj.name = a.move.split(":", 1)[1]
-    env, kin = Envelope(a.geometry, native=True), Kinematics()
-    r = check(traj, a.geometry, margin, a.anchor, a.wobble, a.allow_retract, env, kin)
+    try:
+        tools = checker(a.geometry)
+    except RuntimeError as e:  # GeometryNotBuilt: the build command is in the message
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    r = check(traj, a.geometry, margin, a.anchor, a.wobble, a.allow_retract, tools)
     fix = None
     if a.propose_fix:
-        poses, by, info = propose_fix(traj, a.geometry, margin, a.allow_retract, None, kin)
+        poses, by, info = propose_fix(traj, a.geometry, margin, a.allow_retract, tools)
         export_dataset(a.propose_fix, traj, poses, by,
-                       f"Proposed fix of {traj.name}: B2a filter ({a.geometry}, margin {margin:g} mm) plus smoothing, "
+                       f"Proposed fix of {traj.name}: filter v1 ({a.geometry}, margin {margin:g} mm) plus smoothing, "
                        "no faster than the original. Review before re-recording.")
         fix = dict(info, out=a.propose_fix)
     if a.json:

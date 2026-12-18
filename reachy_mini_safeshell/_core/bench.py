@@ -1,16 +1,18 @@
-"""Timing bench of the native filter v2 in its causal mode (the daemon hook's per-tick call), offline.
+"""Timing bench of filter v2 (Rust), offline: the causal mode (the daemon hook's per-tick call) or the full mode.
 
-Feeds recorded moves tick by tick to ``reachy_mini_safeshell_native.FilterV2.step`` in one process and reports the
+Feeds recorded moves tick by tick to ``reachy_mini_safeshell._native.FilterV2.step`` in one process and reports the
 cost per tick by tick class (p50 / p99 / max), the GJK/EPA queries per tick, and the cascade's stage-1 figures
 (share of head requests settled without narrow phase), and the rod stage 1 (share of rod values settled without
 the exact rod search). Nothing is sent anywhere: no robot motion, no daemon
-call, no network (the moves come from the local Hugging Face cache; set HF_HUB_OFFLINE=1). Needs the native
-wheel (reachy-mini-safeshell-native) and the rim60 geometry (``python -m reachy_mini_safeshell.build_geometry``).
+call, no network (the moves come from the local Hugging Face cache; set HF_HUB_OFFLINE=1). Needs the rim60
+geometry (``safeshell-build-geometry``). ``--full``: the full mode on each whole move (per-tick gate cost; the
+shaping time of the move is reported apart).
 
     python -m reachy_mini_safeshell.bench                         # labelled + typical moves
     python -m reachy_mini_safeshell.bench --library               # every emotion and dance
     python -m reachy_mini_safeshell.bench --set cascade=False     # a causal config override (repeatable)
     python -m reachy_mini_safeshell.bench --json bench.json       # per-move figures for later comparison
+    python -m reachy_mini_safeshell.bench --full                  # the full mode
 
 Run it on an idle machine (on the robot: daemon backend stopped), single process: the figures are per-tick
 latencies, contention distorts them.
@@ -35,17 +37,28 @@ TYPICAL = ["yes1", "no1", "curious1", "cheerful1", "welcoming2", "laughing2", "u
            "simple_nod", "yeah_nod"]
 
 
-def run_move(name: str, overrides: dict) -> dict:
-    """One move through a fresh causal filter: per tick (class, cost in Rust [s], wall time of the call [s],
-    queries), and the cascade counters."""
-    from ._native import build_v2
-    from .filter_v2 import V2Config
+def run_move(name: str, overrides: dict, full: bool = False) -> dict:
+    """One move through a fresh filter: per tick (class, cost in Rust [s], wall time of the call [s], queries), and
+    the cascade counters. Causal mode (one call per tick), or with ``full`` the full mode on the whole move."""
+    from ._cache import reachy_mini_dir
+    from ._ext import native
+    from .geometry import get_profile
     from .moves import load_move
 
     m = load_move(name)
     rate = 1.0 / float(np.median(np.diff(m.t)))
-    f = build_v2(V2Config(rate_hz=rate), causal=True, **overrides)
+    f = native.FilterV2(get_profile("rim60").native(), str(reachy_mini_dir()), causal=not full,
+                        overrides=json.dumps(dict(overrides, rate_hz=rate)))
     heads = [np.ascontiguousarray(h, float) for h in m.head]
+    if full:
+        t0 = time.perf_counter()
+        r = f.run(np.ascontiguousarray(m.head, float), [float(x) for x in m.body_yaw], m.name)
+        wall = time.perf_counter() - t0
+        n = len(r["cls"])
+        ticks = [(r["cls"][k], float(r["cost_s"][k]), wall / n, int(r["queries"][k]), list(r["flags"][k]))
+                 for k in range(n)]
+        return {"move": name, "n": n, "ticks": ticks, "stage1_calls": 0, "stage1_accepts": 0, "exact_requests": 0,
+                "rod_stage1": 0, "rod_settled": 0, "shaping_s": float(r["shaping_s"])}
     ticks = []
     for k in range(len(m.t)):
         t0 = time.perf_counter()
@@ -94,8 +107,9 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
-def report(s: dict, overrides: dict, n_moves: int) -> str:
-    lines = [f"safeshell native filter v2, causal, {n_moves} moves, overrides {overrides or 'none'}",
+def report(s: dict, overrides: dict, n_moves: int, full: bool = False) -> str:
+    lines = [f"safeshell filter v2 (Rust), {'full' if full else 'causal'} mode, {n_moves} moves, overrides "
+             f"{overrides or 'none'}",
              f"host: {platform.machine()} {platform.system()} {platform.release()}, "
              f"Python {platform.python_version()}, {os.cpu_count()} CPUs",
              "cost per tick in the filter, us p50 / p99 / max, by tick class:"]
@@ -103,7 +117,10 @@ def report(s: dict, overrides: dict, n_moves: int) -> str:
         lines.append(f"  {c:10s} {v['n']:6d} ticks  {v['p50']:7.0f} / {v['p99']:7.0f} / {v['max']:7.0f}")
     a, w, q, g = s["all"], s["wall"], s["queries"], s["stage1"]
     lines.append(f"  {'all':10s} {a['n']:6d} ticks  {a['p50']:7.0f} / {a['p99']:7.0f} / {a['max']:7.0f}")
-    lines.append(f"with the Python call: {w['p50']:.0f} / {w['p99']:.0f} / {w['max']:.0f} us")
+    lines.append(f"with the Python call{' (full: the move / ticks, shaping included)' if full else ''}: "
+                 f"{w['p50']:.0f} / {w['p99']:.0f} / {w['max']:.0f} us")
+    if full:
+        lines.append(f"shaping (whole move, before the gate): {s.get('shaping_s', 0):.2f} s in all")
     lines.append(f"GJK/EPA queries per tick: p50 {q['p50']:.0f}, p99 {q['p99']:.0f}, max {q['max']:.0f}")
     lines.append(f"cascade: {g['calls']} stage-1 bounds, {100 * (1 - g['to_gjk']):.0f} % settled without narrow phase, "
                  f"{100 * g['to_gjk']:.0f} % sent to GJK/EPA; exact head requests in all: {g['exact_requests']}")
@@ -121,11 +138,14 @@ def main(argv=None) -> int:
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="causal config override, e.g. max_queries=300 or cascade=False")
     ap.add_argument("--json", help="write the summary and per-move figures to this file")
+    ap.add_argument("--full", action="store_true", help="the full mode (a whole known move) instead of the causal one")
     a = ap.parse_args(argv)
     try:
-        from . import _native  # noqa: F401
-    except ImportError:
-        print("the native wheel is not installed (pip install 'reachy-mini-safeshell[native]')", file=sys.stderr)
+        from .geometry import get_profile
+
+        get_profile("rim60")
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
     overrides = {k: ast.literal_eval(v) for k, v in (s.split("=", 1) for s in a.set)}
     if a.library:
@@ -134,9 +154,10 @@ def main(argv=None) -> int:
         names = emotion_names() + dance_names()
     else:
         names = a.moves or LABELLED + TYPICAL
-    rows = [run_move(n, overrides) for n in names]
+    rows = [run_move(n, overrides, a.full) for n in names]
     s = summarize(rows)
-    print(report(s, overrides, len(rows)))
+    s["shaping_s"] = sum(r.get("shaping_s", 0.0) for r in rows)
+    print(report(s, overrides, len(rows), a.full))
     if a.json:
         per = [{"move": r["move"], "n": r["n"], **summarize([r])} for r in rows]
         with open(a.json, "w") as fh:

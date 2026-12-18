@@ -5,3 +5,7 @@ dist/
 build/
 .pytest_cache/
 .ruff_cache/
+target/
+*.so
+*.pyd
+.env.test
