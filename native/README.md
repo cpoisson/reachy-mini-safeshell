@@ -8,7 +8,7 @@ profiles, the kinematics data of the installed `reachy_mini` and `filter_v2_conf
 
 ```sh
 pip install maturin
-cd native && maturin develop --release     # into the active virtual environment
+(cd native && maturin develop --release)   # into the active virtual environment
 python -m pytest native/tests              # parity with the Python filters (from the repository root)
 ```
 

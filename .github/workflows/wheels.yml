@@ -157,7 +157,9 @@ jobs:
           if [ "${{ matrix.native }}" = "true" ]; then extras="[geometry,native]"; fi
           if [ "$COARSE" = "true" ]; then extras=""; fi
           python -m pip install --upgrade pip
-          python -m pip install --find-links wheelhouse "reachy-mini-safeshell${extras}==0.1.0"
+          # the version built by this run, read from the wheel's file name
+          ver=$(ls wheelhouse/reachy_mini_safeshell-*-py3-none-any.whl | sed -E 's/.*reachy_mini_safeshell-([^-]+)-.*/\1/')
+          python -m pip install --find-links wheelhouse "reachy-mini-safeshell${extras}==${ver}"
           python -m pip list
       - name: Build the rim60 geometry (skipped in the coarse-fallback case)
         if: env.COARSE != 'true'

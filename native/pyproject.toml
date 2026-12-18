@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Native (Rust, parry3d) head/shell clearance and per-tick safety filter for reachy-mini-safeshell. Community project, not affiliated with or endorsed by Pollen Robotics."
 readme = "README_PYPI.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = ["numpy"]
 classifiers = [
