@@ -2,6 +2,8 @@
 
 ## 2026-12-18
 
+- CI builds and installs the package from the sdist (`smoke-sdist`), required by both publish jobs (#13).
+
 - Added a README illustration highlighting the gap between Reachy Mini’s head and shell (#1).
 
 - CM4 bench of 0.1.0a1 (`cm4_bench_0.1.0a1.txt`) quoted in the README and daemon-hook.md, with its conditions:
