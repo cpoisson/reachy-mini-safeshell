@@ -34,46 +34,7 @@ on:
       - ".github/scripts/**"
   workflow_dispatch:
     inputs:
-      smoke-sdist:
-    name: smoke sdist (built and installed from the sdist)
-    needs: [sdist]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      PYTHONUTF8: "1"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/scripts
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Rust toolchain (the sdist is compiled here; the kinematics crate comes from Pollen's git tag)
-        run: rustup toolchain install stable --profile minimal && rustup default stable
-      - name: System libraries for PyGObject (a reachy_mini dependency on Linux)
-        run: sudo apt-get update && sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config
-      - uses: actions/download-artifact@v4
-        with:
-          name: sdist
-          path: sdist
-      - name: Install from the sdist only (compiled by maturin, never taken from an index)
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          f=$(ls "$PWD"/sdist/reachy_mini_safeshell-*.tar.gz)
-          python -m pip install -v --no-binary reachy-mini-safeshell "${f}[geometry]" 2>&1 | tee install.log
-          grep -E "Building wheel for reachy-mini-safeshell|Built wheel for reachy-mini-safeshell|maturin" install.log | head || true
-          grep -q "Building wheel for reachy-mini-safeshell" install.log || { echo "::error::the package was not built from the sdist"; exit 1; }
-          python -m pip list
-      - name: Build the rim60 geometry
-        run: safeshell-build-geometry
-      - name: Smoke test
-        shell: bash
-        working-directory: ${{ runner.temp }}
-        run: python "${{ github.workspace }}/.github/scripts/smoke.py" --expect-geometry rim60
-
-  publish-testpypi:
+      publish-testpypi:
         description: "Upload the built distributions to TestPyPI (run on a v* tag on main)"
         type: boolean
         default: false
@@ -206,6 +167,45 @@ jobs:
           python -m pip install --find-links wheelhouse --only-binary reachy-mini-safeshell "reachy-mini-safeshell==${ver}"
           python -c "import reachy_mini_safeshell as s; s.SafePoseFilter()" && exit 1 || echo "no shell model yet: GeometryNotBuilt, as expected"
           python -m pip install --find-links wheelhouse "reachy-mini-safeshell[geometry]==${ver}"
+          python -m pip list
+      - name: Build the rim60 geometry
+        run: safeshell-build-geometry
+      - name: Smoke test
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: python "${{ github.workspace }}/.github/scripts/smoke.py" --expect-geometry rim60
+
+  smoke-sdist:
+    name: smoke sdist (built and installed from the sdist)
+    needs: [sdist]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rust toolchain (the sdist is compiled here; the kinematics crate comes from Pollen's git tag)
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: System libraries for PyGObject (a reachy_mini dependency on Linux)
+        run: sudo apt-get update && sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+          path: sdist
+      - name: Install from the sdist only (compiled by maturin, never taken from an index)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          f=$(ls "$PWD"/sdist/reachy_mini_safeshell-*.tar.gz)
+          python -m pip install -v --no-binary reachy-mini-safeshell "${f}[geometry]" 2>&1 | tee install.log
+          grep -E "Building wheel for reachy-mini-safeshell|Built wheel for reachy-mini-safeshell|maturin" install.log | head || true
+          grep -q "Building wheel for reachy-mini-safeshell" install.log || { echo "::error::the package was not built from the sdist"; exit 1; }
           python -m pip list
       - name: Build the rim60 geometry
         run: safeshell-build-geometry
