@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- development.md: the app end-to-end test against Pollen's mockup-sim daemon, `.github/scripts/app_e2e.py` (#4).
 - integration.md: how `protect` starts a move it cannot start from, retract names, `NoSafeCopy` (#21).
 - `guard` defaults to 50 Hz and warns when the loop runs elsewhere: README and integration.md (#33).
 - publishing.md for 0.1.0a2 (#4).
