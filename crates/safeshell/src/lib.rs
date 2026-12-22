@@ -10,9 +10,9 @@
 //! * [`core`]: signed head/shell clearance (parry3d GJK/EPA) with the cascade's exact lower bounds;
 //! * [`tracking`]: the tracking model (coupled 9-parameter model of the head on its six servos, or the older
 //!   per-motor lag model);
-//! * [`config`]: filter v2's parameters, read from the shared parameter file (shipped: [`config::SHIPPED_CONFIG`]);
-//! * [`v2`]: filter v2, full mode (a known move) and causal mode (live targets, bounded work, fail-safe);
-//! * [`filter`]: filter v1 (targets only, any geometry profile);
+//! * [`config`]: Predictive clearance's parameters, read from the shared parameter file (shipped: [`config::SHIPPED_CONFIG`]);
+//! * [`v2`]: Predictive clearance, whole move known (full mode) and live (causal mode: bounded work, fail-safe);
+//! * [`filter`]: Target clearance (commanded poses only, any geometry profile);
 //! * [`check`]: the move checker and its proposed fix;
 //! * [`hook`]: the daemon hook's per-call logic, unpipelined or pipelined on a worker thread.
 //!

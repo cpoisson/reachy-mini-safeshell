@@ -1,4 +1,4 @@
-//! Filter v1 (targets only, any geometry profile; the study's `reachy_collision/filter.py`, ticket B2a, is the
+//! Target clearance (v1: targets only, any geometry profile; the study's `reachy_collision/filter.py`, ticket B2a, is the
 //! reference).
 //!
 //! One call per tick: `Filter::step(request, body_yaw, now)` returns the pose to send. The state (last
@@ -55,7 +55,7 @@ pub mod flag {
     /// enforce mode, no accepted output to hold (failed seed, or a failure right after a reset): the returned
     /// pose is NaN and must not be sent; the caller keeps its previous command
     pub const NO_SAFE_OUTPUT: u32 = 1024;
-    /// filter v2, enforce: the seed is inside the margins (no output, the next request seeds again)
+    /// Predictive clearance, enforce: the seed is inside the margins (no output, the next request seeds again)
     pub const UNSAFE_SEED: u32 = 2048;
     pub const NAMES: [(u32, &str); 12] = [
         (MODIFIED, "modified"),
@@ -76,7 +76,7 @@ pub mod flag {
     }
 }
 
-/// Filter v1's settings (the reference FilterConfig, minus its Python hooks).
+/// Target clearance's settings (the reference FilterConfig, minus its Python hooks).
 #[derive(Clone, Debug)]
 pub struct Config {
     pub margin_mm: f64,
@@ -397,7 +397,7 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// Filter v1 on a geometry profile and Pollen's kinematics.
+    /// Target clearance on a geometry profile and Pollen's kinematics.
     pub fn build(assets: &crate::assets::Assets, profile: &crate::assets::Profile, cfg: Config) -> Result<Filter, String> {
         Ok(Filter::new(profile.core()?, assets.kinematics()?, cfg, profile.head_radius_mm))
     }

@@ -20,7 +20,7 @@ t = time.time()
 traj = safeshell.protect("dying1")
 print(f"protect('dying1'): {len(traj)} frames, {traj.meta['frames_modified']} modified, filter "
       f"{traj.meta['filter']}, geometry {traj.meta['geometry']}, {time.time() - t:.1f} s")
-assert len(traj) > 100 and traj.meta["frames_modified"] > 0 and traj.meta["filter"] == "v2"
+assert len(traj) > 100 and traj.meta["frames_modified"] > 0 and traj.meta["filter"] == "predictive"
 assert traj.meta["geometry"] == "pollen-fine", traj.meta
 again = safeshell.protect("dying1")
 assert again.meta.get("cached") and np.allclose(again.head, traj.head)
@@ -34,7 +34,7 @@ assert safeshell.check(traj).plain_verdict != "hits the model"  # the protected 
 f = safeshell.SafePoseFilter()
 pose, body_yaw = f.step(np.eye(4), 0.0)
 print(f"SafePoseFilter: filter {f.filter}, backend {f.backend}, one tick -> {f.last['cls']}")
-assert f.filter == "v2" and np.allclose(pose, np.eye(4), atol=1e-6) and abs(body_yaw) < 1e-9
+assert f.filter == "predictive" and np.allclose(pose, np.eye(4), atol=1e-6) and abs(body_yaw) < 1e-9
 
 import json  # noqa: E402
 

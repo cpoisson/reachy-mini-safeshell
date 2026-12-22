@@ -211,7 +211,7 @@ def to_json(r: dict) -> dict:
 # ---------------------------------------------------------------------------------------------- fix
 def propose_fix(traj: Trajectory, geometry="pollen-fine", margin=None, allow_retract=False, tools=None,
                 smooth_window: int = 7):
-    """Filter v1, then smoothing of the changed stretches (in Rust). Returns (poses, body_yaw, info).
+    """Target clearance, then smoothing of the changed stretches (in Rust). Returns (poses, body_yaw, info).
 
     Smoothing: a centred moving average (``smooth_window`` frames, on translation and rotation vector) of the filter
     output over the frames the filter changed and their neighbours; each smoothed frame is kept only if it stays
@@ -339,7 +339,7 @@ def main(argv=None) -> int:
     if a.propose_fix:
         poses, by, info = propose_fix(traj, a.geometry, margin, a.allow_retract, tools)
         export_dataset(a.propose_fix, traj, poses, by,
-                       f"Proposed fix of {traj.name}: filter v1 ({a.geometry}, margin {margin:g} mm) plus smoothing, "
+                       f"Proposed fix of {traj.name}: Target clearance ({a.geometry}, margin {margin:g} mm) plus smoothing, "
                        "no faster than the original. Review before re-recording.")
         fix = dict(info, out=a.propose_fix)
     if a.json:

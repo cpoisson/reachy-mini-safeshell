@@ -4,6 +4,11 @@
 
 The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in one distribution.
 
+- The filters are named by what they do, as in the study (#26): Predictive clearance (`filter="predictive"`, the
+  default) and Target clearance (`filter="target"`); daemon factories `make_predictive_filter` and
+  `make_target_filter`. The `v2`/`v1` spellings and the earlier factory names stay accepted; `meta["filter"]` and
+  `SafePoseFilter.filter` hold the new name. Filter behaviour is unchanged.
+
 - `play` trusts a protected copy only when it matches `safe_filter` (filter, geometry and build, settings, package
   version) and is unchanged since `protect`; otherwise it filters every frame and warns (#14).
 
@@ -16,14 +21,14 @@ The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in 
   `[native]` and `[coal]` extras are gone; numpy is the only scientific dependency (scipy and coal are no longer
   needed). An unsupported platform fails at import with the list of wheels.
 - The Rust crate `safeshell` (crates/safeshell) is the product, usable without Python: geometry (STL meshes,
-  hulls, the rim band, the rod geometry read from the installed reachy_mini), filters v1 and v2, the checker, the
+  hulls, the rim band, the rod geometry read from the installed reachy_mini), both filters, the checker, the
   daemon-hook logic. The Python filters, GJK/EPA fallbacks and lag models are removed from the package; the Python
   reference filter lives in the study.
-- Filter v2 in Rust is the study's latest (#41, #44): the coupled 9-parameter tracking model, the per-region head
+- Predictive clearance in Rust is the study's latest (#41, #44): the coupled 9-parameter tracking model, the per-region head
   approach-speed rule, rod 5's own rule, shape_smooth_ticks, everything read from the shared parameter file
   (shipped with the crate and the package). Saturating the targets at the joint limits before the tracking model is
   ported but off by default (`saturate_targets`): see decision 0001.
-- `SafePoseFilter` is filter v2 in its causal mode; `filter="v1"` keeps the targets-only filter. Pass the
+- `SafePoseFilter` is Predictive clearance, live; `filter="target"` selects Target clearance. Pass the
   move's name as `tag` so that retract moves rest on the shell. It raises `NoSafeOutput` when it has nothing
   checked to send; `reset(measured_pose)` continues from a measured pose; `unlatch()` is explicit and logged;
   `protected=True` targets (a protected copy) are not filtered twice, and `play(..., safe_filter=f)` does it.
@@ -33,12 +38,12 @@ The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in 
   when there is no safe pose, and logs holds over 0.5 s at most every 5 s. It returns the pose sent, or `None`.
 - Enforce semantics (app filter and daemon hook): a seed inside the margins after the projections is never
   accepted; after a gap in the calls the filter carries on from its last output, or reseeds from a measured pose,
-  never silently from the request; a latch is cleared only by `unlatch()`; filter v1's seed out of reach gives no
+  never silently from the request; a latch is cleared only by `unlatch()`; Target clearance's seed out of reach gives no
   output. The pipelined daemon-hook mode runs on a Rust worker thread.
 - The shell shape is Pollen's fine collision meshes, shipped with `reachy_mini` (#32): nothing to build. The rim60
   shape, `safeshell-build-geometry`, `GeometryNotBuilt` and the `geometry` extra of the TestPyPI build are removed.
 - `Envelope` keeps the head-shell queries; its `rods=True` option (rod capsules against the shell) is removed.
-- `safeshell-bench --full` times the full mode.
+- `safeshell-bench --full` times Predictive clearance with the whole move known.
 - The wheel and the sdist ship `THIRD_PARTY_LICENSES.md`, the licences of the statically linked crates (Pollen's
   kinematics crate, parry3d, nalgebra, PyO3, ...).
 - The gate rejects a NaN slack or floor; a NaN term of a candidate counts as -inf.

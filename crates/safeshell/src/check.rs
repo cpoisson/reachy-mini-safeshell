@@ -1,5 +1,5 @@
 //! The move checker's geometry (`safeshell-check`): per-frame clearance of a move's commanded targets, the
-//! worst-case speech wobble, and the proposed fix (filter v1 then smoothing).
+//! worst-case speech wobble, and the proposed fix (Target clearance then smoothing).
 //!
 //! The checker works on commanded targets: it cannot see the overshoot, lag or tracking the robot adds at run
 //! time. The report (ranges, verdicts, text) is formatted by the Python CLI.
@@ -135,7 +135,7 @@ impl Checker {
         Some(j[0])
     }
 
-    /// A corrected move: filter v1 (`filter`, its margin), then a centred moving average (`window` frames, on
+    /// A corrected move: Target clearance (`filter`, its margin), then a centred moving average (`window` frames, on
     /// translation and rotation vector) of the filter output over the frames it changed and their neighbours. A
     /// smoothed frame is kept only if it stays above the margin (or the filter's own clearance when the move starts
     /// inside it), has finite IK within the joint limits, and no step is faster than the original move or the
