@@ -4,7 +4,7 @@
 
 Starts Pollen's daemon in mockup-sim mode (no physics, no MuJoCo) on a free localhost port, refuses to send any
 target unless that daemon reports the mockup backend under this test's own robot name, then runs a small app over
-the real SDK client: ``protect("dying1")`` and ``play``; live targets through ``guard(mini, rate_hz=50)`` at 50 Hz,
+the real SDK client: ``protect("dying1")`` and ``play``; live targets through ``guard(mini)`` at 50 Hz,
 some well inside the shell; a ``goto_target``; live targets again. It samples what the daemon holds as targets and
 reports as measured, and checks them. Run it from a directory outside the repository so the installed package is
 imported. Exit 0: all checks passed; 1: a check failed; 2: the setup failed.
@@ -381,7 +381,7 @@ def main() -> int:
             mini.get_current_head_pose = lambda: (reads.append(time.monotonic()), orig_pose())[1]
 
             sampler.start()
-            g = safeshell.guard(mini, rate_hz=RATE_HZ)  # once, before the loop
+            g = safeshell.guard(mini)  # once, before the loop
             expect(g.active, "guard is active (SafeShell loaded)")
 
             mini.goto_target(head=tr.head[0], antennas=tr.antennas[0] if tr.antennas else None, duration=1.0,
