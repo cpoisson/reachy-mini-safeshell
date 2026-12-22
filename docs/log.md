@@ -2,9 +2,16 @@
 
 ## 2026-12-22
 
-- integration.md and the prompt: when a protected copy is trusted (#14).
+- integration.md: when a protected copy is trusted (#14).
+- Decision 0002: Pollen's fine meshes everywhere, the rim60 build removed; installation is one `pip install` (#32).
+- `guard` uses Pollen's fine collision meshes, shipped with reachy_mini: nothing to build. Offline, no head contact left on the 107 library moves; motion changed 1.51 mm on average against 1.31 mm with rim60. Not yet tried on the robot (#29).
+- `guard` in the README and the integration guide replaces the steps that wrapped `SafePoseFilter` by hand (#29).
+- A short coding-agent prompt in the README; what the long one explained is now in the integration guide (#24).
+- README links, image and build command work on PyPI and Windows; the test steps in development.md run in order on a fresh venv (#1).
 
 ## 2026-12-18
+
+- Shortened the README to an app quickstart, narrowed the illustration and moved research, operator validation and daemon-integration material to the collision study (#1).
 
 - CI builds and installs the package from the sdist (`smoke-sdist`), required by both publish jobs (#13).
 

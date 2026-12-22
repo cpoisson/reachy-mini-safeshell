@@ -4,8 +4,7 @@ Feeds recorded moves tick by tick to ``reachy_mini_safeshell._native.FilterV2.st
 cost per tick by tick class (p50 / p99 / max), the GJK/EPA queries per tick, and the cascade's stage-1 figures
 (share of head requests settled without narrow phase), and the rod stage 1 (share of rod values settled without
 the exact rod search). Nothing is sent anywhere: no robot motion, no daemon
-call, no network (the moves come from the local Hugging Face cache; set HF_HUB_OFFLINE=1). Needs the rim60
-geometry (``safeshell-build-geometry``). ``--full``: the full mode on each whole move (per-tick gate cost; the
+call, no network (the moves come from the local Hugging Face cache; set HF_HUB_OFFLINE=1). ``--full``: the full mode on each whole move (per-tick gate cost; the
 shaping time of the move is reported apart).
 
     python -m reachy_mini_safeshell.bench                         # labelled + typical moves
@@ -47,7 +46,7 @@ def run_move(name: str, overrides: dict, full: bool = False) -> dict:
 
     m = load_move(name)
     rate = 1.0 / float(np.median(np.diff(m.t)))
-    f = native.FilterV2(get_profile("rim60").native(), str(reachy_mini_dir()), causal=not full,
+    f = native.FilterV2(get_profile("pollen-fine").native(), str(reachy_mini_dir()), causal=not full,
                         overrides=json.dumps(dict(overrides, rate_hz=rate)))
     heads = [np.ascontiguousarray(h, float) for h in m.head]
     if full:
@@ -140,13 +139,6 @@ def main(argv=None) -> int:
     ap.add_argument("--json", help="write the summary and per-move figures to this file")
     ap.add_argument("--full", action="store_true", help="the full mode (a whole known move) instead of the causal one")
     a = ap.parse_args(argv)
-    try:
-        from .geometry import get_profile
-
-        get_profile("rim60")
-    except RuntimeError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 2
     overrides = {k: ast.literal_eval(v) for k, v in (s.split("=", 1) for s in a.set)}
     if a.library:
         from .moves import dance_names, emotion_names

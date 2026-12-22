@@ -1082,7 +1082,7 @@ fn piece_azimuths(v: &[[f64; 3]]) -> Option<(f64, f64, f64)> {
 }
 
 impl FilterV2 {
-    /// Filter v2 on a geometry profile (rim60 for the calibrated rules) and Pollen's data.
+    /// Filter v2 on a geometry profile (`pollen-fine` in the package) and Pollen's data.
     pub fn build(assets: &Assets, profile: &Profile, cfg: V2Config) -> Result<FilterV2, String> {
         cfg.validate()?;
         let core = profile.core()?;

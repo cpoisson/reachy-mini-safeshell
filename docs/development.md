@@ -1,6 +1,6 @@
 # Development
 
-For contributors. The README's "Contribute" section has the setup commands.
+For contributors. Create and activate a Python 3.12+ virtual environment, with a Rust toolchain installed. The commands below build the extension and run the test suites.
 
 ## Layout
 
@@ -8,47 +8,39 @@ For contributors. The README's "Contribute" section has the setup commands.
 |---|---|
 | `crates/safeshell/` | The product: the Rust library (geometry, kinematics, tracking model, filters v1 and v2, checker, daemon-hook logic), usable without Python. `data/` holds the shipped parameter file and tracking model |
 | `crates/safeshell-py/` | The PyO3 bindings: the extension module `reachy_mini_safeshell._native` (abi3, Python >= 3.12) |
-| `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `protect`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) and the geometry build's reference |
-| `reachy_mini_safeshell/_core/build_geometry.py` | The one-time geometry build (CoACD, trimesh; the `geometry` extra), a setup tool, not runtime (docs/decisions/0001-rust-first.md) |
+| `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `protect`, `guard`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) |
 | `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |
 | `crates/safeshell/tests/` | Rust tests; `data/golden_v2.json` holds the reference's golden vectors |
-| `upstream/` | The proposed daemon hook for Pollen's `reachy_mini` (see daemon-hook.md) |
 | `.github/` | `tests.yml` (lint, cargo test, pytest), `wheels.yml` (wheels, sdist, smoke tests, publishing) |
 
 ## Tests
 
 ```sh
 uvx ruff@0.11.6 check .
-cargo test -p safeshell --release           # Rust: unit tests, and the robot-geometry tests with the fixtures below
-maturin develop --release -E dev            # the extension into the active venv
+python -m pip install -e ".[dev]"           # builds the extension into the active venv
+export SAFESHELL_TEST_REACHY_MINI="$(python -c 'from reachy_mini_safeshell._core._cache import reachy_mini_dir; print(reachy_mini_dir())')"
+cargo test -p safeshell --release           # Rust: unit tests, and the robot-geometry tests
 HF_HUB_OFFLINE=1 python -m pytest -q        # Python: bindings and API
-python .github/scripts/smoke.py --expect-geometry rim60   # from outside the checkout, on an installed wheel
 ```
 
-The Rust tests that need the robot's geometry read Pollen's data from an installed `reachy_mini` and a built
-rim60: `SAFESHELL_TEST_REACHY_MINI=<site-packages>/reachy_mini`, `SAFESHELL_TEST_RIM60=<cache>/geometry/rim60-*`.
-Without them they return early; with `SAFESHELL_TEST_REQUIRE_ASSETS=1` (CI) they fail instead. Pointing
-`SAFESHELL_TEST_RIM60` to the study's reference pieces with `SAFESHELL_TEST_STRICT=1` compares the predictions
-with the golden vectors at 0.05 mm instead of the build tolerance (0.5 mm). Run `cargo test -p safeshell`, not
+The smoke test checks an installed wheel, not the editable install above. In another virtual environment with the
+wheel installed, run it from outside the checkout:
+`python /path/to/checkout/.github/scripts/smoke.py`.
+
+The Rust tests that need the robot's geometry read Pollen's data from an installed `reachy_mini`
+(`SAFESHELL_TEST_REACHY_MINI`, set above). Without it they return early; with `SAFESHELL_TEST_REQUIRE_ASSETS=1` (CI)
+they fail instead. Run `cargo test -p safeshell`, not
 `--workspace`: the bindings crate turns on PyO3's `extension-module`, which a test binary cannot link.
 
 The Python tests read the emotions library from the Hugging Face cache at a pinned revision. Fetch it once online
-with `python -c "from reachy_mini_safeshell._core.moves import emotions_dir; emotions_dir()"`. Two tests compare
-against the study's reference shell pieces: they run when `REACHY_SAFESHELL_REFERENCE_GEOMETRY` points to the
-study's `geometry/` directory.
+with `python -c "from reachy_mini_safeshell._core.moves import emotions_dir; emotions_dir()"`.
 
 Pollen's `reachy_mini_rust_kinematics` (git tag v1.0.3) depends on PyO3, so building the crate needs a Python
 interpreter (`PYO3_PYTHON`) even for `cargo test`. `.cargo/config.toml` sets the macOS link flags that crate needs.
 
 ## Parity with the study
 
-The Python filter v2 lives only in the study (cpoisson/reachy_mini_collisions_study, private for now), as the
-reference. Parity is checked from the study: `tools/parity_safeshell.py` there installs this package and compares
-it with its Python on the labelled moves, a library sample and the limit sweeps; its `--golden` option writes the
-golden vectors this repository pins (`crates/safeshell/tests/data/golden_v2.json`). Parity is judged on the
-safety metrics (predicted head-rule slack, rod criterion, target clearance) and the verdicts, not on output
-equality: the Python filter itself moves its output by up to tens of millimetres on some moves (dance3,
-calming1, the lateral and back sweeps) for a 1 nm change of its input.
+The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) owns the Python reference, parity runs, benchmarks and proposed Pollen integration. SafeShell keeps the golden vectors used by its tests (`crates/safeshell/tests/data/golden_v2.json`).
 
 ## Relation to the study
 

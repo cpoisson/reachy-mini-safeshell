@@ -44,6 +44,4 @@ pip install --index-url https://pypi.org/simple/ --extra-index-url https://test.
 ```
 
 While only pre-releases exist, `pip install reachy-mini-safeshell` installs the pre-release (pip takes a
-pre-release when it is the only version). The geometry build command names the pre-release explicitly
-(`uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" ...`), which uv accepts without allowing pre-releases of
-the other packages.
+pre-release when it is the only version).

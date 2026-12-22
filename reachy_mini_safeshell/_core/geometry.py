@@ -6,8 +6,8 @@ kinematic constants (``T_bd0``: the shell frame in the body frame; ``T_head_xl``
 and the head z offset. The hulls are computed by the Rust extension. A pin (SHA-256 over the mesh bytes, the
 placements and the constants, and the reachy_mini version) identifies the geometry a result was computed with.
 
-Built in: ``rim60`` (60 convex pieces of Pollen's visual shell near the rim, built once by
-``safeshell-build-geometry``, and the exact hull of Pollen's visual head parts) and ``pollen-coarse`` (Pollen's
+Built in: ``pollen-fine`` (the default: Pollen's fine convex shell blocks, shipped in reachy_mini, and the exact hull
+of Pollen's visual head parts) and ``pollen-coarse`` (Pollen's
 coarse convex decomposition shipped in reachy_mini). Other profiles: ``register_profile`` or a directory with a
 ``profile.json`` manifest (``load_manifest``).
 """
@@ -122,20 +122,9 @@ def pollen_coarse() -> GeometryProfile:
                       "commented-out block of robot_simple_collision.urdf")
 
 
-def geometry_dir() -> str | None:
-    """A directory holding the study's reference pieces (``shell_rim_60/``), set with
-    ``REACHY_SAFESHELL_REFERENCE_GEOMETRY``; None when unset (the pieces are then built in the user cache)."""
-    return os.environ.get("REACHY_SAFESHELL_REFERENCE_GEOMETRY") or None
-
-
-def rim60() -> GeometryProfile:
-    """Refined rim geometry: the convex pieces of Pollen's visual shell built by ``safeshell-build-geometry``
-    (or the study's reference pieces) and the exact hull of Pollen's visual head parts. Raises GeometryNotBuilt
-    with the build command when the pieces are missing."""
-    from .build_geometry import rim60_pieces_dir
-
-    return _from_spec(native.profile_spec("rim60", str(reachy_mini_dir()), str(rim60_pieces_dir())),
-                      "convex rim pieces of Pollen's visual shell (CoACD) + exact hull of Pollen's visual head")
+def pollen_fine() -> GeometryProfile:
+    return _from_spec(native.profile_spec("pollen-fine", str(reachy_mini_dir())),
+                      "Pollen's fine convex shell blocks, as shipped, and the exact hull of Pollen's visual head parts")
 
 
 def load_manifest(path: str) -> GeometryProfile:
@@ -166,7 +155,7 @@ def load_manifest(path: str) -> GeometryProfile:
     return p
 
 
-_REGISTRY: dict[str, Callable[[], GeometryProfile]] = {"pollen-coarse": pollen_coarse, "rim60": rim60}
+_REGISTRY: dict[str, Callable[[], GeometryProfile]] = {"pollen-coarse": pollen_coarse, "pollen-fine": pollen_fine}
 _CACHE: dict[str, GeometryProfile] = {}
 
 
@@ -179,7 +168,7 @@ def available_profiles() -> list[str]:
     return sorted(_REGISTRY)
 
 
-def get_profile(spec: str | GeometryProfile = "rim60") -> GeometryProfile:
+def get_profile(spec: str | GeometryProfile = "pollen-fine") -> GeometryProfile:
     """A registered profile name, a GeometryProfile, or a path to a profile directory / manifest."""
     if isinstance(spec, GeometryProfile):
         return spec

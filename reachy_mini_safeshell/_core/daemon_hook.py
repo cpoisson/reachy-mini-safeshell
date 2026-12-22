@@ -1,11 +1,11 @@
 """safeshell as a reachy_mini daemon pose filter (after tracking and wobble, before IK).
 
-Needs the ``--pose-filter`` hook of ``upstream/daemon_pose_filter_hook_v1.16.0.patch``::
+Needs the ``--pose-filter`` hook proposed in the collision study::
 
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal --pose-filter-mode log
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter --pose-filter-mode log
 
-Two factories (``FACTORIES``): "v2-causal" (``make_filter_v2_causal``: filter v2 in its causal mode, rim60, the
+Two factories (``FACTORIES``): "v2-causal" (``make_filter_v2_causal``: filter v2 in its causal mode, the
 tracking model, rods) and "v1" (``make_filter``: targets only). Both are the Rust filters; the per-call logic of v2
 (gaps, pipelining, holds) is ``safeshell::hook`` in Rust, this module only logs.
 
@@ -24,7 +24,7 @@ Settings (environment, read once when the daemon starts the backend):
 * v2: ``SAFESHELL_V2_CONFIG`` (parameter file, default: the shipped one), ``SAFESHELL_MAX_QUERIES`` (GJK calls per
   tick, default 600), ``SAFESHELL_DEADLINE_MS`` (default off), ``SAFESHELL_EXTRAPOLATE`` (velocity | accel | hold),
   ``SAFESHELL_PIPELINE`` (1: pipelined, one tick behind on a worker thread);
-* v1: ``SAFESHELL_PROFILE`` (``pollen-coarse`` default, or ``rim60``), ``SAFESHELL_MARGIN_MM`` (default 5),
+* v1: ``SAFESHELL_PROFILE`` (``pollen-coarse`` default, or ``pollen-fine``), ``SAFESHELL_MARGIN_MM`` (default 5),
   ``SAFESHELL_MAX_QUERIES`` (default 256);
 * ``SAFESHELL_SUMMARY_S``: period of the INFO summary line (default 5 s, 0 to disable).
 
@@ -45,7 +45,7 @@ import numpy as np
 
 logger = logging.getLogger("reachy_mini_safeshell._core.daemon_hook")
 
-KNOWN_PROFILES = ("pollen-coarse", "rim60")
+KNOWN_PROFILES = ("pollen-coarse", "pollen-fine")
 MODES = ("log", "enforce")
 GAP_S = 0.1  # no call for this long: IK was not run meanwhile (same value as safeshell::hook::GAP_S)
 
@@ -166,7 +166,7 @@ def make_filter(mode: str = "log") -> DaemonPoseFilter:
 
 
 class DaemonPoseFilterV2(_Summary):
-    """Filter v2 in its causal mode (rim60, tracking model, rods), same callable interface; the per-call logic,
+    """Filter v2 in its causal mode (pollen-fine, tracking model, rods), same callable interface; the per-call logic,
     including the pipelined mode, is ``safeshell::hook::HookV2`` in Rust (see the module docstring)."""
 
     def __init__(self, mode: str = "log", max_queries: int | None = 600, deadline_ms: float | None = None,
@@ -178,13 +178,13 @@ class DaemonPoseFilterV2(_Summary):
 
         over = dict(mode=mode, max_queries=max_queries, rate_hz=50.0, extrapolate=extrapolate,
                     deadline_s=None if deadline_ms is None else deadline_ms * 1e-3)
-        self.native = _native().HookV2(get_profile("rim60").native(), _rm(), config_path, json.dumps(over), pipeline)
-        self.mode, self.profile, self.pipeline = mode, "rim60", bool(pipeline)
+        self.native = _native().HookV2(get_profile("pollen-fine").native(), _rm(), config_path, json.dumps(over), pipeline)
+        self.mode, self.profile, self.pipeline = mode, "pollen-fine", bool(pipeline)
         self.margin_mm = self.native.head_target_mm
         self._init_summary(history, summary_s)
 
     def __repr__(self) -> str:
-        return f"safeshell v2 causal (rim60 + rods, {self.mode}{', pipelined' if self.pipeline else ''})"
+        return f"safeshell v2 causal (pollen-fine + rods, {self.mode}{', pipelined' if self.pipeline else ''})"
 
     @property
     def late(self) -> int:
