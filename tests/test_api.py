@@ -184,6 +184,21 @@ def test_play_filters_live_moves_and_bypasses_protected_copies(cache):
     assert not all(np.allclose(h, raw.head[k]) for k, (h, _) in enumerate(mini.sent))  # the live move is filtered
 
 
+def test_play_lets_a_slow_contact_rest_after_its_start(cache):
+    """#44: play has no measured pose to seed from: the start is held at the margins, then the move's own requests show
+    a slow contact and it settles on the shell as main sent it with its name as tag."""
+    _dataset()
+    raw = _renamed("waiting")
+    raw.t = raw.t * 0.0  # no waiting in the test
+    mini = Mini()
+    safeshell.play(raw, mini, goto_start_s=0.0, safe_filter=safeshell.SafePoseFilter())
+    sent = np.asarray([h for h, _ in mini.sent])
+    env = safeshell.Envelope("pollen-fine")
+    assert env.clearance(sent[0]).signed_mm > 2.0 and env.clearance(sent[-1]).signed_mm < 0.0
+    dev = np.linalg.norm(sent[:, :3, 3] * 1e3 - np.asarray(BASELINE["waiting"]["live"]["xyz"]), axis=1)
+    assert dev[150:].max() < 0.05, dev[150:].max()  # settled within 3 s
+
+
 def _play_protected(tr, caplog, **filter_kwargs):
     """play() a protected copy through a filter; returns (frames that bypassed the filter, warnings)."""
     f = safeshell.SafePoseFilter(**filter_kwargs)

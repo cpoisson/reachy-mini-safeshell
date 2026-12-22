@@ -170,3 +170,30 @@ def test_pauses_are_not_counted_in_the_loop_rate(clock, caplog):
             g.set_target(np.eye(4), ANT, 0.0)
             clock[0] += 2.0 if k % 200 == 199 else 0.02  # a goto_target every 4 s
     assert not caplog.records, caplog.text
+
+
+@pytest.mark.parametrize("name", ["waiting", "mini-deep-sleep", "toc-toc-toc"])
+def test_resting_moves_through_the_guard_as_with_their_names(name, clock):
+    """#44: the robot measured at the move's start, Pollen's resting moves rest on the shell live as main sent them with
+    their names as tags. Measured elsewhere, the jump to the start is a fast approach: held at the margins while the
+    request stays within 6 mm of the shell."""
+    import json
+
+    try:
+        tr = safeshell.load(name)
+    except Exception:  # noqa: BLE001
+        pytest.skip("emotions dataset not available")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slow_contact_baseline.json")) as fh:
+        want = np.asarray(json.load(fh)["moves"][name]["live"]["xyz"])
+    for start, rests in ((tr.head[0], True), (np.eye(4), False)):
+        g = safeshell.guard(Robot(start, float(tr.body_yaw[0])))
+        sent, gaps = [], []
+        for k in range(len(tr)):
+            clock[0] = 100.0 + float(tr.t[k])
+            sent.append(g.set_target(tr.head[k], None, float(tr.body_yaw[k]))[0])
+            gaps.append(g._f.last["target_head_mm"])  # the head's clearance as sent (body frame)
+        dev = np.linalg.norm(np.asarray(sent)[:, :3, 3] * 1e3 - want, axis=1)
+        if rests:
+            assert dev.max() < 0.05 and "allowed" in g._f.last["flags"], dev.max()
+        else:
+            assert "allowed" not in g._f.last["flags"] and min(gaps) >= 3.0 - 0.05, min(gaps)

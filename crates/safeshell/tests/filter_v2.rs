@@ -282,12 +282,33 @@ fn full_mode_corrects_a_first_pose_it_cannot_accept() {
     assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED != 0 && (t.target_head - depth).abs() < 1e-6));
 }
 
-/// Straight down into the shell from 20 mm below neutral to 40 mm (head gap about +9 to -2 mm), in `seconds`, then held
-/// 1 s, at 50 Hz.
+/// Straight down (or up) from z0 to z1 mm in `seconds`, at 50 Hz, without its first pose. From 20 mm below neutral to 40
+/// mm, the head gap goes from about +9 to -2 mm.
+fn line(z0: f64, z1: f64, seconds: f64) -> Vec<M4> {
+    let n = ((seconds * 50.0).round() as usize).max(1);
+    (1..=n).map(|i| pose(0.0, 0.0, z0 + (z1 - z0) * i as f64 / n as f64, 0.0, 0.0, 0.0)).collect()
+}
+
+fn still(z: f64, seconds: f64) -> Vec<M4> {
+    vec![pose(0.0, 0.0, z, 0.0, 0.0, 0.0); (seconds * 50.0).round() as usize]
+}
+
+/// Straight down into the shell from z -20 to -40 mm (head gap about +9 to -2 mm) in `seconds`, then held 1 s.
 fn descent(seconds: f64) -> Vec<M4> {
-    let n = (seconds * 50.0).round() as usize;
-    let z = |i: usize| -20.0 - 20.0 * i as f64 / n as f64;
-    (0..=n).map(|i| pose(0.0, 0.0, z(i), 0.0, 0.0, 0.0)).chain(std::iter::repeat_n(pose(0.0, 0.0, -40.0, 0.0, 0.0, 0.0), 50)).collect()
+    [still(-20.0, 0.02), line(-20.0, -40.0, seconds), still(-40.0, 1.0)].concat()
+}
+
+/// The live filter on a move, seeded on its first pose (the robot measured there) or not.
+fn live(f: &mut FilterV2, m: &[M4], seeded: bool, tag: Option<&str>) -> Vec<safeshell::v2::TickV2> {
+    f.reset();
+    if seeded {
+        f.seed_measured(&m[0], 0.0).unwrap();
+    }
+    m.iter().enumerate().map(|(k, h)| f.step(h, 0.0, k as f64 * 0.02, tag)).collect()
+}
+
+fn allowed(t: &safeshell::v2::TickV2) -> bool {
+    t.flags & flag::ALLOWED != 0
 }
 
 #[test]
@@ -310,4 +331,60 @@ fn a_slow_descent_rests_on_the_shell_the_same_one_fast_is_held_back() {
         let low = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
         assert!(low >= f.cfg.head_target_mm - 0.05, "held at the margins: {low}");
     }
+}
+
+#[test]
+fn live_a_slow_descent_rests_on_the_shell_the_same_one_fast_is_held_back() {
+    let Some(mut f) = causal("{}") else { return };
+    let end = f.core.distance_body(&pose(0.0, 0.0, -40.0, 0.0, 0.0, 0.0));
+    for tag in [None, Some("any-name")] {
+        let t = live(&mut f, &descent(2.0), true, tag);
+        // the margins until the request comes within the target margin, then the gentle-approach rule to the end
+        let first = t.iter().position(allowed).expect("allowed");
+        assert!(t[first].request_head < f.cfg.head_target_mm && t[first..].iter().all(allowed));
+        assert!((t.last().unwrap().target_head - end).abs() < 0.05, "rests where asked: {}", t.last().unwrap().target_head);
+        // fast, then parked deep for 2 s: latched throughout
+        let m = [descent(0.2), still(-40.0, 2.0)].concat();
+        let t = live(&mut f, &m, true, tag);
+        assert!(!t.iter().any(allowed));
+        let low = t.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
+        assert!(low >= f.cfg.head_target_mm - 0.05, "held at the margins: {low}");
+    }
+}
+
+#[test]
+fn live_a_fast_approach_stays_latched_until_the_request_leaves_the_band() {
+    let Some(mut f) = causal("{}") else { return };
+    // fast in, back up slowly to about 4 mm (still within 6), down again slowly: still the fast approach's margins
+    let m = [still(-20.0, 0.02), line(-20.0, -40.0, 0.2), line(-40.0, -30.0, 1.0), line(-30.0, -40.0, 1.0), still(-40.0, 0.5)].concat();
+    let t = live(&mut f, &m, true, None);
+    assert!(!t.iter().any(allowed));
+    // out of the band (z -15: about 12 mm), then down slowly: a new approach, allowed
+    let n0 = m.len();
+    let m = [m, line(-40.0, -15.0, 1.0), still(-15.0, 0.2), line(-15.0, -40.0, 2.5), still(-40.0, 1.0)].concat();
+    let t = live(&mut f, &m, true, None);
+    assert!(!t[..n0].iter().any(allowed) && t.last().map(allowed).unwrap());
+}
+
+#[test]
+fn live_no_slow_contact_without_history() {
+    let Some(mut f) = causal("{}") else { return };
+    let deep = still(-40.0, 0.5);
+    // no measured seed: the first tick is never allowed (it starts outside the margins), the next ones only after a
+    // whole window of the request's own gaps
+    let t = live(&mut f, &deep, false, None);
+    assert!(!allowed(&t[0]) && t[0].target_head >= f.cfg.head_target_mm - 0.05, "{}", t[0].target_head);
+    assert!(!t[..3].iter().any(allowed) && t[3..].iter().all(allowed));
+    // measured there: allowed from the first tick; measured 20 mm higher: a jump into the shell, latched
+    assert!(live(&mut f, &deep, true, None).iter().all(allowed));
+    f.reset();
+    f.seed_measured(&pose(0.0, 0.0, -20.0, 0.0, 0.0, 0.0), 0.0).unwrap();
+    assert!(deep.iter().all(|h| !allowed(&f.step(h, 0.0, 0.0, None))));
+    // a reset clears the latch: measured where it rests, the request is a slow contact again
+    f.seed_measured(&deep[0], 0.0).unwrap();
+    assert!(deep.iter().all(|h| allowed(&f.step(h, 0.0, 0.0, None))));
+    // a gap in the calls: no speed across it, a whole window first
+    f.mark_gap();
+    let t: Vec<_> = deep.iter().map(|h| f.step(h, 0.0, 0.0, None)).collect();
+    assert!(!t[..3].iter().any(allowed) && t[3..].iter().all(allowed));
 }

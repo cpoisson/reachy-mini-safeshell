@@ -345,7 +345,12 @@ class SafePoseFilter:
     is never passed through unchecked. The exceptions are explicit: ``protected=True`` (a target of a protected
     copy, already filtered offline, see ``play``) and ``mode="log"`` (the target passes; the filter only reports).
 
-    ``tag`` is accepted and not used: no move is exempt by its name.
+    A slow contact rests on the shell, whatever the move (``tag`` is not used). Once a target has come within 3 mm of
+    the shell without approaching it faster than 20 mm/s (over 60 ms, within 6 mm of it), the head follows it down
+    gently instead of being held at the margins, until the target leaves the 6 mm band. A faster approach keeps the
+    margins until then, through a stop or a reversal. The speed needs the targets' history: after ``reset()`` the
+    first ticks keep the margins; after ``reset(measured_pose)``, a jump from the measured pose counts as an approach.
+    SafeShell does not limit how hard a slow contact presses on the shell.
     """
 
     def __init__(self, geometry: str = "pollen-fine", margin_mm: float | None = None, *, filter: str = "predictive",  # noqa: A002
@@ -390,8 +395,9 @@ class SafePoseFilter:
         return bool(self._f.latched)
 
     def reset(self, measured_pose=None, body_yaw: float = 0.0) -> None:
-        """Forget the filter's state. With the measured head pose (and body yaw) the filter continues from there;
-        without it, the next target seeds (accepted only outside the margins). A latch stays: see ``unlatch``."""
+        """Forget the filter's state. With the measured head pose (and body yaw) the filter continues from there, and
+        a target far from it is an approach at that speed; without it, the next target seeds (accepted only outside
+        the margins). A latch stays: see ``unlatch``."""
         self._after_protected = None
         if self.filter == "predictive":
             if measured_pose is None:
@@ -447,7 +453,11 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
     safe pose, the antennas alone are sent. A hold or a missing output that lasts over 0.5 s is logged, every 5 s.
 
     ``rate_hz``: the loop's rate. The default is the daemon's own rate and suits loops near it; a loop more than 10 %
-    away gets one warning with the value to pass.
+    away gets one warning with the value to pass. ``tag`` is not used.
+
+    A slow contact rests on the shell (see ``SafePoseFilter``). As the filter restarts from the measured pose, a move
+    that starts on the shell (``waiting``) rests there only if the head is measured near the move's first pose;
+    from elsewhere, the jump to it is a fast approach, held at the margins while the target stays near the shell.
     """
 
     def __init__(self, robot, rate_hz: float = 50.0):
@@ -526,7 +536,10 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
     (and build), settings and package version, and unchanged since; any other is filtered like a live move, with
     a warning. ``mini``: a connected ``ReachyMini``; if None, one is opened (and closed)
     with the default settings. The pose approached first goes through the filter like any frame (no approach when
-    it has nothing checked), but the SDK's interpolation to it is not filtered: start from a neutral pose.
+    it has nothing checked), but the SDK's interpolation to it is not filtered: start from a neutral pose. Through
+    the filter, that first pose is never let down to the shell (there is no speed history yet): a move that rests on
+    the shell slowly (``waiting``) starts at the margins and settles on the shell within a few seconds. A protected
+    copy plays as it is.
     """
     if mini is None:
         from reachy_mini import ReachyMini

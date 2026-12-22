@@ -676,6 +676,13 @@ pub struct CausalState {
     pred_rod: Vec<(i64, Q6)>,
     /// whether the last tick followed the gentle-approach rule
     last_allowed: bool,
+    /// slow contact (#44): the request's head gaps of the last ticks (the window and one), the latch set by a fast
+    /// approach and whether the request came within the target margin (both kept until it leaves the band), and the
+    /// gap of `last_h` at `last_by`
+    gaps: Vec<f64>,
+    fast: bool,
+    near: bool,
+    req_gap: Option<f64>,
 }
 
 pub struct FilterV2 {
@@ -2236,10 +2243,11 @@ impl FilterV2 {
 
     /// The per-tick gate (reference _tick). In the causal mode the projection gets part of the remaining
     /// budget, the bisection the rest; out of budget, the best accepted candidate or the last output is kept.
-    fn tick(&mut self, prev: &Ev, td: &M4, hist: &[Q6], allowed: bool, caps: &Caps, tr: &M4) -> R<(Ev, &'static str)> {
+    /// `rh`: the request's head gap (`contact_or_bound(tr, report_mm())`, exact below the slow-contact band).
+    fn tick(&mut self, prev: &Ev, td: &M4, hist: &[Q6], allowed: bool, caps: &Caps, rh: f64) -> R<(Ev, &'static str)> {
         let (tc, limited) = self.rate_limit(&prev.t, td, caps);
         if allowed {
-            return match self.g6(prev, &tc, tr) {
+            return match self.g6(prev, &tc, rh) {
                 Ok(e) => Ok((e, "allowed")),
                 Err(Abort::Budget) => {
                     self.budget_hit = true;
@@ -2407,8 +2415,9 @@ impl FilterV2 {
         Ok((held, "held"))
     }
 
-    /// Slow contact: the gentle-approach rule (reference _g6).
-    fn g6(&mut self, prev: &Ev, tc: &M4, tr: &M4) -> R<Ev> {
+    /// Slow contact: the gentle-approach rule (reference _g6), its approach capped at `slow_mm_s`. `c_goal`: the
+    /// request's head gap.
+    fn g6(&mut self, prev: &Ev, tc: &M4, c_goal: f64) -> R<Ev> {
         let mut prev = *prev;
         if !prev.head_w.iter().all(|v| v.is_finite()) {
             // the previous output only has its cascade bound: the rule needs its exact distance and witness
@@ -2418,12 +2427,11 @@ impl FilterV2 {
         let prev = &prev;
         let cfg = self.cfg.clone();
         let dt = self.dt();
-        let c_goal = self.contact(tr)?.signed_mm;
         let fine = |s: &mut Self, t: &M4| -> R<Option<Ev>> {
             let Some(e) = s.evaluate(t, None, true)? else { return Ok(None) };
             let (c0, c1) = (pymin(prev.head, prev.rod), pymin(e.head, e.rod));
             if c1 < c0 && c1 < cfg.g6_ref_mm {
-                let v = pymax(cfg.g6_creep_mm_s, cfg.g6_rate_per_s * pymax(c0 - c_goal, 0.0));
+                let v = pymin(pymax(cfg.g6_creep_mm_s, cfg.g6_rate_per_s * pymax(c0 - c_goal, 0.0)), cfg.slow_mm_s);
                 if c0 - c1 > v * dt + 1e-9 {
                     return Ok(None);
                 }
@@ -2819,7 +2827,7 @@ impl FilterV2 {
                 }
                 Some((p, pby)) => {
                     let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, pby), by };
-                    self.tick(&p, &td, &hist, allowed, &caps, &tr)?
+                    self.tick(&p, &td, &hist, allowed, &caps, gaps[k])?
                 }
             };
             hist.remove(0);
@@ -2855,8 +2863,8 @@ impl FilterV2 {
         }
     }
 
-    /// Forget the causal state (history, corrections): the next step seeds from its request. A latch stays (see
-    /// `unlatch`).
+    /// Forget the causal state (history, corrections, the slow-contact history and its latch): the next step seeds
+    /// from its request, and is not a slow contact. A failure latch stays (see `unlatch`).
     pub fn reset(&mut self) {
         self.cs = CausalState::default();
         self.rod_hist.clear();
@@ -2877,7 +2885,8 @@ impl FilterV2 {
 
     /// Reset and seed from a MEASURED head pose (world frame) and body yaw: the robot is there, so the next step
     /// continues from it (its lag history: that pose held; from inside the margins the slack may then only
-    /// increase). The hold output, until a step is accepted, is that pose.
+    /// increase). The hold output, until a step is accepted, is that pose. Its head gap starts the slow-contact
+    /// history: a request far from it is a fast approach.
     pub fn seed_measured(&mut self, pose: &M4, body_yaw: f64) -> Result<(), String> {
         self.reset();
         let h = orthonormalize(pose);
@@ -2893,6 +2902,9 @@ impl FilterV2 {
         if let Some(c0) = ev.rod_c0 {
             self.rod_hist.push(c0);
         }
+        // the measured pose starts the request's gap history, held over the window as the lag history is: a jump
+        // from it into the shell is a fast approach
+        self.cs.gaps = vec![ev.head; slow_ticks(&self.cfg) + 1];
         self.cs.last = last;
         self.cs.hist = hist;
         self.cs.prev = Some(ev);
@@ -2906,6 +2918,7 @@ impl FilterV2 {
     /// steps (the speed rule's reference) and its extrapolation restart, so the jump between the requests before
     /// and after the gap neither widens the rate limit nor is extrapolated.
     pub fn mark_gap(&mut self) {
+        self.cs.gaps.clear(); // slow contact: no speed across the gap (a latch stays)
         self.cs.steps.clear();
         self.cs.wsteps.clear();
         self.cs.req.clear();
@@ -3206,19 +3219,73 @@ impl FilterV2 {
             && last.flags & flag::BUDGET == 0
     }
 
+    /// Slow contact, live (#44): adds the request's head gap of this tick and returns whether the tick follows the
+    /// gentle-approach rule: once the request has come within the target margin, until it leaves the band, as the
+    /// whole-move rule asks the move to come within it (a fast move's turning point just inside the band, fear1's at
+    /// 5.4 mm, keeps its margins). A window that ends in the band and closes faster than `slow_mm_s` latches until
+    /// the request leaves the band (or a reset): a fast approach keeps its margins through a reversal, a dwell or a
+    /// deep park. Never allowed before a whole window of gaps (no history: the first tick after a reset without a
+    /// measured seed, or after a gap in the calls).
+    fn slow_tick(&mut self, gap: f64) -> bool {
+        let n = slow_ticks(&self.cfg);
+        let dt = self.dt();
+        let (band, slow) = (self.cfg.slow_band_mm, self.cfg.slow_mm_s);
+        let g = &mut self.cs.gaps;
+        g.push(gap);
+        if g.len() > n + 1 {
+            g.drain(..g.len() - n - 1);
+        }
+        if gap >= band {
+            (self.cs.fast, self.cs.near) = (false, false);
+        }
+        if !(gap < band) {
+            return false;
+        }
+        if gap < self.cfg.head_target_mm {
+            self.cs.near = true;
+        }
+        // a gap of the window above the cascade's report band (13 mm) is a lower bound: the speed is then at least
+        // (13 - 6) / 0.06 s, far above slow_mm_s, so the bound cannot hide a fast approach
+        if closing_speed(g, g.len() - 1, n, dt).is_some_and(|v| !(v <= slow)) {
+            self.cs.fast = true;
+        }
+        !self.cs.fast && self.cs.near && g.len() > n && self.cs.prev.is_some()
+    }
+
     fn step_inner(&mut self, h: &M4, body_yaw: f64) -> R<TickV2> {
-        let allowed = false;
-        if self.steady(h, body_yaw, allowed) {
-            let mut t = self.last.clone().unwrap();
-            t.flags &= !(flag::RATE_LIMITED);
-            self.cs.tick += 1;
-            return Ok(t);
+        // the same request as the last tick: its head gap is known (no query)
+        let cached = if self.cs.last_h == Some(*h) && self.cs.last_by == body_yaw { self.cs.req_gap } else { None };
+        let mut decided = None;
+        if let Some(g) = cached {
+            let allowed = self.slow_tick(g);
+            if self.steady(h, body_yaw, allowed) {
+                let mut t = self.last.clone().unwrap();
+                t.flags &= !(flag::RATE_LIMITED);
+                self.cs.tick += 1;
+                return Ok(t);
+            }
+            decided = Some(allowed);
         }
         self.cs.last_by = body_yaw;
-        self.cs.last_allowed = allowed;
         let mut last = self.cs.last;
         let (tr, by, by_send, un, cl) = self.effective(h, body_yaw, &mut last);
         self.cs.last = last;
+        // the request's head gap (the tick's report, computed first): outside the filtering budget, as the report was
+        let rh = match cached {
+            Some(g) => g,
+            None => {
+                let outer = self.limit.take();
+                let g = self.contact_or_bound(&tr, self.report_mm()).map(|c| c.signed_mm);
+                self.limit = outer;
+                g?
+            }
+        };
+        self.cs.req_gap = Some(rh);
+        let allowed = match decided {
+            Some(a) => a,
+            None => self.slow_tick(rh),
+        };
+        self.cs.last_allowed = allowed;
         let a = scaled(&tr);
         let wn = ((self.cfg.speed_window_s * self.cfg.rate_hz).round() as usize).max(1);
         if let Some(lt) = self.cs.last_tr {
@@ -3270,7 +3337,7 @@ impl FilterV2 {
             (Some(p), false) => {
                 let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, self.cs.prev_by), by };
                 let hist = self.cs.hist.clone();
-                self.tick(&p, &td, &hist, allowed, &caps, &tr)?
+                self.tick(&p, &td, &hist, allowed, &caps, rh)?
             }
             _ => {
                 let (mut acc, mut h) = self.first(&td, &tr, allowed)?;
@@ -3342,7 +3409,6 @@ impl FilterV2 {
         self.cs.tgt.retain(|e| e.0 + keep >= k);
         self.cs.pred.retain(|e| e.0 + keep >= k);
         self.cs.pred_rod.retain(|e| e.0 + keep >= k);
-        let rh = self.contact_or_bound(&tr, self.report_mm())?.signed_mm;
         let mut t = self.final_tick(&acc, cls, &tr, by, by_send, un, cl, rh)?;
         t.shape_s = shape_s;
         t.shape_queries = shape_q;
