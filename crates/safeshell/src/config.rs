@@ -101,6 +101,8 @@ pub struct V2Config {
     /// predicted head poses within a displacement bound of a clearance known to be large are not queried (exact
     /// lower bound; causal mode only, the full mode keeps the reference arithmetic)
     pub skip_bound: bool,
+    /// how far back [s] the tracking model looks at the targets sent; older ones count as reached
+    pub memory_s: f64,
     /// two-stage head queries (causal mode): an exact lower bound per shell piece first, the narrow phase only
     /// where that bound does not settle the value (cascade_band_mm, slack units)
     pub cascade: bool,
@@ -171,6 +173,7 @@ impl Default for V2Config {
             enforce: true,
             latch_after: 3,
             skip_bound: true,
+            memory_s: 0.6,
             cascade: true,
             cascade_band_mm: 10.0,
             rod_cascade: true,
@@ -298,6 +301,7 @@ impl V2Config {
         self.enforce = true;
         self.latch_after = 3;
         self.skip_bound = true;
+        self.memory_s = 1.0; // the head still moves 0.6 s after a fast target: up to 0.4 mm on dying1 (#20)
         self.proj_iters = 4;
         self.bisect_iters = 4;
         self
@@ -388,6 +392,7 @@ impl V2Config {
                 }
                 "latch_after" => self.latch_after = uint(v, k)? as u32,
                 "skip_bound" => self.skip_bound = boolean(v, k)?,
+                "memory_s" => self.memory_s = f(v, k)?,
                 "cascade" => self.cascade = boolean(v, k)?,
                 "cascade_band_mm" => self.cascade_band_mm = f(v, k)?,
                 "rod_cascade" => self.rod_cascade = boolean(v, k)?,

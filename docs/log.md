@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 - The filters are named as in the study, Predictive clearance (whole move known, live) and Target clearance; defined in integration.md (#26).
+- development.md: the live filter's reference verdicts, `tests/data/causal_reference.json` (#20).
 - integration.md: when a protected copy is trusted (#14).
 - Decision 0002: Pollen's fine meshes everywhere, the rim60 build removed; installation is one `pip install` (#32).
 - `guard` uses Pollen's fine collision meshes, shipped with reachy_mini: nothing to build. Offline, no head contact left on the 107 library moves; motion changed 1.51 mm on average against 1.31 mm with rim60. Not yet tried on the robot (#29).

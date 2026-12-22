@@ -709,7 +709,7 @@ pub struct FilterV2 {
     pub rod_s1_calls: u64,
     pub rod_s1_settled: u64,
     fik: FastIk,
-    early_floor: Option<f64>,
+    early_floor: Option<Floor>,
     spheres: Vec<(V3, f64)>,
     far_mm: f64,
     jac: Option<(Q6, [[f64; 6]; 6])>,
@@ -1030,6 +1030,39 @@ pub fn gate_accepts(slack: f64, floor: f64) -> bool {
     slack >= floor && slack > f64::NEG_INFINITY
 }
 
+/// The slack each check of a candidate must reach: 0, or the previous output's own value when that is negative.
+#[derive(Clone, Copy)]
+struct Floor {
+    target: f64,
+    head: f64,
+    rod: f64,
+}
+
+impl Floor {
+    /// One floor for the three checks (the reference).
+    fn single(prev: &Ev) -> Floor {
+        let f = if prev.slack >= 0.0 { 0.0 } else { prev.slack };
+        Floor { target: f, head: f, rod: f }
+    }
+
+    /// One floor per check: a rod inside its margin does not let the head into its own (#20).
+    fn per_check(prev: &Ev, head_target_mm: f64) -> Floor {
+        let f = |s: f64| if s >= 0.0 { 0.0 } else { s };
+        Floor { target: f(prev.head - head_target_mm), head: f(prev.pred_head), rod: f(prev.pred_rod) }
+    }
+
+    fn min(&self) -> f64 {
+        pymin(pymin(self.target, self.head), self.rod)
+    }
+
+    fn accepts(&self, e: &Ev, head_target_mm: f64) -> bool {
+        gate_accepts(e.slack, self.min())
+            && gate_accepts(e.head - head_target_mm, self.target)
+            && gate_accepts(e.pred_head, self.head)
+            && gate_accepts(e.pred_rod, self.rod)
+    }
+}
+
 /// Ticks past the horizon `h` where the head channel is also predicted (reference tail_ticks).
 pub fn tail_ticks(cfg: &V2Config, h: usize) -> Vec<usize> {
     if !(cfg.tail_step_s > 0.0) {
@@ -1115,8 +1148,8 @@ impl FilterV2 {
             memo: vec![],
             kin: Kin::new(kin),
             lip,
-            track: Tracking::new(cfg.track_model.clone(), dt, 0.6, h, tail_ticks(&cfg, h), sat),
-            track_rods: Tracking::new(cfg.track_model_rods.clone(), dt, 0.6, h, vec![], sat),
+            track: Tracking::new(cfg.track_model.clone(), dt, cfg.memory_s, h, tail_ticks(&cfg, h), sat),
+            track_rods: Tracking::new(cfg.track_model_rods.clone(), dt, cfg.memory_s, h, vec![], sat),
             cfg,
             head_r_mm,
             rod_w,
@@ -1744,7 +1777,7 @@ impl FilterV2 {
             let slack = gate_slack(st, ph, pr);
             Some(Ev { t: *t, q, head: c.signed_mm, head_w: c.witness_head, head_n: c.normal, rod, pred_head: ph, pred_rod: pr, slack, rod_c0: c0, head_c1, worst_pred, worst_rod })
         };
-        if early.is_some_and(|f| st < f) {
+        if early.is_some_and(|f| st < f.target) {
             return Ok(partial(ph, pr, None, None, None, None));
         }
         // early mode: the rods first when they were the last component to reject a candidate, else after the
@@ -1753,7 +1786,7 @@ impl FilterV2 {
         if early.is_some() && self.rods_first && self.cfg.predict && !allowed && self.cfg.rods {
             if let Some(hist) = hist {
                 let r = self.rod_predicted(hist, &q, t)?;
-                if early.is_some_and(|f| r.0 < f) {
+                if early.is_some_and(|f| r.0 < f.rod) {
                     return Ok(partial(ph, r.0, None, r.2, Some(r.1), None));
                 }
                 rods_done = Some(r);
@@ -1762,9 +1795,9 @@ impl FilterV2 {
         let mut h1 = None;
         if self.cfg.predict && !allowed {
             if let Some(hist) = hist {
-                let (s, c1, w) = self.head_predicted(hist, &q, t, c.signed_mm, early)?;
+                let (s, c1, w) = self.head_predicted(hist, &q, t, c.signed_mm, early.map(|f| f.head))?;
                 (ph, h1, worst_pred) = (s, c1, w);
-                if early.is_some_and(|f| ph < f) {
+                if early.is_some_and(|f| ph < f.head) {
                     self.rods_first = false;
                     return Ok(partial(ph, pr, worst_pred, None, None, h1));
                 }
@@ -1773,7 +1806,7 @@ impl FilterV2 {
                         Some(r) => r,
                         None => self.rod_predicted(hist, &q, t)?,
                     };
-                    if early.is_some_and(|f| s < f) {
+                    if early.is_some_and(|f| s < f.rod) {
                         self.rods_first = true;
                     }
                     pr = s;
@@ -2164,13 +2197,13 @@ impl FilterV2 {
         Ok(true)
     }
 
-    fn gate_ok(&mut self, t: &M4, hist: &[Q6], prev: &Ev, floor: f64) -> R<Option<Ev>> {
+    fn gate_ok(&mut self, t: &M4, hist: &[Q6], prev: &Ev, floor: Floor) -> R<Option<Ev>> {
         self.early_floor = Some(floor);
         let e = self.evaluate(t, Some(hist), false);
         self.early_floor = None;
         let Some(e) = e? else { return Ok(None) };
         // slack -inf: an unsolved prediction (unknown), rejected whatever the floor
-        if !gate_accepts(e.slack, floor) || !self.segment_ok(prev, &e, floor)? {
+        if !floor.accepts(&e, self.cfg.head_target_mm) || !self.segment_ok(prev, &e, floor.target)? {
             return Ok(None);
         }
         Ok(Some(e))
@@ -2190,7 +2223,7 @@ impl FilterV2 {
                 Err(e) => Err(e),
             };
         }
-        let floor = if prev.slack >= 0.0 { 0.0 } else { prev.slack };
+        let floor = if self.fast { Floor::per_check(prev, self.cfg.head_target_mm) } else { Floor::single(prev) };
         if self.fast {
             // one full evaluation: the gate's decision, and the binding constraint for the slide when it fails
             let ev = match self.evaluate(&tc, Some(hist), false) {
@@ -2202,8 +2235,8 @@ impl FilterV2 {
                 Err(e) => return Err(e),
             };
             if let Some(e) = ev {
-                match self.segment_ok(prev, &e, floor) {
-                    Ok(true) if gate_accepts(e.slack, floor) => return Ok((e, if !limited { "ordinary" } else { "shaped" })),
+                match self.segment_ok(prev, &e, floor.target) {
+                    Ok(true) if floor.accepts(&e, self.cfg.head_target_mm) => return Ok((e, if !limited { "ordinary" } else { "shaped" })),
                     Ok(_) => {}
                     Err(Abort::Budget) => {
                         self.budget_hit = true;
@@ -2229,7 +2262,7 @@ impl FilterV2 {
             let q = self.queries();
             self.limit = Some(q + (l.saturating_sub(q)) / 2);
         }
-        let d = match self.correction(&scaled(&tc), SK::Gate(floor), Some(hist)) {
+        let d = match self.correction(&scaled(&tc), SK::Gate(floor.min()), Some(hist)) {
             Ok(d) => d,
             Err(Abort::Budget) => {
                 self.budget_hit = true;
@@ -2292,7 +2325,7 @@ impl FilterV2 {
     /// Causal mode: slide on the binding constraint only (the target, the worst predicted head pose or the worst
     /// predicted rod pose, whichever has the lowest slack), then bisection, then hold. The full mode's slide
     /// projects onto the whole gate by finite differences, about 50 gate evaluations: too slow for a tick.
-    fn tick_fast_slide(&mut self, prev: &Ev, tc: &M4, ev: Option<Ev>, hist: &[Q6], caps: &Caps, floor: f64) -> R<(Ev, &'static str)> {
+    fn tick_fast_slide(&mut self, prev: &Ev, tc: &M4, ev: Option<Ev>, hist: &[Q6], caps: &Caps, floor: Floor) -> R<(Ev, &'static str)> {
         macro_rules! budget {
             ($e:expr, $on:expr) => {
                 match $e {
@@ -3490,6 +3523,33 @@ mod tests {
         assert!(!gate_accepts(f64::NEG_INFINITY, f64::NEG_INFINITY));
         assert!(!gate_accepts(gate_slack(5.0, nan, 5.0), -1.0));
         assert!(gate_accepts(0.0, 0.0) && gate_accepts(-0.5, -1.0) && !gate_accepts(-1.5, -1.0));
+    }
+
+    #[test]
+    fn a_rod_inside_its_margin_does_not_relax_the_head() {
+        let ev = |head: f64, pred_head: f64, pred_rod: f64| Ev {
+            t: [[0.0; 4]; 4], q: [0.0; 6], head, head_w: [0.0; 3], head_n: [0.0; 3], rod: 0.0, pred_head, pred_rod,
+            slack: gate_slack(head - 3.0, pred_head, pred_rod), rod_c0: None, head_c1: None, worst_pred: None, worst_rod: None,
+        };
+        let prev = ev(10.0, 0.7, -0.6);
+        let f = Floor::per_check(&prev, 3.0);
+        assert!(f.accepts(&ev(10.0, 0.0, -0.6), 3.0) && f.accepts(&ev(10.0, 0.1, -0.2), 3.0));
+        assert!(!f.accepts(&ev(10.0, -0.5, -0.1), 3.0), "the head enters its margin");
+        assert!(!f.accepts(&ev(2.9, 0.1, -0.1), 3.0), "the target enters its margin");
+        assert!(!f.accepts(&ev(10.0, 0.1, -0.7), 3.0), "the rod goes deeper");
+        assert!(!f.accepts(&ev(10.0, f64::NAN, 0.0), 3.0));
+        assert!(Floor::single(&prev).accepts(&ev(10.0, -0.5, -0.1), 3.0), "the reference's single floor");
+    }
+
+    #[test]
+    fn causal_memory_covers_the_response() {
+        let c = V2Config::shipped().unwrap().causal();
+        for m in [&c.track_model, &c.track_model_rods] {
+            let n = (c.memory_s * c.rate_hz).round() as usize;
+            let g = m.step_responses(1.0 / c.rate_hz, n + 50);
+            let worst = g[n..].iter().flat_map(|r| (0..6).flat_map(move |i| (0..6).map(move |j| (r[i][j] - f64::from(u8::from(i == j))).abs()))).fold(0.0, f64::max);
+            assert!(worst < 0.002, "{worst}: a target older than memory_s counts as reached");
+        }
     }
 
     #[test]
