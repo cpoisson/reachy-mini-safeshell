@@ -34,19 +34,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# the one-time build of the rim60 shell pieces (safeshell-build-geometry); not an app dependency. coacd has no
-# macOS x86_64 wheel
-geometry = [
-    "coacd>=1.0.14,<1.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
-    "trimesh>=4",
-    "mapbox-earcut>=1.0",
-    "shapely>=2",
-    "networkx>=3",
-    "rtree>=1",
-    "scipy>=1.11",  # trimesh's convex hulls
-]
 dev = [
-    "reachy-mini-safeshell[geometry]",
     "pytest",
     "pytest-timeout",
     "maturin>=1.7,<2",
@@ -60,7 +48,6 @@ Changelog = "https://github.com/cpoisson/reachy-mini-safeshell/blob/main/CHANGEL
 
 [project.scripts]
 safeshell-check = "reachy_mini_safeshell._core.check:main"
-safeshell-build-geometry = "reachy_mini_safeshell._core.build_geometry:main"
 safeshell-bench = "reachy_mini_safeshell._core.bench:main"
 
 [tool.maturin]

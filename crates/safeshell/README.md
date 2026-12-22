@@ -8,7 +8,7 @@ head and Stewart rods off its body shell. Usable from Rust with no Python code; 
 
 | Module | What it does |
 |---|---|
-| `assets` | Reads Pollen's data from an installed `reachy_mini` package (STL meshes, URDF, kinematics data) and builds the geometry profiles (`rim60`, `pollen-coarse`), the rim band of the shell opening and the rod geometry |
+| `assets` | Reads Pollen's data from an installed `reachy_mini` package (STL meshes, URDF, kinematics data) and builds the geometry profiles (`pollen-fine`, `pollen-coarse`), the rim band of the shell opening and the rod geometry |
 | `core` | Signed head/shell clearance (parry3d GJK/EPA) with exact per-piece lower bounds (the cascade) |
 | `tracking` | The tracking model: the coupled 9-parameter model of the head on its six servos (or the per-motor lag model) |
 | `config` | Filter v2's parameters: the shared parameter file and the tracking model, shipped in `data/` |
@@ -20,7 +20,7 @@ head and Stewart rods off its body shell. Usable from Rust with no Python code; 
 ```rust
 use safeshell::{assets::Assets, config::V2Config, v2::FilterV2};
 let assets = Assets::new("/path/to/site-packages/reachy_mini")?;
-let profile = assets.rim60("/path/to/rim60-pieces")?;       // built once by safeshell-build-geometry
+let profile = assets.pollen_fine()?;       // the meshes shipped with reachy_mini
 let mut f = FilterV2::build(&assets, &profile, V2Config::from_env()?.causal())?;
 let out = f.step(&request, body_yaw, now, Some("move name"));
 ```
@@ -31,6 +31,6 @@ crate needs a Python interpreter even though it calls no Python code.
 The Rust filters have been tested offline. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) has the Python reference's robot trials, Python/Rust parity results and proposed daemon integration.
 
 Tests: `cargo test -p safeshell --release`, with `SAFESHELL_TEST_REACHY_MINI` (a `reachy_mini` package
-directory) and `SAFESHELL_TEST_RIM60` (built rim60 pieces); see the repository's `docs/development.md`.
+directory); see the repository's `docs/development.md`.
 
 Apache-2.0. Pollen's meshes and data are read from the installed `reachy_mini` and stay under Pollen's licences.

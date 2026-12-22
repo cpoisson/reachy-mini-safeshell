@@ -25,8 +25,7 @@ The goal: motions that hit the shell stop hitting it, or hit it less, and nothin
    `Move` objects evaluated in a loop, and joint-space commands. `start_head_tracking`, `enable_wobbling`,
    `goto_sleep` and `wake_up` run in the daemon: an app-side filter never sees them. Leave them on.
 2. **Add the dependency** without changing the app's `reachy_mini`. If its version is outside the supported range,
-   stop there. The app doesn't need the `geometry` extra: the shell model is built once per user (see
-   [installation](../README.md#install)).
+   stop there.
 3. **Send the loop's targets through a guard**, where the app calls `set_target`. This covers live motion and the
    recorded moves the loop plays. See [live targets](#live-targets).
 4. **Test without the robot**: with a mocked robot, a pose inside the shell comes out changed and an ordinary pose
@@ -54,8 +53,7 @@ if sent is not None:
   live head motion): Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`, `toc-toc-toc`) then rest on the
   shell gently instead of being held at the margin.
 * `None` means no head was sent this tick: there was no safe pose. The antennas were sent alone.
-* It never raises for SafeShell; errors from the robot do. It uses the collision meshes shipped with `reachy_mini`: nothing to build. If SafeShell can't load,
-  it logs one error and passes the targets unfiltered: `safe.active` is False. Check it to fail instead.
+* It never raises for SafeShell; errors from the robot do. If SafeShell can't load, it logs one error and passes the targets unfiltered: `safe.active` is False. Check it to fail instead.
 * When it has sent no checked pose for 0.5 s (start, a `goto_target`, a latch), it starts again from the measured
   head pose and body yaw; a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.
 * `SafePoseFilter(rate_hz=...).step(pose, body_yaw, tag)` is the filter underneath, for other loops: it raises
@@ -71,8 +69,6 @@ safeshell-check curious1   # OK, exit 0
 safeshell-check dying1     # hits the model, exit 1
 ```
 
-- `GeometryNotBuilt`: run the [one-time build](../README.md#install) as the user running the app. Expect `"verified": true`. If verification fails, check the SDK version; no coarser model is used as a fallback.
-- If CoACD has no wheel for your platform, copy the `geometry/` cache from a machine that built it from the same SDK meshes. On macOS the default cache is `~/Library/Caches/reachy-mini-safeshell`.
 - An import error can mean there is no wheel for your platform. Published wheel targets are Linux x86_64/aarch64, macOS arm64 and Windows x86_64. Building SafeShell from source requires Rust; there is no pure-Python fallback.
 - The emotions library is downloaded from Hugging Face the first time you use a library move. Fetch the moves before going offline, or load a local file instead.
 
@@ -81,9 +77,7 @@ safeshell-check dying1     # hits the model, exit 1
 | Variable | Effect |
 |---|---|
 | `REACHY_SAFESHELL_CACHE` | Cache directory (default: the platform's user cache, `reachy-mini-safeshell`). Everything in it can be deleted |
-| `REACHY_SAFESHELL_ALLOW_UNVERIFIED=1` | Use a shell-model build that failed verification. At your own risk |
 | `SAFESHELL_V2_CONFIG` | Another filter v2 parameter file (default: the shipped `reachy_mini_safeshell/data/filter_v2_config.json`) |
-| `REACHY_SAFESHELL_AUTO_BUILD=1` | Build the shell model on first use when it is missing (needs the `geometry` extra in that environment) |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
 
 ## Limits
@@ -93,7 +87,7 @@ safeshell-check dying1     # hits the model, exit 1
   move's amplitude near the shell, or use the daemon hook.
 * `protect` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
   shell or hold; they never speed the move up.
-* The margins (3 mm on targets for rim60, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
+* The margins (3 mm on targets, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
   blocks with filter v1) and the tracking model come from runs on one robot. See the study for the evidence.
 * An app filter only sees the targets your app sends through it. The daemon can add offsets later, and joint-space commands bypass this path entirely.
 

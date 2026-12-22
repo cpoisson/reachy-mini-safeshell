@@ -101,27 +101,16 @@ def test_check_and_protect(cache):
     v = safeshell.check("dying1")
     assert v.verdict == "hits the model" and not v.ok and v.ranges
     tr = safeshell.protect("dying1")
-    assert tr.meta["filter"] == "v2" and tr.meta["geometry"] == "rim60" and tr.meta["frames_modified"] > 0
+    assert tr.meta["filter"] == "v2" and tr.meta["geometry"] == "pollen-fine" and tr.meta["frames_modified"] > 0
     assert safeshell.check(tr).plain_verdict != "hits the model"
     again = safeshell.protect("dying1")
     assert again.meta["cached"] and np.allclose(again.head, tr.head)
     v1 = safeshell.protect("dying1", filter="v1", geometry="pollen-coarse")
     assert v1.meta["filter"] == "v1" and v1.meta["geometry"] == "pollen-coarse"
     with pytest.raises(ValueError):
-        safeshell.protect("dying1", geometry="pollen-coarse")  # v2 is calibrated for rim60 only
+        safeshell.protect("dying1", geometry="pollen-coarse")  # v2 needs pollen-fine
     d = safeshell.to_dataset(tr)
     assert len(d["set_target_data"]) == len(tr)
-
-
-def test_missing_rim60_fails_loudly_with_the_build_command(cache, monkeypatch):
-    """No silent fallback to another geometry: the build command is in the error."""
-    monkeypatch.delenv("REACHY_SAFESHELL_REFERENCE_GEOMETRY", raising=False)
-    monkeypatch.delenv("REACHY_SAFESHELL_AUTO_BUILD", raising=False)
-    monkeypatch.setattr(geometry, "_CACHE", {k: v for k, v in geometry._CACHE.items() if k != "rim60"})
-    tr = safeshell.Trajectory("m", "sdk", np.zeros(1), np.eye(4)[None], np.zeros(1))
-    for call in (lambda: safeshell.SafePoseFilter(), lambda: safeshell.check(tr), lambda: safeshell.protect(tr)):
-        with pytest.raises(safeshell.GeometryNotBuilt, match="safeshell-build-geometry"):
-            call()
 
 
 def test_safe_pose_filter_is_v2_causal_and_never_passes_an_unchecked_target():
@@ -131,11 +120,11 @@ def test_safe_pose_filter_is_v2_causal_and_never_passes_an_unchecked_target():
     assert np.allclose(pose, np.eye(4), atol=1e-9) and f.last["cls"] == "ordinary"
     bad = pose_from_xyzrpy(0.0, 0.0, -0.045, 0.0, 0.0, 0.6)  # well inside the shell
     out, _ = f.step(bad, 0.0)
-    assert not np.allclose(out, bad) and safeshell.Envelope("rim60").clearance(out).signed_mm >= 3.0 - 1e-6
+    assert not np.allclose(out, bad) and safeshell.Envelope("pollen-fine").clearance(out).signed_mm >= 3.0 - 1e-6
     # a seed inside the margins gives no output (enforce): NoSafeOutput, nothing to send
     with pytest.raises(safeshell.NoSafeOutput):
         h = safeshell.SafePoseFilter()
-        h._f = native.FilterV2(geometry.get_profile("rim60").native(), str(geometry.reachy_mini_dir()), causal=True,
+        h._f = native.FilterV2(geometry.get_profile("pollen-fine").native(), str(geometry.reachy_mini_dir()), causal=True,
                                overrides=json.dumps({"proj_iters": 0}))
         h.step(pose_from_xyzrpy(0.0, 0.0, -0.02, 0.0, np.radians(40), 0.0), 0.0)
     # log mode: the target passes, the filter reports
@@ -168,7 +157,7 @@ def test_retract_move_reaches_its_end_pose_with_its_tag():
 
     tr = sdk_sleep_trajectory()
     end = tr.head[-1]
-    assert safeshell.Envelope("rim60").clearance(end).signed_mm < 3.0  # the end pose is inside the margin
+    assert safeshell.Envelope("pollen-fine").clearance(end).signed_mm < 3.0  # the end pose is inside the margin
 
     def run(tag, extra):
         f = safeshell.SafePoseFilter()
@@ -226,27 +215,6 @@ def test_cache_write_uses_its_own_temporary_file(tmp_path):
     assert len(_load_npz(path)) == 2
 
 
-def test_verify_only_exit_code(monkeypatch):
-    from reachy_mini_safeshell._core import build_geometry as bg
-
-    monkeypatch.setattr(bg, "verify", lambda d: {"verified": False})
-    monkeypatch.setattr(bg, "build_dir", lambda: "x")
-    assert bg.main(["--verify-only"]) == 1
-    monkeypatch.setattr(bg, "verify", lambda d: {"verified": True})
-    assert bg.main(["--verify-only"]) == 0
-
-
-def test_reference_probes_reproduce_on_the_study_pieces():
-    from reachy_mini_safeshell._core.build_geometry import probe_clearances, reference, source_hashes, study_dir
-
-    if study_dir() is None:
-        pytest.skip("the study's reference pieces are not available (REACHY_SAFESHELL_REFERENCE_GEOMETRY)")
-    ref = reference()
-    assert source_hashes() == ref["sources"]
-    c = probe_clearances(study_dir(), ref["probes"])
-    assert np.max(np.abs(c - [p["clearance_mm"] for p in ref["probes"]])) < 1e-3
-
-
 def test_dataset_name_never_becomes_a_path(tmp_path):
     victim = tmp_path / "victim.json"
     victim.write_text("keep")
@@ -257,10 +225,10 @@ def test_dataset_name_never_becomes_a_path(tmp_path):
 
 
 def test_envelope_contacts():
-    env = safeshell.Envelope("rim60")
+    env = safeshell.Envelope("pollen-fine")
     T = pose_from_xyzrpy(0.0, 0.0, -0.01, 0.4, 0.0, 0.0)
     c = env.clearance_body(T)
-    assert np.isclose(np.linalg.norm(c.normal), 1.0) and c.piece.startswith("piece_")
+    assert np.isclose(np.linalg.norm(c.normal), 1.0) and c.piece.startswith(("front_", "back_"))
     assert np.isclose(np.linalg.norm(c.witness_head - c.witness_shell) * 1e3, abs(c.signed_mm), atol=1e-3)
     cs = env.contacts_body(T, 5.0)
     assert cs[0].signed_mm == pytest.approx(c.signed_mm) and all(x.signed_mm <= c.signed_mm + 5.0 for x in cs)

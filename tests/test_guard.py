@@ -59,7 +59,7 @@ def test_ordinary_pose_unchanged_ramp_into_the_shell_changed(clock):
         target = pose_from_xyzrpy(0.0, 0.0, -0.045 * k / 120, 0.0, 0.0, 0.6 * k / 120)
         sent = g.set_target(target, ANT, 0.0)
         assert r.sent[-1][1] is ANT and r.sent[-1][0] is sent[0]
-    assert not np.allclose(sent[0], bad) and safeshell.Envelope("rim60").clearance(sent[0]).signed_mm >= 3.0 - 1e-6
+    assert not np.allclose(sent[0], bad) and safeshell.Envelope("pollen-fine").clearance(sent[0]).signed_mm >= 3.0 - 1e-6
 
 
 def test_seeds_from_the_measured_pose_first_and_after_a_gap(clock):
@@ -103,7 +103,7 @@ def test_latch_recovers_from_the_measured_pose(clock, caplog):
 
 def test_failing_load_passes_targets_through(monkeypatch, caplog):
     def broken(**kw):
-        raise safeshell.GeometryNotBuilt("no shell model")
+        raise ValueError("no meshes")
 
     monkeypatch.setattr(api, "SafePoseFilter", broken)
     with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
@@ -136,7 +136,7 @@ def test_moves_through_the_guard_match_a_plain_filter(name, clock, caplog):
     except Exception:  # noqa: BLE001
         pytest.skip("emotions dataset not available")
     rate = 1.0 / float(np.median(np.diff(tr.t)))
-    plain = safeshell.SafePoseFilter("pollen-fine", rate_hz=rate)
+    plain = safeshell.SafePoseFilter(rate_hz=rate)
     plain.reset(tr.head[0], float(tr.body_yaw[0]))
     r = Robot(tr.head[0], float(tr.body_yaw[0]))
     g = safeshell.guard(r, rate)

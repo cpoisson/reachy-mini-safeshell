@@ -5,7 +5,7 @@
 //! crate `reachy_mini_rust_kinematics`; this crate adds the collision model built on them, the tracking model,
 //! the filters and the move checker.
 //!
-//! * [`assets`]: Pollen's data (STL meshes, URDF, kinematics), the geometry profiles (`rim60`, `pollen-coarse`),
+//! * [`assets`]: Pollen's data (STL meshes, URDF, kinematics), the geometry profiles (`pollen-fine`, `pollen-coarse`),
 //!   the rim band of the shell opening and the rod geometry;
 //! * [`core`]: signed head/shell clearance (parry3d GJK/EPA) with the cascade's exact lower bounds;
 //! * [`tracking`]: the tracking model (coupled 9-parameter model of the head on its six servos, or the older
@@ -19,7 +19,7 @@
 //! ```no_run
 //! use safeshell::{assets::Assets, config::V2Config, v2::FilterV2};
 //! let assets = Assets::new("/path/to/site-packages/reachy_mini").unwrap();
-//! let profile = assets.rim60("/path/to/rim60-pieces").unwrap();
+//! let profile = assets.pollen_fine().unwrap();
 //! let mut f = FilterV2::build(&assets, &profile, V2Config::shipped().unwrap().causal()).unwrap();
 //! let out = f.step(&[[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]], 0.0, 0.0, None);
 //! println!("{} {:?}", out.cls, out.pose);

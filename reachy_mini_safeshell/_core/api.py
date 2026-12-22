@@ -81,7 +81,6 @@ def _content_hash(tr: Trajectory) -> str:
 
 
 def _profile(geometry):
-    """The geometry profile; rim60 missing raises GeometryNotBuilt with the build command (never a silent fallback)."""
     from .geometry import get_profile
 
     return get_profile(geometry)
@@ -115,13 +114,13 @@ def _v2_settings_hash() -> str:
     return ":" + h.hexdigest()[:16]
 
 
-def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = True) -> Trajectory:  # noqa: A002
+def protect(move, *, filter: str = "v2", geometry: str = "pollen-fine", cache: bool = True) -> Trajectory:  # noqa: A002
     """Filtered copy of a move: same timing, head poses and body yaw changed only where the move comes too
     close to the shell (or the Stewart rods to the rim, with v2). Antennas are unchanged.
 
     ``move``: an emotion or dance name, a dataset file, a ``Trajectory`` or a reachy_mini ``Move`` (see
     ``load``). ``filter``: ``"v2"`` (full mode: the whole move known, predicts the measured pose, needs
-    ``geometry="rim60"``) or ``"v1"`` (the per-tick target filter run over the move, any profile). ``cache``: the
+    ``geometry="pollen-fine"``) or ``"v1"`` (the per-tick target filter run over the move, any profile). ``cache``: the
     result is stored in the user cache dir, keyed by the move content, the filter, its effective settings (v2), the
     geometry hash and the package version.
 
@@ -130,8 +129,8 @@ def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = 
     """
     if filter not in FILTERS:
         raise ValueError(f"filter must be one of {FILTERS}")
-    if filter == "v2" and geometry != "rim60":
-        raise ValueError("filter v2 is calibrated for geometry='rim60' only; use filter='v1' for other profiles")
+    if filter == "v2" and geometry != "pollen-fine":
+        raise ValueError("filter v2 needs geometry='pollen-fine'; use filter='v1' for other profiles")
     from ._ext import native
 
     tr = load(move)
@@ -223,7 +222,7 @@ class Verdict:
         return self.report
 
 
-def check(move, *, geometry: str = "rim60", margin: float | None = None, anchor: str | None = None,
+def check(move, *, geometry: str = "pollen-fine", margin: float | None = None, anchor: str | None = None,
           wobble: bool = False, allow_retract: bool = False) -> Verdict:
     """Check a move against the head/shell model (``safeshell-check``).
 
@@ -254,7 +253,7 @@ class SafePoseFilter:
 
     Filter v2 in its causal mode (default): the tracking model predicts the measured pose from the outputs already
     sent, the target is extrapolated over the horizon, and the gate keeps the predicted head (per-region speed rule)
-    and the Stewart rods (per-rod speed rule) off the shell; rim60 geometry. ``filter="v1"`` is the targets-only
+    and the Stewart rods (per-rod speed rule) off the shell. ``filter="v1"`` is the targets-only
     filter on any profile (``margin_mm``). Both run in Rust with a per-tick query budget (``max_queries``).
 
     Enforce semantics: ``step`` returns an output the gate accepted, or the last one (held), or raises
@@ -266,7 +265,7 @@ class SafePoseFilter:
     ``toc-toc-toc``) are then followed down to the shell with the gentle-approach rule instead of being held up.
     """
 
-    def __init__(self, geometry: str = "rim60", margin_mm: float | None = None, *, filter: str = "v2",  # noqa: A002
+    def __init__(self, geometry: str = "pollen-fine", margin_mm: float | None = None, *, filter: str = "v2",  # noqa: A002
                  rate_hz: float = 50.0, max_queries: int | None = 600, mode: str = "enforce",
                  config: str | None = None):
         from ._ext import native
@@ -275,8 +274,8 @@ class SafePoseFilter:
             raise ValueError(f"filter must be one of {FILTERS}")
         if mode not in ("enforce", "log"):
             raise ValueError("mode must be 'enforce' or 'log'")
-        if filter == "v2" and geometry not in ("rim60", "pollen-fine"):
-            raise ValueError("filter v2 needs geometry='rim60' or 'pollen-fine'; use filter='v1' for other profiles")
+        if filter == "v2" and geometry != "pollen-fine":
+            raise ValueError("filter v2 needs geometry='pollen-fine'; use filter='v1' for other profiles")
         self.geometry, self.filter, self.mode = geometry, filter, mode
         prof = _profile(geometry)
         if filter == "v2":
@@ -360,7 +359,7 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
     def __init__(self, robot, rate_hz: float):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
         try:
-            self._f = SafePoseFilter("pollen-fine", rate_hz=rate_hz)  # stock meshes: nothing to build
+            self._f = SafePoseFilter(rate_hz=rate_hz)
         except Exception as e:  # noqa: BLE001 (missing meshes, a missing wheel...)
             self._f = None
             log.error("safeshell: could not load, the head is NOT kept off the shell (%s)", e)

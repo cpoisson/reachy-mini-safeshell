@@ -16,7 +16,7 @@ The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in 
   approach-speed rule, rod 5's own rule, shape_smooth_ticks, everything read from the shared parameter file
   (shipped with the crate and the package). Saturating the targets at the joint limits before the tracking model is
   ported but off by default (`saturate_targets`): see decision 0001.
-- `SafePoseFilter` is filter v2 in its causal mode (rim60); `filter="v1"` keeps the targets-only filter. Pass the
+- `SafePoseFilter` is filter v2 in its causal mode; `filter="v1"` keeps the targets-only filter. Pass the
   move's name as `tag` so that retract moves rest on the shell. It raises `NoSafeOutput` when it has nothing
   checked to send; `reset(measured_pose)` continues from a measured pose; `unlatch()` is explicit and logged;
   `protected=True` targets (a protected copy) are not filtered twice, and `play(..., safe_filter=f)` does it.
@@ -28,9 +28,8 @@ The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in 
   accepted; after a gap in the calls the filter carries on from its last output, or reseeds from a measured pose,
   never silently from the request; a latch is cleared only by `unlatch()`; filter v1's seed out of reach gives no
   output. The pipelined daemon-hook mode runs on a Rust worker thread.
-- A missing rim60 shell model raises `GeometryNotBuilt` with the build command
-  (`uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry`); there is no
-  silent fallback to Pollen's coarse blocks (`REACHY_SAFESHELL_AUTO_BUILD=1` builds on first use).
+- The shell shape is Pollen's fine collision meshes, shipped with `reachy_mini` (#32): nothing to build. The rim60
+  shape, `safeshell-build-geometry`, `GeometryNotBuilt` and the `geometry` extra of the TestPyPI build are removed.
 - `Envelope` keeps the head-shell queries; its `rods=True` option (rod capsules against the shell) is removed.
 - `safeshell-bench --full` times the full mode.
 - The wheel and the sdist ship `THIRD_PARTY_LICENSES.md`, the licences of the statically linked crates (Pollen's

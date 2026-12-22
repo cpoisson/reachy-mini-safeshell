@@ -32,7 +32,7 @@ class Envelope:
     given to ``set_target``) and the body yaw the kinematics use; ``clearance_body(T_body)`` takes the pose in the
     rotating body frame."""
 
-    def __init__(self, geometry: str | GeometryProfile = "rim60", expect_pin: dict | None = None):
+    def __init__(self, geometry: str | GeometryProfile = "pollen-fine", expect_pin: dict | None = None):
         self.profile = get_profile(geometry)
         if expect_pin is not None:
             pin = self.profile.pin

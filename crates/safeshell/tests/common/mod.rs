@@ -1,10 +1,9 @@
-//! Test fixtures: Pollen's data from an installed reachy_mini package and the rim60 pieces built by the Python
-//! setup tool, located by environment variables (CI sets them):
+//! Test fixtures: Pollen's data from an installed reachy_mini package, located by an environment
+//! variable (CI sets it):
 //!
-//! * `SAFESHELL_TEST_REACHY_MINI`: the reachy_mini package directory;
-//! * `SAFESHELL_TEST_RIM60`: a directory of rim60 pieces (`piece_*.stl`).
+//! * `SAFESHELL_TEST_REACHY_MINI`: the reachy_mini package directory.
 //!
-//! Without them the tests that need the robot's geometry return early, unless `SAFESHELL_TEST_REQUIRE_ASSETS=1`
+//! Without it the tests that need the robot's geometry return early, unless `SAFESHELL_TEST_REQUIRE_ASSETS=1`
 //! (CI), where they fail.
 #![allow(dead_code)]
 
@@ -16,13 +15,13 @@ pub fn fixtures() -> Option<(Assets, Profile)> {
     static F: OnceLock<Option<(Assets, Profile)>> = OnceLock::new();
     F.get_or_init(|| {
         let need = std::env::var("SAFESHELL_TEST_REQUIRE_ASSETS").is_ok_and(|v| v == "1");
-        let (Some(rm), Some(rim)) = (std::env::var_os("SAFESHELL_TEST_REACHY_MINI"), std::env::var_os("SAFESHELL_TEST_RIM60")) else {
-            assert!(!need, "SAFESHELL_TEST_REACHY_MINI and SAFESHELL_TEST_RIM60 must be set");
-            eprintln!("skipped: SAFESHELL_TEST_REACHY_MINI / SAFESHELL_TEST_RIM60 not set");
+        let Some(rm) = std::env::var_os("SAFESHELL_TEST_REACHY_MINI") else {
+            assert!(!need, "SAFESHELL_TEST_REACHY_MINI must be set");
+            eprintln!("skipped: SAFESHELL_TEST_REACHY_MINI not set");
             return None;
         };
         let a = Assets::new(rm).expect("reachy_mini assets");
-        let p = a.rim60(rim).expect("rim60 profile");
+        let p = a.pollen_fine().expect("pollen-fine profile");
         Some((a, p))
     })
     .clone()

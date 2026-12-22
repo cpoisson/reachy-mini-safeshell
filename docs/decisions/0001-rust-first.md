@@ -28,7 +28,7 @@ only. The owner decided (issue #3) that the runtime is Rust only, in one distrib
 3. **No Python implementation of the filter, the GJK/EPA or the tracking model in this repository.** The Python
    layer converts arguments, loads moves, formats reports and logs. The study keeps the Python filter as the
    reference; parity is checked there (`tools/parity_safeshell.py`), and this repository pins its golden vectors.
-4. **The geometry build stays a Python setup tool** behind the `geometry` extra, run once per machine (`uvx ...
+4. *(Superseded by [0002](0002-pollen-fine-meshes.md): there is no geometry build any more.)* **The geometry build stays a Python setup tool** behind the `geometry` extra, run once per machine (`uvx ...
    safeshell-build-geometry`), never in an app's dependencies. It needs CoACD (the convex decomposition, C++ with
    Python bindings, no maintained Rust binding) and trimesh's mesh repair, capping and plane slicing. A Rust path
    would mean binding CoACD's C++ and rewriting the repair: a large change for a step that runs once, whose

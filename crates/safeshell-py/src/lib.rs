@@ -109,11 +109,11 @@ impl Geometry {
         Ok(Geometry { p, core })
     }
 
-    /// rim60: the pieces of `pieces_dir` and the exact head hull of the installed reachy_mini.
+    /// Pollen's fine shell blocks and the exact head hull of the installed reachy_mini.
     #[staticmethod]
-    fn rim60(py: Python<'_>, reachy_mini: &str, pieces_dir: &str) -> PyResult<Self> {
+    fn pollen_fine(py: Python<'_>, reachy_mini: &str) -> PyResult<Self> {
         let a = assets(reachy_mini)?;
-        let p = py.allow_threads(|| a.rim60(pieces_dir)).map_err(verr)?;
+        let p = py.allow_threads(|| a.pollen_fine()).map_err(verr)?;
         let core = p.core().map_err(verr)?;
         Ok(Geometry { p, core })
     }
@@ -260,7 +260,7 @@ struct PyFilterV2 {
 
 #[pymethods]
 impl PyFilterV2 {
-    /// geometry: a rim60 Geometry; reachy_mini: the reachy_mini package directory; config: a parameter file (None:
+    /// geometry: a Geometry (`pollen-fine`); reachy_mini: the reachy_mini package directory; config: a parameter file (None:
     /// SAFESHELL_V2_CONFIG or the shipped one); causal: the causal mode's settings; overrides: JSON object of keys.
     #[new]
     #[pyo3(signature = (geometry, reachy_mini, config=None, causal=false, overrides=None))]
@@ -728,18 +728,16 @@ fn piece_out(p: &PieceSpec) -> PieceOut {
     (p.name.clone(), p.sources.iter().map(|x| x.to_string_lossy().into_owned()).collect(), p.placement.iter().map(|r| r.to_vec()).collect())
 }
 
-/// The specification of a built-in profile ("rim60" with its pieces directory, or "pollen-coarse"): (name, head
+/// The specification of a built-in profile ("pollen-fine" or "pollen-coarse"): (name, head
 /// [(name, [STL paths], placement 4x4)], shell [...], t_bd0, t_head_xl, z_offset), the form `Geometry` takes.
 #[pyfunction]
-#[pyo3(signature = (kind, reachy_mini, pieces_dir=None))]
 #[allow(clippy::type_complexity)]
-fn profile_spec(kind: &str, reachy_mini: &str, pieces_dir: Option<&str>) -> PyResult<(String, Vec<PieceOut>, Vec<PieceOut>, Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
+fn profile_spec(kind: &str, reachy_mini: &str) -> PyResult<(String, Vec<PieceOut>, Vec<PieceOut>, Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
     let a = assets(reachy_mini)?;
-    let sp = match (kind, pieces_dir) {
-        ("rim60", Some(d)) => a.rim60_spec(std::path::Path::new(d)).map_err(verr)?,
-        ("pollen-coarse", _) => a.pollen_coarse_spec(),
-        ("pollen-fine", _) => a.pollen_fine_spec(),
-        _ => return Err(verr(format!("unknown built-in profile {kind:?} (rim60 needs its pieces directory)"))),
+    let sp = match kind {
+        "pollen-coarse" => a.pollen_coarse_spec(),
+        "pollen-fine" => a.pollen_fine_spec(),
+        _ => return Err(verr(format!("unknown built-in profile {kind:?}"))),
     };
     let m = |t: &M4| t.iter().map(|r| r.to_vec()).collect::<Vec<_>>();
     Ok((sp.name.clone(), sp.head.iter().map(piece_out).collect(), sp.shell.iter().map(piece_out).collect(), m(&sp.t_bd0), m(&sp.t_head_xl), sp.z_offset))

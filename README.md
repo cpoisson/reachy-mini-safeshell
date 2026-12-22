@@ -8,10 +8,9 @@ Check a Reachy Mini animation for head-to-shell contact. SafeShell can also corr
 
 ```sh
 pip install reachy-mini-safeshell
-uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry
 ```
 
-Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. The second command builds the collision model once from the installed SDK meshes and caches it for your user: run it on the machine that runs the app (the robot, for a Reachy Mini Wireless), as the same user. Installing the app doesn't do it. For pre-release builds, see the [TestPyPI instructions](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/publishing.md#run).
+Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. For pre-release builds, see the [TestPyPI instructions](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/publishing.md#run).
 
 ## Use in your app
 
@@ -46,8 +45,8 @@ after, and which motions SafeShell does not cover. Do not move the robot: I will
 
 ## What to expect
 
-SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after your app sends a target. The Python reference filter was tried on one robot; this package's Rust filters have been verified offline.
+SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after your app sends a target. It was tried on one robot, where slight touches remain on some moves: the margins favour expressive motion.
 
 [App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
 
-Community project, not affiliated with or endorsed by Pollen Robotics. Code: [Apache-2.0](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/LICENSE). Pollen's meshes and the locally built shell model are subject to CC BY-NC-SA; neither ships with SafeShell.
+Community project, not affiliated with or endorsed by Pollen Robotics. Code: [Apache-2.0](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/LICENSE). SafeShell reads Pollen's meshes from the installed `reachy_mini` and ships none.
