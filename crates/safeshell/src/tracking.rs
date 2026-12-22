@@ -159,7 +159,7 @@ pub fn coupled_step_response(a: &M6, b: &M6, d: f64, dt: f64, n: usize) -> Vec<M
     g
 }
 
-/// The model over a tick grid: predictions from a history of targets (filter v2's gate and shaping).
+/// The model over a tick grid: predictions from a history of targets (Predictive clearance's gate and shaping).
 #[derive(Clone, Debug)]
 pub struct Tracking {
     pub model: TrackModel,

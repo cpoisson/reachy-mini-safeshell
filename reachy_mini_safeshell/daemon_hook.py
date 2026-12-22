@@ -2,11 +2,11 @@
 
 Needs a daemon with the proposed ``--pose-filter`` hook (not in Pollen's daemon)::
 
-    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal --pose-filter-mode log
-    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter --pose-filter-mode enforce
+    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_predictive_filter --pose-filter-mode log
+    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_target_filter --pose-filter-mode enforce
 
-``make_filter_v2_causal`` (filter v2, causal: tracking-model prediction, rods) and ``make_filter`` (filter v1,
-targets only). For patches and ``SAFESHELL_*`` settings, see the collision study:
+``make_predictive_filter`` (Predictive clearance, live: predicted head and rod motion) and ``make_target_filter``
+(Target clearance: commanded poses only); ``make_filter_v2_causal`` and ``make_filter`` are their older names. For patches and ``SAFESHELL_*`` settings, see the collision study:
 https://github.com/cpoisson/reachy_mini_collisions_study
 """
 
@@ -17,6 +17,9 @@ from ._core.daemon_hook import (  # noqa: F401
     HookTick,
     make_filter,
     make_filter_v2_causal,
+    make_predictive_filter,
+    make_target_filter,
 )
 
-__all__ = ["FACTORIES", "DaemonPoseFilter", "DaemonPoseFilterV2", "HookTick", "make_filter", "make_filter_v2_causal"]
+__all__ = ["FACTORIES", "DaemonPoseFilter", "DaemonPoseFilterV2", "HookTick", "make_filter", "make_filter_v2_causal",
+           "make_predictive_filter", "make_target_filter"]

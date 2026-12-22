@@ -1,4 +1,4 @@
-"""``python -m reachy_mini_safeshell.bench``: offline timing bench of the native filter v2 (causal mode), no
+"""``python -m reachy_mini_safeshell.bench``: offline timing bench of Predictive clearance (live), no
 robot, no daemon (same as ``safeshell-bench``)."""
 
 import sys

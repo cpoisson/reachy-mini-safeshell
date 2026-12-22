@@ -11,9 +11,9 @@ head and Stewart rods off its body shell. Usable from Rust with no Python code; 
 | `assets` | Reads Pollen's data from an installed `reachy_mini` package (STL meshes, URDF, kinematics data) and builds the geometry profiles (`pollen-fine`, `pollen-coarse`), the rim band of the shell opening and the rod geometry |
 | `core` | Signed head/shell clearance (parry3d GJK/EPA) with exact per-piece lower bounds (the cascade) |
 | `tracking` | The tracking model: the coupled 9-parameter model of the head on its six servos (or the per-motor lag model) |
-| `config` | Filter v2's parameters: the shared parameter file and the tracking model, shipped in `data/` |
-| `v2` | Filter v2: full mode (`FilterV2::run`, a known move) and causal mode (`FilterV2::step`, bounded work, fail-safe, deadline, latch) |
-| `filter` | Filter v1 (targets only, any profile) |
+| `config` | Predictive clearance's parameters: the shared parameter file and the tracking model, shipped in `data/` |
+| `v2` | Predictive clearance: whole move known (`FilterV2::run`) and live (`FilterV2::step`, bounded work, fail-safe, deadline, latch) |
+| `filter` | Target clearance (commanded poses only, any profile) |
 | `check` | The move checker's geometry and its proposed fix |
 | `hook` | The daemon hook's per-call logic, unpipelined or pipelined on a worker thread |
 

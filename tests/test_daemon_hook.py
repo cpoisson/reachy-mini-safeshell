@@ -1,5 +1,5 @@
 """The daemon pose-filter adapter (reachy_mini_safeshell._core.daemon_hook), without a daemon. The per-call logic of
-filter v2 is Rust (safeshell::hook, with its own cargo tests); these tests go through the Python adapter."""
+Predictive clearance is Rust (safeshell::hook, with its own cargo tests); these tests go through the Python adapter."""
 
 import logging
 import time
@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from reachy_mini_safeshell._core.daemon_hook import (FACTORIES, DaemonPoseFilter, DaemonPoseFilterV2, make_filter,
-                                                     make_filter_v2_causal)
+                                                     make_filter_v2_causal, make_predictive_filter,
+                                                     make_target_filter)
 from reachy_mini_safeshell._core.frames import pose_delta, pose_from_xyzrpy
 
 
@@ -24,7 +25,13 @@ def _run(f, t0=100.0):
 
 
 def test_factories():
-    assert set(FACTORIES) == {"v1", "v2-causal"}
+    from reachy_mini_safeshell import daemon_hook as public  # the path given to --pose-filter
+
+    assert public.make_predictive_filter is public.make_filter_v2_causal is make_predictive_filter
+    assert public.make_target_filter is public.make_filter is make_target_filter
+    assert FACTORIES == {"predictive": make_predictive_filter, "target": make_target_filter,
+                         "v2-causal": make_predictive_filter, "v1": make_target_filter}
+    assert make_filter is make_target_filter and make_filter_v2_causal is make_predictive_filter
     with pytest.raises(ValueError):
         DaemonPoseFilter(mode="enforce", profile="no-such-profile")
     with pytest.raises(ValueError):
@@ -74,7 +81,7 @@ def test_v2_causal_enforce_keeps_margin_and_settles():
 
 
 def test_v2_causal_log_passes_the_request():
-    f = make_filter_v2_causal("log")
+    f = make_predictive_filter("log")
     out = _run(f)
     assert f.calls == 60
     assert np.allclose(out[-1][0], list(_sweep())[-1])
@@ -131,7 +138,7 @@ def test_v2_pipelined_same_outputs_one_tick_later():
 
 def test_v2_pipeline_env(monkeypatch):
     monkeypatch.setenv("SAFESHELL_PIPELINE", "1")
-    f = make_filter_v2_causal("enforce")
+    f = make_predictive_filter("enforce")
     assert f.pipeline and "pipelined" in repr(f)
     f.close()
-    assert make_filter("log").mode == "log"
+    assert make_target_filter("log").mode == "log"

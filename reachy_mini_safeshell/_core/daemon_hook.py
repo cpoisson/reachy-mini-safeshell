@@ -2,12 +2,13 @@
 
 Needs the ``--pose-filter`` hook proposed in the collision study::
 
-    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal --pose-filter-mode log
-    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter --pose-filter-mode log
+    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_predictive_filter --pose-filter-mode log
+    reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_target_filter --pose-filter-mode log
 
-Two factories (``FACTORIES``): "v2-causal" (``make_filter_v2_causal``: filter v2 in its causal mode, the
-tracking model, rods) and "v1" (``make_filter``: targets only). Both are the Rust filters; the per-call logic of v2
-(gaps, pipelining, holds) is ``safeshell::hook`` in Rust, this module only logs.
+Two factories (``FACTORIES``): "predictive" (``make_predictive_filter``: Predictive clearance, live, with the
+tracking model and the rods) and "target" (``make_target_filter``: Target clearance, commanded poses only). The older
+names (``make_filter_v2_causal``, ``make_filter``, "v2-causal", "v1") are aliases. Both are the Rust filters; the
+per-call logic of Predictive clearance (gaps, pipelining, holds) is ``safeshell::hook`` in Rust, this module only logs.
 
 The daemon calls the filter from its control-loop thread on every tick where it runs IK, with the final head pose
 (target + tracking + speech offsets) and the requested body yaw. In "log" mode the daemon discards the output; in
@@ -21,10 +22,10 @@ outside the margins. A latch (repeated failures) holds until ``unlatch()``, whic
 
 Settings (environment, read once when the daemon starts the backend):
 
-* v2: ``SAFESHELL_V2_CONFIG`` (parameter file, default: the shipped one), ``SAFESHELL_MAX_QUERIES`` (GJK calls per
+* Predictive clearance: ``SAFESHELL_V2_CONFIG`` (parameter file, default: the shipped one), ``SAFESHELL_MAX_QUERIES`` (GJK calls per
   tick, default 600), ``SAFESHELL_DEADLINE_MS`` (default off), ``SAFESHELL_EXTRAPOLATE`` (velocity | accel | hold),
   ``SAFESHELL_PIPELINE`` (1: pipelined, one tick behind on a worker thread);
-* v1: ``SAFESHELL_PROFILE`` (``pollen-coarse`` default, or ``pollen-fine``), ``SAFESHELL_MARGIN_MM`` (default 5),
+* Target clearance: ``SAFESHELL_PROFILE`` (``pollen-coarse`` default, or ``pollen-fine``), ``SAFESHELL_MARGIN_MM`` (default 5),
   ``SAFESHELL_MAX_QUERIES`` (default 256);
 * ``SAFESHELL_SUMMARY_S``: period of the INFO summary line (default 5 s, 0 to disable).
 
@@ -94,7 +95,7 @@ class _Summary:
 
     def _log_summary(self, now: float) -> None:
         if getattr(self, "pipeline", False):
-            logger.info("safeshell v2 pipelined: %d late ticks (last output held) since start", self.late)
+            logger.info("safeshell Predictive clearance, pipelined: %d late ticks (last output held) since start", self.late)
         new = self.calls - self._summary_from
         recent = list(self.ticks)[-new:] if new else []
         self._summary_t, self._summary_from = now, self.calls
@@ -108,7 +109,7 @@ class _Summary:
 
 
 class DaemonPoseFilter(_Summary):
-    """Filter v1: callable ``(head_pose, body_yaw, now, measured=None) -> (head_pose, body_yaw)``."""
+    """Target clearance: callable ``(head_pose, body_yaw, now, measured=None) -> (head_pose, body_yaw)``."""
 
     def __init__(self, mode: str = "log", profile: str = "pollen-coarse", margin_mm: float = 5.0,
                  max_queries: int = 256, history: int = 30_000, summary_s: float = 5.0):
@@ -126,11 +127,11 @@ class DaemonPoseFilter(_Summary):
         self._init_summary(history, summary_s)
 
     def __repr__(self) -> str:
-        return f"safeshell v1 ({self.profile}, {self.margin_mm:g} mm, {self.mode})"
+        return f"safeshell Target clearance ({self.profile}, {self.margin_mm:g} mm, {self.mode})"
 
     def unlatch(self, measured_pose, body_yaw: float = 0.0) -> None:
         """Clear a latch and reseed from the measured pose (an explicit decision: logged)."""
-        logger.warning("safeshell v1: unlatched by the caller")
+        logger.warning("safeshell Target clearance: unlatched by the caller")
         self.native.unlatch(np.ascontiguousarray(measured_pose, float), float(body_yaw))
 
     def __call__(self, pose, body_yaw, now, measured=None, measured_body_yaw=0.0):
@@ -147,15 +148,15 @@ class DaemonPoseFilter(_Summary):
         out_pose, out_by, cls, _slack, flags = self.native.step(pose, body_yaw, now, None)
         last = self.native.last
         if self.mode == "enforce" and "no_safe_output" in flags:
-            raise RuntimeError(f"safeshell v1: no safe output ({last.get('error') or ', '.join(flags)})")
+            raise RuntimeError(f"safeshell Target clearance: no safe output ({last.get('error') or ', '.join(flags)})")
         self._record(HookTick(now, time.perf_counter() - t0, cls, float(last["request_clearance_mm"]),
                               float(last["clearance_mm"]), "modified" in flags, body_yaw, float(out_by), pose,
                               np.asarray(out_pose), float(last["cost_s"])), now)
         return np.asarray(out_pose), float(out_by)
 
 
-def make_filter(mode: str = "log") -> DaemonPoseFilter:
-    """Factory for ``--pose-filter reachy_mini_safeshell.daemon_hook:make_filter`` (settings from the environment)."""
+def make_target_filter(mode: str = "log") -> DaemonPoseFilter:
+    """Factory for ``--pose-filter reachy_mini_safeshell.daemon_hook:make_target_filter`` (settings from the environment)."""
     f = DaemonPoseFilter(mode=mode,
                          profile=os.environ.get("SAFESHELL_PROFILE", "pollen-coarse"),
                          margin_mm=float(os.environ.get("SAFESHELL_MARGIN_MM", "5")),
@@ -166,7 +167,7 @@ def make_filter(mode: str = "log") -> DaemonPoseFilter:
 
 
 class DaemonPoseFilterV2(_Summary):
-    """Filter v2 in its causal mode (pollen-fine, tracking model, rods), same callable interface; the per-call logic,
+    """Predictive clearance, live (pollen-fine, tracking model, rods), same callable interface; the per-call logic,
     including the pipelined mode, is ``safeshell::hook::HookV2`` in Rust (see the module docstring)."""
 
     def __init__(self, mode: str = "log", max_queries: int | None = 600, deadline_ms: float | None = None,
@@ -184,7 +185,7 @@ class DaemonPoseFilterV2(_Summary):
         self._init_summary(history, summary_s)
 
     def __repr__(self) -> str:
-        return f"safeshell v2 causal (pollen-fine + rods, {self.mode}{', pipelined' if self.pipeline else ''})"
+        return f"safeshell Predictive clearance, live (pollen-fine + rods, {self.mode}{', pipelined' if self.pipeline else ''})"
 
     @property
     def late(self) -> int:
@@ -196,7 +197,7 @@ class DaemonPoseFilterV2(_Summary):
 
     def unlatch(self) -> None:
         """Clear a latch (an explicit decision: logged); the next call seeds."""
-        logger.warning("safeshell v2: unlatched by the caller")
+        logger.warning("safeshell Predictive clearance: unlatched by the caller")
         self.native.unlatch()
 
     def __call__(self, pose, body_yaw, now, measured=None, measured_body_yaw=0.0):
@@ -207,7 +208,7 @@ class DaemonPoseFilterV2(_Summary):
         out_pose, out_by, last, late = self.native(pose, body_yaw, now, meas, float(measured_body_yaw))
         if last is not None:
             if not late and last.get("error"):
-                logger.warning("pose filter v2: %s (%s)", last["error"], ", ".join(last["flags"]))
+                logger.warning("safeshell Predictive clearance: %s (%s)", last["error"], ", ".join(last["flags"]))
             self._record(HookTick(now, time.perf_counter() - t0, last["cls"], float(last["request_head_mm"]),
                                   float(last["target_head_mm"]), "modified" in last["flags"], body_yaw, float(out_by),
                                   pose, np.asarray(out_pose), float(last["cost_s"]), late), now)
@@ -221,8 +222,8 @@ class DaemonPoseFilterV2(_Summary):
         self.drain()
 
 
-def make_filter_v2_causal(mode: str = "log") -> DaemonPoseFilterV2:
-    """Factory for ``--pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal`` (environment settings)."""
+def make_predictive_filter(mode: str = "log") -> DaemonPoseFilterV2:
+    """Factory for ``--pose-filter reachy_mini_safeshell.daemon_hook:make_predictive_filter`` (environment settings)."""
     q = os.environ.get("SAFESHELL_MAX_QUERIES", "600")
     d = os.environ.get("SAFESHELL_DEADLINE_MS")
     f = DaemonPoseFilterV2(mode=mode, max_queries=None if q.lower() == "none" else int(q),
@@ -235,4 +236,9 @@ def make_filter_v2_causal(mode: str = "log") -> DaemonPoseFilterV2:
     return f
 
 
-FACTORIES = {"v1": make_filter, "v2-causal": make_filter_v2_causal}
+# the older names, kept as aliases
+make_filter = make_target_filter
+make_filter_v2_causal = make_predictive_filter
+
+FACTORIES = {"predictive": make_predictive_filter, "target": make_target_filter,
+             "v2-causal": make_predictive_filter, "v1": make_target_filter}

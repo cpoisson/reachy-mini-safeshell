@@ -24,7 +24,16 @@ import numpy as np
 
 from .moves import DT, Trajectory
 
-FILTERS = ("v2", "v1")
+FILTERS = ("predictive", "target")  # Predictive clearance, Target clearance
+_ALIASES = {"v2": "predictive", "v1": "target"}  # the names in older study records
+
+
+def _filter_name(name: str) -> str:
+    """The one spelling of a filter's name (``meta["filter"]``, cache keys), from it or its older alias."""
+    name = _ALIASES.get(name, name)
+    if name not in FILTERS:
+        raise ValueError(f"filter must be one of {FILTERS}")
+    return name
 
 
 def _version() -> str:
@@ -113,7 +122,7 @@ def _rm() -> str:
 
 # ------------------------------------------------------------------------------------------- protect
 def _v2_settings_hash(config: str | None = None) -> str:
-    """Hash of filter v2's effective settings (the parameter file in use and the tracking models it names), so a
+    """Hash of Predictive clearance's effective settings (the parameter file in use and the tracking models it names), so a
     cached result is not reused after a tuning change (#30)."""
     import os
 
@@ -140,29 +149,28 @@ def _v1_margin(geometry: str) -> float:
     return DEFAULT_MARGIN.get(geometry, 5.0)
 
 
-def protect(move, *, filter: str = "v2", geometry: str = "pollen-fine", cache: bool = True) -> Trajectory:  # noqa: A002
+def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", cache: bool = True) -> Trajectory:  # noqa: A002
     """Filtered copy of a move: same timing, head poses and body yaw changed only where the move comes too
-    close to the shell (or the Stewart rods to the rim, with v2). Antennas are unchanged.
+    close to the shell (or the Stewart rods to the rim, with Predictive clearance). Antennas are unchanged.
 
     ``move``: an emotion or dance name, a dataset file, a ``Trajectory`` or a reachy_mini ``Move`` (see
-    ``load``). ``filter``: ``"v2"`` (full mode: the whole move known, predicts the measured pose, needs
-    ``geometry="pollen-fine"``) or ``"v1"`` (the per-tick target filter run over the move, any profile). ``cache``: the
-    result is stored in the user cache dir, keyed by the move content, the filter, its effective settings (v2), the
-    geometry hash and the package version.
+    ``load``). ``filter``: ``"predictive"`` (Predictive clearance, whole move known: checks the predicted head
+    and rod motion with look-ahead, needs ``geometry="pollen-fine"``) or ``"target"`` (Target clearance: checks the
+    commanded poses only, tick by tick, any profile). ``cache``: the result is stored in the user cache dir, keyed by
+    the move content, the filter, its effective settings, the geometry hash and the package version.
 
     The result's ``meta`` dict says which filter and geometry were used and how many frames changed; play it with
     ``play`` (a protected copy is not filtered a second time).
     """
-    if filter not in FILTERS:
-        raise ValueError(f"filter must be one of {FILTERS}")
-    if filter == "v2" and geometry != "pollen-fine":
-        raise ValueError("filter v2 needs geometry='pollen-fine'; use filter='v1' for other profiles")
+    filter = _filter_name(filter)  # noqa: A001
+    if filter == "predictive" and geometry != "pollen-fine":
+        raise ValueError("filter='predictive' needs geometry='pollen-fine'; use filter='target' for other profiles")
     from ._ext import native
 
     tr = load(move)
     prof = _profile(geometry)
     pin = prof.sha256
-    settings = _v2_settings_hash() if filter == "v2" else f"margin_mm={_v1_margin(geometry)}"
+    settings = _v2_settings_hash() if filter == "predictive" else f"margin_mm={_v1_margin(geometry)}"
     # "meta2": entries cached before meta recorded the settings and output hash are made again
     key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta2"
                          .encode()).hexdigest()[:32]
@@ -179,7 +187,7 @@ def protect(move, *, filter: str = "v2", geometry: str = "pollen-fine", cache: b
     heads = np.ascontiguousarray(tr.head, float)
     dt = np.diff(tr.t)
     rate = 1.0 / float(np.median(dt)) if len(dt) else 50.0
-    if filter == "v2":
+    if filter == "predictive":
         f = native.FilterV2(prof.native(), _rm(), overrides=json.dumps({"rate_hz": rate}))
         r = f.run(heads, [float(x) for x in tr.body_yaw], tr.name)
     else:
@@ -281,10 +289,10 @@ log = logging.getLogger("reachy_mini_safeshell")
 class SafePoseFilter:
     """Per-tick filter for live targets: call ``step`` with each target before ``set_target``.
 
-    Filter v2 in its causal mode (default): the tracking model predicts the measured pose from the outputs already
+    Predictive clearance, live (default): the tracking model predicts the measured pose from the outputs already
     sent, the target is extrapolated over the horizon, and the gate keeps the predicted head (per-region speed rule)
-    and the Stewart rods (per-rod speed rule) off the shell. ``filter="v1"`` is the targets-only
-    filter on any profile (``margin_mm``). Both run in Rust with a per-tick query budget (``max_queries``).
+    and the Stewart rods (per-rod speed rule) off the shell. ``filter="target"`` is Target
+    clearance: the commanded poses only, on any profile (``margin_mm``). Both run in Rust with a per-tick query budget (``max_queries``).
 
     Enforce semantics: ``step`` returns an output the gate accepted, or the last one (held), or raises
     ``NoSafeOutput`` when there is none (seed inside the margins or out of reach, latch after a reset); a target
@@ -295,21 +303,20 @@ class SafePoseFilter:
     ``toc-toc-toc``) are then followed down to the shell with the gentle-approach rule instead of being held up.
     """
 
-    def __init__(self, geometry: str = "pollen-fine", margin_mm: float | None = None, *, filter: str = "v2",  # noqa: A002
+    def __init__(self, geometry: str = "pollen-fine", margin_mm: float | None = None, *, filter: str = "predictive",  # noqa: A002
                  rate_hz: float = 50.0, max_queries: int | None = 600, mode: str = "enforce",
                  config: str | None = None):
         from ._ext import native
 
-        if filter not in FILTERS:
-            raise ValueError(f"filter must be one of {FILTERS}")
+        filter = _filter_name(filter)  # noqa: A001
         if mode not in ("enforce", "log"):
             raise ValueError("mode must be 'enforce' or 'log'")
-        if filter == "v2" and geometry != "pollen-fine":
-            raise ValueError("filter v2 needs geometry='pollen-fine'; use filter='v1' for other profiles")
+        if filter == "predictive" and geometry != "pollen-fine":
+            raise ValueError("filter='predictive' needs geometry='pollen-fine'; use filter='target' for other profiles")
         self.geometry, self.filter, self.mode = geometry, filter, mode
         prof = _profile(geometry)
         self._geometry_sha256 = prof.sha256
-        if filter == "v2":
+        if filter == "predictive":
             self._settings = _v2_settings_hash(config)
             self._f = native.FilterV2(prof.native(), _rm(), config, causal=True,
                                       overrides=json.dumps(dict(rate_hz=rate_hz, max_queries=max_queries, mode=mode)))
@@ -342,7 +349,7 @@ class SafePoseFilter:
         """Forget the filter's state. With the measured head pose (and body yaw) the filter continues from there;
         without it, the next target seeds (accepted only outside the margins). A latch stays: see ``unlatch``."""
         self._after_protected = None
-        if self.filter == "v2":
+        if self.filter == "predictive":
             if measured_pose is None:
                 self._f.reset()
             else:
@@ -350,18 +357,18 @@ class SafePoseFilter:
         elif measured_pose is not None:
             self._f.reset(np.ascontiguousarray(measured_pose, float), float(body_yaw))
         else:
-            raise ValueError("filter v1 seeds from a pose: pass the measured head pose")
+            raise ValueError("Target clearance seeds from a pose: pass the measured head pose")
 
     def unlatch(self, measured_pose=None, body_yaw: float = 0.0) -> None:
         """Clear a latch (after repeated failures: deadline, error) and reset. An explicit decision: logged."""
         log.warning("safeshell: SafePoseFilter unlatched by the caller (%s)", self.filter)
-        if self.filter == "v2":
+        if self.filter == "predictive":
             self._f.unlatch()
             if measured_pose is not None:
                 self._f.seed_measured(np.ascontiguousarray(measured_pose, float), float(body_yaw))
         else:
             if measured_pose is None:
-                raise ValueError("filter v1 seeds from a pose: pass the measured head pose")
+                raise ValueError("Target clearance seeds from a pose: pass the measured head pose")
             self._f.unlatch(np.ascontiguousarray(measured_pose, float), float(body_yaw))
 
     def step(self, head_pose, body_yaw: float = 0.0, tag: str | None = None, *, protected: bool = False):
