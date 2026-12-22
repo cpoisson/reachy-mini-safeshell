@@ -1212,15 +1212,20 @@ impl FilterV2 {
         1.0 / self.cfg.rate_hz
     }
 
+    /// Elapsed-time mode, within a live step only (`run`, the whole-move path, and a seed stay on the grid).
+    fn el(&self) -> bool {
+        self.cfg.elapsed && self.armed
+    }
+
     /// The interval of this step's limits [s]: one tick, or in the elapsed-time mode the real one (`dt_step`).
     fn dt_step(&self) -> f64 {
-        if self.cfg.elapsed { self.cs.dt_step } else { self.dt() }
+        if self.el() { self.cs.dt_step } else { self.dt() }
     }
 
     /// This tick's position in ticks of 1 / rate_hz: the shaping's clock (elapsed-time mode: the real time, to 1e-6
     /// tick, so that calls on the grid fall on the windows' integer bounds as ticks do).
     fn pos(&self) -> f64 {
-        if self.cfg.elapsed { Self::snap(self.cs.now * self.cfg.rate_hz) } else { self.cs.tick as f64 }
+        if self.el() { Self::snap(self.cs.now * self.cfg.rate_hz) } else { self.cs.tick as f64 }
     }
 
     fn snap(x: f64) -> f64 {
@@ -1229,7 +1234,7 @@ impl FilterV2 {
 
     /// The position of the last tick processed (fixed rate: the previous tick).
     fn prev_pos(&self) -> f64 {
-        if self.cfg.elapsed { self.cs.t_last.map_or(f64::NAN, |t| Self::snap(t * self.cfg.rate_hz)) } else { self.pos() - 1.0 }
+        if self.el() { self.cs.t_last.map_or(f64::NAN, |t| Self::snap(t * self.cfg.rate_hz)) } else { self.pos() - 1.0 }
     }
 
     /// Elapsed-time mode: the send times of a history of targets, `cs.hist_t` for the causal history; a constant
@@ -1685,7 +1690,7 @@ impl FilterV2 {
     /// The rod history the approach speeds of `n` predicted rows (grid ticks j0, j0 + 1, ...) start from, and in the
     /// elapsed-time mode the times [s, from now] of that history and of the rows.
     fn rod_past(&self, n: usize, j0: usize) -> (Vec<Q6>, Option<Vec<f64>>) {
-        if !self.cfg.elapsed {
+        if !self.el() {
             return (self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec(), None);
         }
         let dt = self.dt();
@@ -2039,7 +2044,7 @@ impl FilterV2 {
     /// predicted minimum clearance at the next tick, at times ..., -dt, 0).
     fn head_series(&self) -> Speeds {
         let dt = self.dt();
-        if self.cfg.elapsed {
+        if self.el() {
             // each value is the clearance predicted one tick after its output was sent, at its real time
             let mut sp = Speeds::default();
             for (c, t) in self.head_hist.iter().zip(&self.cs.head_hist_t) {
@@ -2063,7 +2068,7 @@ impl FilterV2 {
     /// unknown, not clear: -inf. `c_t`: the candidate's own clearance (or a lower bound of it).
     #[allow(clippy::type_complexity)]
     fn head_predicted(&mut self, hist: &[Q6], q: &Q6, t: &M4, c_t: f64, early: Option<f64>) -> R<(f64, Option<f64>, Option<(f64, M4, f64)>)> {
-        let preds = if self.cfg.elapsed {
+        let preds = if self.el() {
             let ht = self.hist_times(hist)?;
             self.track.predict_t(hist, &ht, self.cs.now, q)
         } else {
@@ -2124,7 +2129,7 @@ impl FilterV2 {
     /// (min over the horizon and the rods of c - requirement(v) - margin, per-rod c now), reference _rod_predicted.
     #[allow(clippy::type_complexity)]
     fn rod_predicted(&mut self, hist: &[Q6], q: &Q6, t: &M4) -> R<(f64, Q6, Option<(f64, M4, Q6)>)> {
-        let seq = if self.cfg.elapsed {
+        let seq = if self.el() {
             let ht = self.hist_times(hist)?;
             self.track_rods.predict_seq_t(hist, &ht, self.cs.now, q)
         } else {
@@ -2605,7 +2610,7 @@ impl FilterV2 {
         let dt = self.dt_step();
         let mut mt = wsteps.iter().map(|s| s.0).fold(f64::NEG_INFINITY, pymax);
         let mut mr = wsteps.iter().map(|s| s.1).fold(f64::NEG_INFINITY, pymax);
-        if c.elapsed {
+        if self.el() {
             (mt, mr) = (mt * dt, mr * dt);
         }
         let t = pymax(mt * c.speed_factor, c.release_mm_s * 1e-3 * dt);
@@ -2618,7 +2623,7 @@ impl FilterV2 {
         let dt = self.dt_step();
         let mut mt = steps.iter().map(|s| s.0).fold(f64::NEG_INFINITY, pymax);
         let mut mr = steps.iter().map(|s| s.1.to_degrees()).fold(f64::NEG_INFINITY, pymax);
-        if c.elapsed {
+        if self.el() {
             (mt, mr) = (mt * dt, mr * dt);
         }
         (pymax(mt * 1e3 * c.speed_factor, c.release_mm_s * dt), pymax(mr * c.speed_factor, c.release_deg_s * dt))
@@ -2785,14 +2790,6 @@ impl FilterV2 {
 
     /// Full v2 on a whole requested move (reference FilterV2.run). Returns the ticks and the shaping time [s].
     pub fn run(&mut self, heads: &[M4], body_yaws: &[f64], tag: Option<&str>) -> R<(Vec<TickV2>, f64)> {
-        // the whole move is on the grid of rate_hz: the elapsed-time mode is the causal mode's only
-        let el = std::mem::replace(&mut self.cfg.elapsed, false);
-        let r = self.run_grid(heads, body_yaws, tag);
-        self.cfg.elapsed = el;
-        r
-    }
-
-    fn run_grid(&mut self, heads: &[M4], body_yaws: &[f64], tag: Option<&str>) -> R<(Vec<TickV2>, f64)> {
         self.shape_log.clear();
         self.armed = false;
         self.fast = false;
@@ -2907,7 +2904,7 @@ impl FilterV2 {
                     self.rod_hist.drain(..l - self.rod_w);
                 }
             }
-            self.push_head_hist(&acc, f64::NAN);
+            self.push_head_hist(&acc);
             prev = Some((acc, by));
             let mut t = self.final_tick(&acc, cls, &tr, by, by_send, flags[k].0, flags[k].1)?;
             t.cost_s = t0.elapsed().as_secs_f64();
@@ -2918,14 +2915,9 @@ impl FilterV2 {
     }
 
     // ---------------------------------------------------------------- causal mode
-    /// `t`: the time of the tick (elapsed-time mode, NaN before the first step: set then), kept by time.
-    fn push_head_hist(&mut self, acc: &Ev, t: f64) {
+    fn push_head_hist(&mut self, acc: &Ev) {
         if let Some(c1) = acc.head_c1 {
             self.head_hist.push(c1);
-            if self.cfg.elapsed {
-                self.cs.head_hist_t.push(t);
-                return;
-            }
             let l = self.head_hist.len();
             if l > self.head_w {
                 self.head_hist.drain(..l - self.head_w);
@@ -2998,12 +2990,9 @@ impl FilterV2 {
             Some(e) => e,
             None => self.fallback_ev(&tr).map_err(|e| format!("{e:?}"))?,
         };
-        self.push_head_hist(&ev, f64::NAN);
+        self.push_head_hist(&ev);
         if let Some(c0) = ev.rod_c0 {
             self.rod_hist.push(c0);
-            if self.cfg.elapsed {
-                self.cs.rod_hist_t.push(f64::NAN);
-            }
         }
         self.cs.last = last;
         self.cs.hist = hist;
@@ -3035,7 +3024,7 @@ impl FilterV2 {
             return a;
         }
         let b = r[r.len() - 2];
-        if self.cfg.elapsed {
+        if self.el() {
             return self.extrapolate_t(j);
         }
         let v: Q6 = std::array::from_fn(|i| a[i] - b[i]);
@@ -3239,11 +3228,11 @@ impl FilterV2 {
         let dposes: Vec<M4> = d.iter().map(unscale).collect();
         let mut qall: Vec<Q6> = self.cs.hist.clone();
         // elapsed-time mode: the send times, the history's then this tick's and the next ones' on the grid
-        let mut tall: Vec<f64> = if self.cfg.elapsed { self.hist_times(&qall)?.into_owned() } else { vec![] };
+        let mut tall: Vec<f64> = if self.el() { self.hist_times(&qall)?.into_owned() } else { vec![] };
         for (j, p) in dposes.iter().take(hn).enumerate() {
             let q = self.ik6(p).unwrap_or(*qall.last().unwrap());
             qall.push(q);
-            if self.cfg.elapsed {
+            if self.el() {
                 tall.push(self.cs.now + j as f64 * self.dt());
             }
         }
@@ -3364,7 +3353,7 @@ impl FilterV2 {
             && p.rod_c0.is_none_or(|c| self.rod_hist.iter().all(|r| *r == c))
             && p.head_c1.is_none_or(|c| {
                 let n = self.head_hist.len();
-                (if self.cfg.elapsed { n > 0 } else { n == self.head_w }) && self.head_hist.iter().all(|r| *r == c)
+                (if self.el() { n > 0 } else { n == self.head_w }) && self.head_hist.iter().all(|r| *r == c)
             })
             && cs.pred_rod.is_empty()
             && last.error.is_none()
@@ -3373,7 +3362,7 @@ impl FilterV2 {
 
     fn step_inner(&mut self, h: &M4, body_yaw: f64, now: f64, tag: Option<&str>) -> R<TickV2> {
         let allowed = tag.is_some_and(|t| self.cfg.allow_tags.iter().any(|x| x == t));
-        let el = self.cfg.elapsed;
+        let el = self.el();
         // elapsed-time mode: the interval since the last step (one tick at the first); a long one is a gap
         let t_prev = self.cs.t_last.unwrap_or(now - self.dt());
         if el {
@@ -3540,7 +3529,14 @@ impl FilterV2 {
                 }
             }
         }
-        self.push_head_hist(&acc, now);
+        if el {
+            if let Some(c1) = acc.head_c1 {
+                self.head_hist.push(c1);
+                self.cs.head_hist_t.push(now);
+            }
+        } else {
+            self.push_head_hist(&acc);
+        }
         self.cs.prev = Some(acc);
         self.cs.prev_by = by;
         self.limit = None; // the report below (request clearances) is not part of the filtering work

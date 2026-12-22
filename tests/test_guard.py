@@ -148,3 +148,92 @@ def test_moves_through_the_guard_match_a_plain_filter(name, clock, caplog):
             assert np.allclose(got[0], want[0]) and got[1] == pytest.approx(want[1]), k
             assert r.sent[-1][1] is tr.antennas[k]
     assert not caplog.records, caplog.text  # brief holds are not warned about
+
+
+# ------------------------------------------------------------------------------------------- elapsed time (#33)
+def _moves(*names):
+    out = []
+    for n in names:
+        try:
+            out.append(safeshell.load(n))
+        except Exception:  # noqa: BLE001
+            pytest.skip("emotions dataset not available")
+    return out
+
+
+def fixed_rate_digest(names=("cheerful1", "helpful1"), rates=(50.0, 60.0)) -> dict:
+    """sha256 of what SafePoseFilter(rate_hz) sends for each frame of these moves, seeded at rest on the first."""
+    import hashlib
+
+    out = {}
+    for tr in _moves(*names):
+        for rate in rates:
+            f = safeshell.SafePoseFilter(rate_hz=rate)
+            f.reset(tr.head[0], float(tr.body_yaw[0]))
+            h = hashlib.sha256()
+            for k in range(len(tr)):
+                p, by = f.step(tr.head[k], float(tr.body_yaw[k]), tr.name)
+                h.update(np.ascontiguousarray(p, float).tobytes() + np.float64(by).tobytes())
+                h.update(repr((f.last["cls"], f.last["flags"], float(f.last["slack_mm"]))).encode())
+            out[f"{tr.name}@{rate:g}"] = h.hexdigest()
+    return out
+
+
+@pytest.mark.skipif(not (sys.platform == "darwin" and os.uname().machine == "arm64"),
+                    reason="the digests were written on macOS arm64; other platforms round differently")
+def test_explicit_rate_is_bit_identical_to_before_the_elapsed_mode():
+    import json
+
+    want = json.load(open(os.path.join(os.path.dirname(__file__), "data", "fixed_rate_digest.json")))
+    assert fixed_rate_digest() == want["digests"]
+
+
+@pytest.mark.parametrize("name", ["cheerful1", "dying1"])
+def test_guard_without_a_rate_at_50_hz_matches_the_fixed_50_hz_filter(name, clock, caplog):
+    (tr,) = _moves(name)
+    plain = safeshell.SafePoseFilter(rate_hz=50.0)
+    plain.reset(tr.head[0], float(tr.body_yaw[0]))
+    r = Robot(tr.head[0], float(tr.body_yaw[0]))
+    g = safeshell.guard(r)
+    with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
+        for k in range(len(tr)):
+            clock[0] = 100.0 + k * 0.02
+            want = plain.step(tr.head[k], float(tr.body_yaw[k]), name)
+            got = g.set_target(tr.head[k], None, float(tr.body_yaw[k]), name)
+            assert pose_delta(got[0], want[0])[0] < 1e-9 and pose_delta(got[0], want[0])[1] < 1e-9, k
+    assert not caplog.records, caplog.text
+
+
+def test_guard_without_a_rate_burst_stall_and_clock(clock):
+    (tr,) = _moves("dying1")
+    r = Robot(tr.head[0], float(tr.body_yaw[0]))
+    g = safeshell.guard(r)
+    k = 0
+
+    def call(dt):
+        nonlocal k
+        clock[0] += dt
+        k += 1
+        return g.set_target(tr.head[k], None, float(tr.body_yaw[k]), tr.name)
+
+    last = g.set_target(tr.head[0], None, float(tr.body_yaw[0]), tr.name)
+    for _ in range(20):
+        last = call(1 / 60)
+    for _ in range(4):  # a burst: calls 1 ms apart return the last output
+        sent = call(0.001)
+        assert np.array_equal(sent[0], last[0])
+    sent = call(0.016)  # then the next call moves on, at most at the release speed or the request's over 20 ms
+    sent = call(0.2)  # a stall: the restart of the request's speed limits the step to the release speed over 0.1 s
+    before = r.sent[-2][0]
+    lin, ang = pose_delta(before, sent[0])
+    assert lin * 1e3 <= 25.0 * 0.1 + 1e-6 and np.degrees(ang) <= 30.0 * 0.1 + 1e-6
+    r.pose = pitch(0.2)  # the clock goes back: the guard restarts from the measured pose, as a fresh filter
+    clock[0] -= 1.0
+    sent = call(0.0)
+    fresh = safeshell.SafePoseFilter(rate_hz=None)
+    fresh.reset(pitch(0.2), r.yaw)
+    want = fresh.step(tr.head[k], float(tr.body_yaw[k]), tr.name)
+    assert np.array_equal(sent[0], want[0]) and sent[1] == want[1]
+    assert safeshell.SafePoseFilter(rate_hz=None)._f.has_output is False
+    with pytest.raises(ValueError):
+        safeshell.SafePoseFilter(filter="target", rate_hz=None)

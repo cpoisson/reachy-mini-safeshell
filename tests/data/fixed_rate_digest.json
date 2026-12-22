@@ -1,0 +1,9 @@
+{
+ "_doc": "tests/test_guard.py fixed_rate_digest() with the extension built at af3ee2b (before the elapsed-time mode, #33), macOS arm64: an explicit rate_hz must keep these outputs bit for bit.",
+ "digests": {
+  "cheerful1@50": "c4fc38730dc2ebd7e46efee946fdae4d267736323a93b76d9a0affae8a5ad90e",
+  "cheerful1@60": "84668bbd15f95f64b2cdc84f121e71598195720134f743aa7fc07a6b4c542180",
+  "helpful1@50": "bec9bccf0058e576474731d7f1cd1e27998b13673dd132c67e551d5f1ef88732",
+  "helpful1@60": "0f015bb7121b26f4a8c7ef417ffe96fcbc09b6530aa0a57da709d2e5b7f3f2a9"
+ }
+}
