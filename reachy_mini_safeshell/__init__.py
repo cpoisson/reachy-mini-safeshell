@@ -9,7 +9,7 @@ Community project, not affiliated with or endorsed by Pollen Robotics.
     f = safeshell.SafePoseFilter()            # per-tick filter for live targets
     safeshell.play(traj, mini)                # set_target loop through the reachy_mini SDK
 
-Public modules: this one, ``check``, ``build_geometry`` and ``bench`` (``python -m`` entry points) and
+Public modules: this one, ``check``, ``build_geometry``, ``bench`` and ``monitor`` (``python -m`` entry points) and
 ``daemon_hook`` (the reachy_mini daemon adapter). ``reachy_mini_safeshell._core`` is the implementation and may
 change without notice.
 """

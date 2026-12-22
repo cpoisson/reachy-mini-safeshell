@@ -62,6 +62,7 @@ Changelog = "https://github.com/cpoisson/reachy-mini-safeshell/blob/main/CHANGEL
 safeshell-check = "reachy_mini_safeshell._core.check:main"
 safeshell-build-geometry = "reachy_mini_safeshell._core.build_geometry:main"
 safeshell-bench = "reachy_mini_safeshell._core.bench:main"
+safeshell-monitor = "reachy_mini_safeshell._core.monitor:main"
 
 [tool.maturin]
 manifest-path = "crates/safeshell-py/Cargo.toml"

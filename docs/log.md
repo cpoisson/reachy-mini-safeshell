@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- integration.md: "Watch it run" (safeshell-monitor, SAFESHELL_TRACE) and the SAFESHELL_TRACE setting (#25).
+
 - README links, image and build command work on PyPI and Windows; the test steps in development.md run in order on a fresh venv (#1).
 
 ## 2026-12-18

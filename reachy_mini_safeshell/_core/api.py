@@ -264,6 +264,9 @@ class SafePoseFilter:
 
     Pass the move name as ``tag``: Pollen's retract moves (``mini-deep-sleep``, ``sleep``, ``waiting``,
     ``toc-toc-toc``) are then followed down to the shell with the gentle-approach rule instead of being held up.
+
+    ``SAFESHELL_TRACE=<path>`` in the environment: one JSON line per ``step`` in that file, written by a background
+    thread (``reachy_mini_safeshell._core.trace``), for ``safeshell-monitor``.
     """
 
     def __init__(self, geometry: str = "rim60", margin_mm: float | None = None, *, filter: str = "v2",  # noqa: A002
@@ -293,6 +296,20 @@ class SafePoseFilter:
         self.backend = "native"
         self._after_protected: tuple | None = None
         self.last: dict = {}
+        self._trace = None
+        self._t_prev: float | None = None
+        from . import trace
+
+        tr = trace.from_env()
+        if tr is not None:
+            self._tid = trace.new_id()
+            tr.put(("raw", trace.header(self._tid, filter=filter, geometry=geometry, geometry_sha256=prof.sha256,
+                                         rate_hz=float(rate_hz), mode=mode, max_queries=max_queries,
+                                         margin_mm=float(self.margin_mm))))
+            self._trace = tr
+
+    def _event(self, kind: str, **kw) -> None:
+        self._trace.put(("raw", dict(k=kind, f=self._tid, t=time.monotonic(), w=time.time(), **kw)))
 
     @property
     def latched(self) -> bool:
@@ -301,6 +318,11 @@ class SafePoseFilter:
     def reset(self, measured_pose=None, body_yaw: float = 0.0) -> None:
         """Forget the filter's state. With the measured head pose (and body yaw) the filter continues from there;
         without it, the next target seeds (accepted only outside the margins). A latch stays: see ``unlatch``."""
+        self._reset(measured_pose, body_yaw, "caller")
+
+    def _reset(self, measured_pose, body_yaw: float, why: str) -> None:
+        if self._trace is not None:
+            self._event("reset", measured=measured_pose is not None, why=why)
         self._after_protected = None
         if self.filter == "v2":
             if measured_pose is None:
@@ -315,6 +337,8 @@ class SafePoseFilter:
     def unlatch(self, measured_pose=None, body_yaw: float = 0.0) -> None:
         """Clear a latch (after repeated failures: deadline, error) and reset. An explicit decision: logged."""
         log.warning("safeshell: SafePoseFilter unlatched by the caller (%s)", self.filter)
+        if self._trace is not None:
+            self._event("unlatch", measured=measured_pose is not None)
         if self.filter == "v2":
             self._f.unlatch()
             if measured_pose is not None:
@@ -329,6 +353,21 @@ class SafePoseFilter:
         allowed down to the shell gently). ``protected``: the target comes from a protected copy (``protect``):
         it passes as is, and the next unprotected target continues from it. Raises NoSafeOutput (enforce) when
         there is nothing checked to send."""
+        if self._trace is None:
+            return self._step(head_pose, body_yaw, tag, protected)
+        t0 = time.perf_counter()
+        try:
+            out = self._step(head_pose, body_yaw, tag, protected)
+        except NoSafeOutput:
+            self._record(t0, head_pose, body_yaw, tag, protected, None)
+            raise
+        except BaseException as e:
+            self._record(t0, head_pose, body_yaw, tag, protected, None, type(e).__name__)
+            raise
+        self._record(t0, head_pose, body_yaw, tag, protected, out)
+        return out
+
+    def _step(self, head_pose, body_yaw, tag, protected):
         pose = np.ascontiguousarray(head_pose, float)
         if protected:
             self._after_protected = (pose, float(body_yaw))
@@ -337,12 +376,27 @@ class SafePoseFilter:
         if self._after_protected is not None:
             p, b = self._after_protected
             self._after_protected = None
-            self.reset(p, b)
+            self._reset(p, b, "after protected")
         out_pose, out_by, cls, slack, flags = self._f.step(pose, float(body_yaw), time.monotonic(), tag)
         self.last = dict(self._f.last or {}, cls=cls, slack_mm=float(slack), flags=list(flags))
         if "no_safe_output" in flags:
             raise NoSafeOutput(f"safeshell: no safe output ({', '.join(flags)})")
         return np.asarray(out_pose), float(out_by)
+
+    def _record(self, t0: float, head_pose, body_yaw, tag, protected, out, error: str | None = None) -> None:
+        """One trace record: raw values on the queue, formatted by the writer thread. Never raises."""
+        try:
+            t1 = time.perf_counter()
+            per = None if self._t_prev is None else (t0 - self._t_prev) * 1e3
+            self._t_prev = t0
+            last = self.last if error is None else dict(cls="error", flags=[error])
+            sent, sent_by = (None, None) if out is None else (np.array(out[0], float), out[1])
+            self._trace.put(("step", self._tid, time.monotonic(), time.time(), tag, bool(protected),
+                             np.array(head_pose, float), float(body_yaw), sent, sent_by, last.get("cls"),
+                             last.get("slack_mm"), list(last.get("flags", ())), bool(self._f.latched),
+                             (t1 - t0) * 1e3, per))
+        except Exception:  # noqa: BLE001 - tracing never breaks the app
+            self._trace.dropped += 1
 
     __call__ = step
 

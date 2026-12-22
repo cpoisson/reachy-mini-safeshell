@@ -52,6 +52,37 @@ safeshell-check dying1     # hits the model, exit 1
 - An import error can mean there is no wheel for your platform. Published wheel targets are Linux x86_64/aarch64, macOS arm64 and Windows x86_64. Building SafeShell from source requires Rust; there is no pure-Python fallback.
 - The emotions library is downloaded from Hugging Face the first time you use a library move. Fetch the moves before going offline, or load a local file instead.
 
+## Watch it run
+
+`safeshell-monitor` runs on a computer next to the robot. It reads the daemon's state stream and never sends a
+command. It shows one status on http://127.0.0.1:8770 and records the run. For the filter's side, start the app
+with `SAFESHELL_TRACE=<file>`: every `SafePoseFilter` then writes one JSON line per `step` from a background
+thread. The trace file is truncated when the app starts.
+
+```sh
+# on the robot, in the app's environment
+export SAFESHELL_TRACE=/tmp/safeshell-trace.jsonl
+
+# on the computer: the robot's state, and the trace over ssh
+ssh pollen@<robot> tail -n +1 -F /tmp/safeshell-trace.jsonl \
+  | safeshell-monitor --url http://<robot>:8000 --trace - --out run1
+```
+
+Without `--trace`, the monitor shows the measured view only. Ctrl-C prints the per-move summary and writes it to
+the `--out` directory; `safeshell-monitor --summary run1` prints it again.
+
+* Head and rod clearance are computed from the joint encoders on the rim60 shell model, which was calibrated on one
+  robot. They are model readings, not contact sensing.
+* Status "contact predicted": the head is inside the model (below -2 mm at Pollen's sleep pose or in a retract
+  move), or a rod closes on the rim faster than its distance allows. "look": the head is within 3 mm of the shell,
+  or a rod's centre line is within 2.5 mm (the shaft radius) of the rim, or the filter holds, latches, raises `NoSafeOutput`, runs
+  late or over its tick, or the trace stops. "no data": no fresh robot state.
+* The filter's change is computed on the poses the robot reaches (daemon IK, joint limits, FK). A request with no
+  IK solution would leave the motors where they were, so a filtered move that goes on there counts as a change. The
+  page and the summary also show the change on reachable requests alone.
+* Per-move attribution matches the trace and the robot state by wall clock. The clocks of the app and the daemon
+  must agree (they do when the app runs on the robot).
+
 ## Settings
 
 | Variable | Effect |
@@ -61,6 +92,7 @@ safeshell-check dying1     # hits the model, exit 1
 | `SAFESHELL_V2_CONFIG` | Another filter v2 parameter file (default: the shipped `reachy_mini_safeshell/data/filter_v2_config.json`) |
 | `REACHY_SAFESHELL_AUTO_BUILD=1` | Build the shell model on first use when it is missing (needs the `geometry` extra in that environment) |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
+| `SAFESHELL_TRACE` | File for the filter trace: one JSON line per `SafePoseFilter.step` (see [Watch it run](#watch-it-run)) |
 
 ## Limits
 

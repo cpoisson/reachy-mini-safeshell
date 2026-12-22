@@ -32,6 +32,12 @@ The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in 
 - The wheel and the sdist ship `THIRD_PARTY_LICENSES.md`, the licences of the statically linked crates (Pollen's
   kinematics crate, parry3d, nalgebra, PyO3, ...).
 - The gate rejects a NaN slack or floor; a NaN term of a candidate counts as -inf.
+- `safeshell-monitor` (#25): watch a robot run from a computer. It reads the daemon's state stream, never sends a
+  command, and computes the head and rod clearance of the measured pose on the rim60 model. A local page shows one
+  status with its reasons, and the run is recorded with a per-move summary (`--summary DIR`). `SAFESHELL_TRACE=<file>`
+  makes `SafePoseFilter` write one JSON line per step from a background thread, with no file I/O in the control loop.
+  The monitor reads the trace from a file or stdin and shows the filter's change on reachable poses, its classes,
+  late ticks and step time.
 - Publishing: one trusted publisher; publish only from a `v*` tag on `main`; the publish action is pinned.
 
 ## Bootstrap (not published)
