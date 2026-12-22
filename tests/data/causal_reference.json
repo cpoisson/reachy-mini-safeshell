@@ -1,0 +1,240 @@
+{
+ "_doc": "What SafePoseFilter sends for each move, judged by the study's Python: written by its experiments/10_parity_safeshell/causal_check.py --golden.",
+ "geometry": "pollen-fine",
+ "moves": {
+  "dying1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.2921223429771178,
+   "rod": 1.1111346744615598
+  },
+  "dance2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.3009713424378857,
+   "rod": 2.296534517771252
+  },
+  "dance3": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.2983102168249312,
+   "rod": 2.0567715895296264
+  },
+  "side_peekaboo": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.5496983442879961,
+   "rod": 7.12021373363987
+  },
+  "fear1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.3003726249158989,
+   "rod": 4.6969580200678624
+  },
+  "lonely1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.3010197997138784,
+   "rod": 8.21245983951509
+  },
+  "irritated2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.3067497215402768,
+   "rod": 4.986383338517159
+  },
+  "scared1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 1.7012810706902477,
+   "rod": 6.402680010018866
+  },
+  "headbanger_combo": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 3.4507976050864393,
+   "rod": 3.9934030580296866
+  },
+  "helpful1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.2877983573601748,
+   "rod": 6.690753576610258
+  },
+  "amazed1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 8.261880792555878,
+   "rod": 11.280860888108014
+  },
+  "downcast1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 1.816681452460299,
+   "rod": 4.4735826954509985
+  },
+  "waiting": {
+   "head_contact": true,
+   "rod_contact": false,
+   "head_rule": -8.250742502614447,
+   "rod": 9.762840733580772
+  },
+  "mini-deep-sleep": {
+   "head_contact": true,
+   "rod_contact": false,
+   "head_rule": -9.212407459515063,
+   "rod": 9.959325295269004
+  },
+  "yes1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 26.61470160352501,
+   "rod": 13.380508394194262
+  },
+  "no1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 10.775096795219763,
+   "rod": 10.637789726996413
+  },
+  "curious1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.5680469547687754,
+   "rod": 0.5026205606485113
+  },
+  "cheerful1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 29.6568616003049,
+   "rod": 6.18884545284346
+  },
+  "welcoming2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 2.212017995060123,
+   "rod": 12.716443190577056
+  },
+  "laughing2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 11.764535223559557,
+   "rod": 6.740831304410227
+  },
+  "understanding2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 20.79186096569201,
+   "rod": 4.362523226219889
+  },
+  "thoughtful2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 3.8947499350609736,
+   "rod": 8.656199123126221
+  },
+  "simple_nod": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 3.5566980801067984,
+   "rod": 7.063674270036779
+  },
+  "yeah_nod": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 10.501523901122084,
+   "rod": 15.219163437066214
+  },
+  "side_to_side_sway": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 15.829580123957292,
+   "rod": 0.1092136659670837
+  },
+  "proud3": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 4.818563255111693,
+   "rod": 4.062342450613273
+  },
+  "relief1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 1.4953886325444006,
+   "rod": 7.31629500948499
+  },
+  "irritated1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 1.8262948959849568,
+   "rod": 13.22251856953502
+  },
+  "sad2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.5322520999668026,
+   "rod": 4.083135484529159
+  },
+  "furious1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.34612351625021165,
+   "rod": 2.210338828882547
+  },
+  "enthusiastic2": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.13572759852859617,
+   "rod": 5.781355099403239
+  },
+  "calming1": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 13.824539232895551,
+   "rod": 0.20903196960677053
+  },
+  "jackson_square": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.2993382334168926,
+   "rod": 2.3865951255252575
+  },
+  "grid_snap": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.2895161652369902,
+   "rod": 4.199671816319474
+  },
+  "neck_recoil": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 17.462859948140853,
+   "rod": 3.835846370004902
+  },
+  "dizzy_spin": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 8.06253306371497,
+   "rod": 16.352500172378296
+  },
+  "chicken_peck": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 1.8030317776590543,
+   "rod": 16.81434807960656
+  },
+  "toc-toc-toc": {
+   "head_contact": true,
+   "rod_contact": false,
+   "head_rule": -8.607347500924469,
+   "rod": 9.92971372185383
+  },
+  "wake-mini-up": {
+   "head_contact": false,
+   "rod_contact": false,
+   "head_rule": 0.29927186706263376,
+   "rod": 5.342270641980127
+  }
+ }
+}
