@@ -17,9 +17,41 @@ replace the move an app evaluates in its own control loop.
 `load(move)` accepts a library name (`emo:NAME`, `dance:NAME` or a bare name), an emotions-dataset JSON file, a
 `reachy-collision-trajectory/1` file, a `Trajectory`, or a reachy_mini `Move`.
 
+## Add it to an existing app
+
+The goal: motions that hit the shell stop hitting it, or hit it less, and nothing else changes.
+
+1. **Find every place the app moves the head**: `set_target`, `goto_target`, `play_move`, recorded moves, dances,
+   `Move` objects evaluated in a loop, and joint-space commands. `start_head_tracking`, `enable_wobbling`,
+   `goto_sleep` and `wake_up` run in the daemon: an app-side filter never sees them. Leave them on.
+2. **Add the dependency** without changing the app's `reachy_mini`. If its version is outside the supported range,
+   stop there. The app doesn't need the `geometry` extra: the shell model is built once per user (see
+   [installation](../README.md#install)).
+3. **Filter where the final pose is sent.** Use one `SafePoseFilter(rate_hz=<the loop's rate>)`, from the loop's thread
+   only, just before `set_target`. This is enough for live motion and for the recorded moves the loop plays. Create it
+   before the loop starts: loading takes time. See [live targets](#live-targets).
+4. **Never let the filter stop the loop.** On `NoSafeOutput` or any other error, keep the previous command and log it.
+   `f.latched` is true after repeated failures: the head then holds until `f.unlatch()`. Unlatching when a new move
+   starts is reasonable.
+5. **If SafeShell can't start** (`GeometryNotBuilt`, import error), log one clear error and let the app run as it did
+   before. Don't swallow it: the app is then unprotected.
+6. **Test without the robot**: with a mocked robot, a pose inside the shell comes out changed and an ordinary pose
+   comes out the same; antennas and timing are untouched. Run every move the app can play through its loop and `check`
+   the poses it sends: none "hits the model", except the retract moves (use `allow_retract=True`). `check` looks at the
+   head only; the filter also keeps the rods off the shell, so it may change a move that `check` calls OK.
+
+### Apps forked from Pollen's conversation app
+
+- `moves.py`, `MovementManager`: `_issue_control_command` holds the only `set_target` of the loop. Filter there, with
+  `rate_hz=CONTROL_LOOP_FREQUENCY_HZ` and the current emotion or dance name as `tag` (`None` for breathing and head
+  moves). When the loop starts, reset the filter from `get_current_head_pose()` and
+  the body yaw, `get_current_joint_positions()[0][0]`. Store the filtered pose in
+  `_last_commanded_pose`.
+- `stop()` returns to neutral with `goto_target`, which is not filtered.
+
 ## Live targets
 
-* `SafePoseFilter()` is filter v2 in its causal mode (rim60). `SafePoseFilter(filter="v1", geometry=...)` is the
+* `SafePoseFilter(rate_hz=50.0)` is filter v2 in its causal mode (rim60). `SafePoseFilter(filter="v1", geometry=...)` is the
   targets-only filter on any profile.
 * Pass the move's name as `tag` on every tick. Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`,
   `toc-toc-toc`) are then followed down to the shell gently instead of being held at the margin.
