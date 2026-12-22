@@ -11,7 +11,7 @@ pip install reachy-mini-safeshell
 uvx --from "reachy-mini-safeshell[geometry]>=0.1.0a1" safeshell-build-geometry
 ```
 
-Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. The second command builds the collision model once from the installed SDK meshes and caches it for your user. For pre-release builds, see the [TestPyPI instructions](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/publishing.md#run).
+Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. The second command builds the collision model once from the installed SDK meshes and caches it for your user: run it on the machine that runs the app (the robot, for a Reachy Mini Wireless), as the same user. Installing the app doesn't do it. For pre-release builds, see the [TestPyPI instructions](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/publishing.md#run).
 
 ## Use in your app
 
