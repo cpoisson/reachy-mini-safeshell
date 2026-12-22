@@ -1,4 +1,4 @@
-# Wheels and sdist of reachy-mini-safeshell (Rust extension, abi3 >= 3.12), smoke tests of the installed package on
+# Wheels and sdist of reachy-mini-safeshell (Rust extension, abi3 >= 3.12), smoke tests of the installed package (and of the package built from the sdist) on
 # Linux, macOS and Windows with Python 3.12 and 3.13, and manual publishing.
 #
 # Publishing runs only on a manual trigger on a version tag (v*) whose commit is on main, through PyPI trusted
@@ -175,10 +175,49 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python "${{ github.workspace }}/.github/scripts/smoke.py" --expect-geometry rim60
 
+  smoke-sdist:
+    name: smoke sdist (built and installed from the sdist)
+    needs: [sdist]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rust toolchain (the sdist is compiled here; the kinematics crate comes from Pollen's git tag)
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: System libraries for PyGObject (a reachy_mini dependency on Linux)
+        run: sudo apt-get update && sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+          path: sdist
+      - name: Install from the sdist only (compiled by maturin, never taken from an index)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          f=$(ls "$PWD"/sdist/reachy_mini_safeshell-*.tar.gz)
+          python -m pip install -v --no-binary reachy-mini-safeshell "${f}[geometry]" 2>&1 | tee install.log
+          grep -E "Building wheel for reachy-mini-safeshell|Built wheel for reachy-mini-safeshell|maturin" install.log | head || true
+          grep -q "Building wheel for reachy-mini-safeshell" install.log || { echo "::error::the package was not built from the sdist"; exit 1; }
+          python -m pip list
+      - name: Build the rim60 geometry
+        run: safeshell-build-geometry
+      - name: Smoke test
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: python "${{ github.workspace }}/.github/scripts/smoke.py" --expect-geometry rim60
+
   publish-testpypi:
     name: publish to TestPyPI (manual, v* tag on main)
     if: github.event_name == 'workflow_dispatch' && inputs.publish-testpypi && startsWith(github.ref, 'refs/tags/v')
-    needs: [wheel, sdist, check, smoke]
+    needs: [wheel, sdist, check, smoke, smoke-sdist]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
@@ -212,7 +251,7 @@ jobs:
   publish-pypi:
     name: publish to PyPI (manual, v* tag on main, disabled by default)
     if: github.event_name == 'workflow_dispatch' && inputs.publish-pypi && vars.PYPI_PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
-    needs: [wheel, sdist, check, smoke]
+    needs: [wheel, sdist, check, smoke, smoke-sdist]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:

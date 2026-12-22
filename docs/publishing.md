@@ -31,7 +31,8 @@ register it.
    `PYPI_PUBLISH_ENABLED` set to `true`.
 
 The publish jobs check that the run is on a `v*` tag whose commit is on `main` and that the tag matches the
-package version, and run only after every build and smoke job has passed. The publishing action is pinned to a
+package version, and run only after every build and smoke job has passed, including `smoke-sdist`, which compiles and installs the
+package from the sdist (a PyPI version cannot be replaced). The publishing action is pinned to a
 commit.
 
 Install the dry run from TestPyPI (PyPI as the main index, for the dependencies; TestPyPI as the extra index;
