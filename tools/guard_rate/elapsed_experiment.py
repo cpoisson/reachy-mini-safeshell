@@ -267,7 +267,7 @@ def job(args) -> list[dict]:
                 st, _ = schedule(f"u{hz}", name, seed)
                 x = run_and_score(name, st, float(hz))
                 x.pop("_r")
-                rows.append(dict(base, variant=f"stat{hz}", n=len(st), **x))
+                rows.append(dict(base, variant=f"stat{hz}", **x))
     return rows
 
 
