@@ -104,7 +104,10 @@ safeshell-check dying1     # hits the model, exit 1
   not with the worst-case face tracking or speech wobble that the daemon adds. An app cannot fix that. Lower the
   move's amplitude near the shell, or use the daemon hook.
 * `protect` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
-  shell or hold; they never speed the move up.
+  shell or hold; they never speed the move up. A move that starts inside the shell or out of reach starts from the
+  closest pose the filter accepts instead. A move named like one of Pollen's retract moves rests on the shell only as
+  deep as theirs; deeper, it is filtered like any move. `protect` raises `ValueError` for a non-finite frame and
+  `NoSafeCopy`, caching nothing, if its copy would still reach into the model.
 * The margins (3 mm on targets, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
   blocks with Target clearance) and the tracking model come from runs on one robot. See the study for the evidence.
 * An app filter only sees the targets your app sends through it. The daemon can add offsets later, and joint-space commands bypass this path entirely.

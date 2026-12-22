@@ -403,7 +403,8 @@ impl Filter {
     }
 
     /// A whole move at its own rate, one step per present frame, seeded on the first request (a move starts where
-    /// the robot is; inside the margin, the slack may then only increase). None for missing frames.
+    /// the robot is), or on the farthest acceptable pose toward it when it is out of reach, beyond the joint limits
+    /// or inside the margin (see `clear_seed`; a retract tag keeps the request). None for missing frames.
     pub fn run_move(&mut self, heads: &[M4], body_yaws: &[f64], t: &[f64], missing: Option<&[bool]>, tag: Option<&str>) -> Vec<Option<TickOut>> {
         let n = heads.len();
         let ok = |k: usize| missing.is_none_or(|m| !m[k]);
@@ -418,6 +419,9 @@ impl Filter {
         let b0 = body_yaws[first];
         let (p0, _, _) = self.reachable_request(&heads[first], b0);
         self.reset(&p0, b0);
+        if !tag.is_some_and(|t| self.cfg.allow_tags.iter().any(|a| a == t)) {
+            self.clear_seed(b0);
+        }
         (0..n).map(|k| ok(k).then(|| self.step(&heads[k], body_yaws[k], t[k], tag, None))).collect()
     }
 
@@ -522,6 +526,33 @@ impl Filter {
         self.dev_w = [0.0; 3];
         self.consecutive_failures = 0;
         self.last_raw = None;
+    }
+
+    /// A seed out of reach, beyond the joint limits or inside the margin is replaced by the farthest acceptable one
+    /// (within the limits, outside the margin) from neutral toward it, at the same body yaw (#21). A non-finite
+    /// seed, or none acceptable, leaves the state as it is.
+    fn clear_seed(&mut self, body_yaw: f64) {
+        let tol = self.cfg.limit_tol_rad;
+        let Some(st) = self.state else { return };
+        let good = |f: &Self, s: &St| s.slack >= 0.0 && f.kin.within_limits(&s.joints, tol);
+        if good(self, &st) || !finite4(&st.pose) {
+            return;
+        }
+        let armed = std::mem::replace(&mut self.armed, false);
+        let neutral = body_to_world(&[[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]], body_yaw);
+        let (mut lo, mut hi, mut best) = (0.0, 1.0, None);
+        for i in 0..=10 { // 10 halvings: within 0.1 % of the way
+            let u = if i == 0 { 0.0 } else { 0.5 * (lo + hi) };
+            match self.seed_state(&interpolate(&neutral, &st.pose, u), body_yaw) {
+                Ok(s) if good(self, &s) => (lo, best) = (u, Some(s)),
+                _ if i == 0 => break,
+                _ => hi = u,
+            }
+        }
+        self.armed = armed;
+        if best.is_some() {
+            self.state = best;
+        }
     }
 
     pub fn unlatch(&mut self, pose: &M4, body_yaw: f64) {
@@ -942,6 +973,8 @@ impl Filter {
             let tol = self.cfg.limit_tol_rad;
             if self.state.is_some_and(|st| !self.kin.within_limits(&st.joints, tol)) {
                 self.state = None;
+            } else if !tag.is_some_and(|t| self.cfg.allow_tags.iter().any(|a| a == t)) {
+                self.clear_seed(body_yaw); // inside the margin: the farthest pose toward it outside (#21)
             }
             if self.state.is_none() {
                 if self.cfg.enforce {

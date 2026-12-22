@@ -2568,6 +2568,34 @@ impl FilterV2 {
         Ok((acc, hist))
     }
 
+    /// Full mode, a first pose the gate does not accept (out of reach, beyond the joint limits or inside the margins):
+    /// the farthest one it accepts, the robot at rest on it, from neutral toward `td` (#21). None when `td` is not
+    /// finite or neutral is not accepted either.
+    fn clear_seed(&mut self, td: &M4) -> R<Option<(Ev, Vec<Q6>)>> {
+        const NEUTRAL: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+        if !finite4(td) {
+            return Ok(None);
+        }
+        let (mut lo, mut hi, mut best) = (0.0, 1.0, None);
+        for i in 0..=10 { // 10 halvings: within 0.1 % of the way
+            let u = if i == 0 { 0.0 } else { 0.5 * (lo + hi) };
+            let t = interpolate(&NEUTRAL, td, u);
+            let ok = match self.ik6(&t) {
+                Some(q) => {
+                    let hist = vec![q; self.track.m];
+                    self.evaluate(&t, Some(&hist), false)?.filter(|e| e.slack >= 0.0).map(|e| (e, hist))
+                }
+                None => None,
+            };
+            match ok {
+                Some(x) => (lo, best) = (u, Some(x)),
+                None if i == 0 => return Ok(None),
+                None => hi = u,
+            }
+        }
+        Ok(best)
+    }
+
     // ---------------------------------------------------------------- full mode
     /// Predicted measured poses of a commanded sequence of body poses (reference predict_move).
     pub fn predict_move(&mut self, body_poses: &[M4]) -> R<PredMove> {
@@ -2750,7 +2778,12 @@ impl FilterV2 {
             let td = unscale(&d[k]);
             let (acc, cls) = match prev {
                 None => {
-                    let (acc, h) = self.first(&td, &tr, allowed)?;
+                    let (mut acc, mut h) = self.first(&td, &tr, allowed)?;
+                    if !allowed && (self.seed_unchecked || !(acc.slack >= 0.0)) {
+                        if let Some(s) = self.clear_seed(&td)? {
+                            (acc, h) = s;
+                        }
+                    }
                     hist = h;
                     (acc, "ordinary")
                 }

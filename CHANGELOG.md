@@ -26,6 +26,14 @@ Since 0.1.0a1:
 
 **Fixed**
 
+- `protect` no longer returns a copy marked protected that still reaches into the model (#21).
+  - A first frame the filter cannot accept (inside the shell or the margins, past a joint limit, out of reach) is
+    replaced by the closest accepted pose toward it. Live Target clearance does the same for a start inside its margin.
+  - A copy that would still hit raises the new `NoSafeCopy`; a non-finite frame raises `ValueError`, and `check`
+    calls it a hit.
+  - A move named like a retract move but deeper than Pollen's is filtered like any other.
+  - Cached copies are made again. Of the 107 library moves, `understanding1` changes, and with Target clearance
+    `wake-mini-up` and `grid_snap`.
 - The live filter (`SafePoseFilter`, `guard`, the daemon hook) keeps its margins better (#20): its tracking model looks
   1 s back instead of 0.6 s (`memory_s`), and a rod inside its margin no longer lets the head into its own.
 - `play` trusts a protected copy only when it matches `safe_filter` (filter, geometry and build, settings, package

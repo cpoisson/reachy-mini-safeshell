@@ -261,3 +261,19 @@ fn log_mode_passes_the_request_and_budget_holds_are_checked() {
         prev = Some(o.pose);
     }
 }
+
+#[test]
+fn full_mode_corrects_a_first_pose_it_cannot_accept() {
+    // #21: dying1's lowest pose held; its shaped first pose is clear but past a joint limit. The copy used to seed on
+    // the request, inside the shell, and keep it.
+    let Some((a, p)) = fixtures() else { return };
+    let mut f = FilterV2::build(&a, &p, V2Config::shipped().unwrap()).unwrap();
+    let held = pose(-10.131, -3.512, -9.469, 30.0, 22.5, 45.0);
+    assert!(f.core.distance_body(&held) < 0.0, "the request must hit the model");
+    let far = pose(0.0, 0.0, 80.0, 0.0, 0.0, 0.0); // out of reach
+    for (name, m) in [("held", vec![held; 50]), ("first out of reach", [vec![far], vec![held; 49]].concat())] {
+        let (ticks, _) = f.run(&m, &vec![0.0; m.len()], None).unwrap();
+        let low = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
+        assert!(low >= f.cfg.head_target_mm - 0.05, "{name}: target clearance {low}");
+    }
+}

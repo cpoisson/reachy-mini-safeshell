@@ -143,6 +143,23 @@ def _v2_settings_hash(config: str | None = None) -> str:
     return ":" + h.hexdigest()[:16]
 
 
+class NoSafeCopy(RuntimeError):
+    """``protect``: the filtered copy would still reach into the model (below 0 mm, or below Pollen's retract
+    allowance for a retract move). Nothing is returned or cached; the move needs changing."""
+
+
+def _present(tr: Trajectory) -> np.ndarray:
+    """The frames ``play`` sends (all but the missing ones)."""
+    return np.ones(len(tr), bool) if tr.missing is None else ~np.asarray(tr.missing, bool)
+
+
+def _lowest(ck, tr: Trajectory, head) -> float:
+    """Lowest clearance of the frames sent, as ``check`` judges them; -inf for a non-finite one."""
+    cl = np.asarray(ck.resolve(np.ascontiguousarray(head, float), [float(x) for x in tr.body_yaw])[0], float)
+    cl = np.where(np.isfinite(cl), cl, -np.inf)[_present(tr)]
+    return float(cl.min()) if len(cl) else np.inf
+
+
 def _v1_margin(geometry: str) -> float:
     from .check import DEFAULT_MARGIN
 
@@ -161,18 +178,28 @@ def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", 
 
     The result's ``meta`` dict says which filter and geometry were used and how many frames changed; play it with
     ``play`` (a protected copy is not filtered a second time).
+
+    A move named after one of Pollen's retract moves (``KNOWN_SAFE_RETRACT``) rests on the shell only as deep as
+    Pollen's own (``RETRACT_ALLOWANCE``); deeper, it is filtered like any move. Raises ``ValueError`` for a
+    non-finite pose, body yaw or time in a frame that is not missing, and ``NoSafeCopy`` (nothing cached) when the
+    filtered copy would still reach into the model.
     """
     filter = _filter_name(filter)  # noqa: A001
     if filter == "predictive" and geometry != "pollen-fine":
         raise ValueError("filter='predictive' needs geometry='pollen-fine'; use filter='target' for other profiles")
     from ._ext import native
+    from .check import KNOWN_SAFE_RETRACT, RETRACT_ALLOWANCE, checker
 
     tr = load(move)
+    bad = (~np.isfinite(np.asarray(tr.head, float)).all(axis=(1, 2)) | ~np.isfinite(np.asarray(tr.body_yaw, float))
+           | ~np.isfinite(np.asarray(tr.t, float))) & _present(tr)
+    if bad.any():
+        raise ValueError(f"{tr.name}: non-finite head pose, body yaw or time at frame {int(np.argmax(bad))}")
     prof = _profile(geometry)
     pin = prof.sha256
     settings = _v2_settings_hash() if filter == "predictive" else f"margin_mm={_v1_margin(geometry)}"
-    # "meta2": entries cached before meta recorded the settings and output hash are made again
-    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta2"
+    # "meta3": entries cached before the first-pose correction and the final check (#21) are made again
+    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta3"
                          .encode()).hexdigest()[:32]
     path = None
     if cache:
@@ -184,20 +211,35 @@ def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", 
         path = cache_dir() / "protected" / f"{safe}-{key}.npz"
         if path.exists():
             return _load_npz(path)
-    heads = np.ascontiguousarray(tr.head, float)
+    heads, yaws = np.array(tr.head, float), np.array(tr.body_yaw, float)
+    gap = ~(np.isfinite(heads).all(axis=(1, 2)) & np.isfinite(yaws))  # missing frames only (checked above)
+    if gap.any() and not gap.all():  # the filter sees the last frame with data instead
+        ok = np.flatnonzero(~gap)
+        src = ok[np.clip(np.searchsorted(ok, np.arange(len(tr)), side="right") - 1, 0, None)]
+        heads[gap], yaws[gap] = heads[src[gap]], yaws[src[gap]]
+    ck, _ = checker(geometry)
+    tag, floor = tr.name, 0.0
+    if tr.name in KNOWN_SAFE_RETRACT:
+        floor = RETRACT_ALLOWANCE.get(geometry, 0.0)
+        if _lowest(ck, tr, heads) < floor:
+            tag, floor = None, 0.0  # deeper than Pollen's retract poses: filtered like any move
     dt = np.diff(tr.t)
     rate = 1.0 / float(np.median(dt)) if len(dt) else 50.0
     if filter == "predictive":
         f = native.FilterV2(prof.native(), _rm(), overrides=json.dumps({"rate_hz": rate}))
-        r = f.run(heads, [float(x) for x in tr.body_yaw], tr.name)
+        r = f.run(heads, [float(x) for x in yaws], tag)
     else:
         cfg = dict(margin_mm=_v1_margin(geometry), allow_tags=list(native.KNOWN_SAFE_RETRACT))
         f = native.Filter(prof.native(), _rm(), json.dumps(cfg))
-        r = f.run_move(heads, [float(x) for x in tr.body_yaw], [float(x) for x in tr.t], tr.name)
+        r = f.run_move(heads, [float(x) for x in yaws], [float(x) for x in tr.t], tag)
     head = np.asarray(r["pose"])
     by = np.asarray(r["body_yaw"], float)
     modified = int(np.sum(r["modified"]))
     out = Trajectory(tr.name, tr.source, np.array(tr.t, float), head, by, list(tr.antennas), tr.missing)
+    low = _lowest(ck, out, head)
+    if not low >= floor:
+        raise NoSafeCopy(f"safeshell: {tr.name}: the {filter} filter's copy still reaches {low:.2f} mm into the model "
+                         f"({geometry}, limit {floor:g} mm); nothing returned or cached")
     out.meta = dict(protected=True, filter=filter, geometry=geometry, geometry_sha256=pin, package_version=_version(),
                     reachy_mini_version=_reachy_mini(), tag=out.name,
                     settings=settings, output_sha256=_output_hash(out),
