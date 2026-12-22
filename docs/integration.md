@@ -61,6 +61,9 @@ if sent is not None:
   latch holds until `unlatch(measured_pose, body_yaw)`; `filter="v1"` is the targets-only filter on any profile;
   `protected=True` (or `play(traj, mini, safe_filter=f)`) passes a protected copy's frames without filtering them
   twice; `f.last` holds the tick's class and slack.
+* `play` skips the filter only for a protected copy made with the same filter, geometry, settings and versions as
+  `safe_filter`, and unchanged since; otherwise it filters every frame and logs why. `step(..., protected=True)` checks
+  nothing.
 
 ## Verify your setup
 

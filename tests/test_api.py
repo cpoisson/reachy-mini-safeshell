@@ -187,6 +187,115 @@ def test_play_filters_live_moves_and_bypasses_protected_copies(cache):
     assert not all(np.allclose(h, raw.head[k]) for k, (h, _) in enumerate(mini.sent))  # the live move is filtered
 
 
+def _play_protected(tr, caplog, **filter_kwargs):
+    """play() a protected copy through a filter; returns (frames that bypassed the filter, warnings)."""
+    f = safeshell.SafePoseFilter(**filter_kwargs)
+    passed, step = [], f.step
+    f.step = lambda *a, **kw: (passed.append(kw["protected"]), step(*a, **kw))[1]
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, "reachy_mini_safeshell"):
+        safeshell.play(tr, Mini(), goto_start_s=0.0, safe_filter=f)
+    assert len(passed) == len(tr)  # goto_start_s=0: one step per frame
+    return sum(passed), [r.getMessage() for r in caplog.records if "not trusted" in r.getMessage()]
+
+
+def _short_copy(**kwargs):
+    from reachy_mini_safeshell._core.moves import Trajectory
+
+    n = 5
+    tr = Trajectory("short", "sdk", np.arange(n) * 0.001,
+                    np.tile(pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, 0.1, 0.0), (n, 1, 1)), np.zeros(n))
+    return safeshell.protect(tr, **kwargs)
+
+
+def test_play_trusts_a_matching_protected_copy(cache, caplog):
+    for _ in range(2):  # made, then read back from the cache
+        assert _play_protected(_short_copy(), caplog) == (5, [])
+    assert _play_protected(_short_copy(filter="v1"), caplog, filter="v1") == (5, [])
+
+
+@pytest.mark.parametrize("made, played, differs", [
+    (dict(filter="v1"), {}, "filter"),
+    (dict(filter="v1", geometry="pollen-coarse"), {}, "geometry"),
+    (dict(filter="v1"), dict(filter="v1", margin_mm=10.0), "settings"),
+])
+def test_play_filters_a_copy_made_for_another_filter(cache, caplog, made, played, differs):
+    bypassed, warnings = _play_protected(_short_copy(**made), caplog, **played)
+    assert bypassed == 0 and len(warnings) == 1 and differs in warnings[0]
+
+
+def test_play_filters_a_copy_made_with_other_v2_settings(cache, caplog, tmp_path):
+    from importlib import resources
+
+    data = resources.files("reachy_mini_safeshell") / "data"
+    cfg = json.loads((data / "filter_v2_config.json").read_text())
+    for k, v in cfg.items():
+        if k.startswith("track_model") and isinstance(v, str):
+            (tmp_path / v).write_text((data / v).read_text())
+    cfg["head_target_mm"] += 1.0
+    (tmp_path / "other.json").write_text(json.dumps(cfg))
+    bypassed, warnings = _play_protected(_short_copy(), caplog, config=str(tmp_path / "other.json"))
+    assert bypassed == 0 and len(warnings) == 1 and "settings" in warnings[0]
+
+
+@pytest.mark.parametrize("edit, differs", [
+    (lambda tr: tr.head.__setitem__((2, 2, 3), tr.head[2, 2, 3] + 0.001), "output_sha256"),
+    (lambda tr: tr.body_yaw.__setitem__(2, 0.1), "output_sha256"),
+    (lambda tr: setattr(tr, "t", tr.t * 0.5), "output_sha256"),
+    (lambda tr: tr.meta.update(package_version="0.0.0"), "package_version"),
+    (lambda tr: tr.meta.update(geometry_sha256="0" * 64), "geometry_sha256"),
+    (lambda tr: tr.meta.pop("output_sha256"), "output_sha256"),
+    (lambda tr: tr.meta.update(reachy_mini_version="0"), "reachy_mini_version"),
+    (lambda tr: setattr(tr, "name", "other"), "tag"),
+])
+def test_play_filters_an_edited_protected_copy(cache, caplog, edit, differs):
+    tr = _short_copy()
+    edit(tr)
+    bypassed, warnings = _play_protected(tr, caplog)
+    assert bypassed == 0 and len(warnings) == 1 and differs in warnings[0]
+
+
+def test_play_approaches_the_first_frame_through_the_filter(cache):
+    class Goto(Mini):
+        def goto_target(self, **kw):
+            self.start = kw["head"]
+
+    _dataset()
+    raw = safeshell.load("dying1")
+    hit = raw.head[int(np.argmax([pose_delta(h, np.eye(4))[1] for h in raw.head]))]
+    tr = _short_copy()
+    tr.head[:] = hit  # edited: no longer trusted
+    f = safeshell.SafePoseFilter()
+    f.step(pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, 0.1, 0.0), 0.0)
+    mini = Goto()
+    safeshell.play(tr, mini, goto_start_s=0.01, safe_filter=f)
+    assert not np.allclose(mini.start, tr.head[0])  # the filter's output, not the raw frame
+
+    f, mini = safeshell.SafePoseFilter(), Goto()
+
+    def nothing(*a, **kw):
+        raise safeshell.NoSafeOutput("none")
+
+    f.step = nothing
+    safeshell.play(tr, mini, goto_start_s=0.01, safe_filter=f)
+    assert not hasattr(mini, "start") and not mini.sent
+
+
+def test_cached_protected_copy_keeps_missing_frames(cache, caplog):
+    from reachy_mini_safeshell._core.moves import Trajectory
+
+    n = 5
+    tr = Trajectory("gaps", "sdk", np.arange(n) * 0.001,
+                    np.tile(pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, 0.1, 0.0), (n, 1, 1)), np.zeros(n),
+                    missing=np.arange(n) == 2)
+    safeshell.protect(tr)
+    copy = safeshell.protect(tr)
+    assert copy.meta["cached"] and copy.missing.tolist() == tr.missing.tolist()
+    f, mini = safeshell.SafePoseFilter(), Mini()
+    safeshell.play(copy, mini, goto_start_s=0.0, safe_filter=f)
+    assert len(mini.sent) == n - 1 and f.last["cls"] == "protected"
+
+
 def test_protected_targets_then_live_targets_continue_from_the_last_one():
     f = safeshell.SafePoseFilter()
     p = pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, 0.2, 0.0)
