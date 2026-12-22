@@ -157,7 +157,7 @@ jobs:
           pattern: "wheel-*"
           path: wheelhouse
           merge-multiple: true
-      - name: Install (the app's install, then the geometry extra for the one-time build)
+      - name: Install (as an app does)
         shell: bash
         run: |
           set -euo pipefail
@@ -165,15 +165,11 @@ jobs:
           # the version built by this run, read from the wheel's file name
           ver=$(ls wheelhouse/reachy_mini_safeshell-*.whl | head -1 | sed -E 's/.*reachy_mini_safeshell-([^-]+)-.*/\1/')
           python -m pip install --find-links wheelhouse --only-binary reachy-mini-safeshell "reachy-mini-safeshell==${ver}"
-          python -c "import reachy_mini_safeshell as s; s.SafePoseFilter()" && exit 1 || echo "no shell model yet: GeometryNotBuilt, as expected"
-          python -m pip install --find-links wheelhouse "reachy-mini-safeshell[geometry]==${ver}"
           python -m pip list
-      - name: Build the rim60 geometry
-        run: safeshell-build-geometry
       - name: Smoke test
         shell: bash
         working-directory: ${{ runner.temp }}
-        run: python "${{ github.workspace }}/.github/scripts/smoke.py" --expect-geometry rim60
+        run: python "${{ github.workspace }}/.github/scripts/smoke.py"
 
   smoke-sdist:
     name: smoke sdist (built and installed from the sdist)
@@ -203,16 +199,14 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip
           f=$(ls "$PWD"/sdist/reachy_mini_safeshell-*.tar.gz)
-          python -m pip install -v --no-binary reachy-mini-safeshell "${f}[geometry]" 2>&1 | tee install.log
+          python -m pip install -v --no-binary reachy-mini-safeshell "${f}" 2>&1 | tee install.log
           grep -E "Building wheel for reachy-mini-safeshell|Built wheel for reachy-mini-safeshell|maturin" install.log | head || true
           grep -q "Building wheel for reachy-mini-safeshell" install.log || { echo "::error::the package was not built from the sdist"; exit 1; }
           python -m pip list
-      - name: Build the rim60 geometry
-        run: safeshell-build-geometry
       - name: Smoke test
         shell: bash
         working-directory: ${{ runner.temp }}
-        run: python "${{ github.workspace }}/.github/scripts/smoke.py" --expect-geometry rim60
+        run: python "${{ github.workspace }}/.github/scripts/smoke.py"
 
   publish-testpypi:
     name: publish to TestPyPI (manual, v* tag on main)

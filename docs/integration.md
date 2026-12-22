@@ -7,7 +7,7 @@ Start with [installation](../README.md#install). This guide covers how to check,
 | How the app moves the head | Use | Why |
 |---|---|---|
 | Plays library moves or its own recorded or dataset moves | `protect(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Filter v2 sees the whole move, predicts the motors' lag and overshoot, and checks the Stewart rods. The result is cached |
-| Builds targets live (tracking, generated motion, teleoperation, sliders) | `SafePoseFilter().step(pose, body_yaw, tag)` before every `set_target` | One call per tick. Filter v2, causal: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
+| Builds targets live (tracking, generated motion, teleoperation, sliders) | `guard(robot, rate_hz).set_target(...)` instead of `robot.set_target` | One call per tick. Filter v2, causal: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
 | Ships moves to other people | `check(move)` in tests or CI, `protect` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
 | Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `protect` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
 
@@ -25,52 +25,42 @@ The goal: motions that hit the shell stop hitting it, or hit it less, and nothin
    `Move` objects evaluated in a loop, and joint-space commands. `start_head_tracking`, `enable_wobbling`,
    `goto_sleep` and `wake_up` run in the daemon: an app-side filter never sees them. Leave them on.
 2. **Add the dependency** without changing the app's `reachy_mini`. If its version is outside the supported range,
-   stop there. The app doesn't need the `geometry` extra: the shell model is built once per user (see
-   [installation](../README.md#install)).
-3. **Filter where the final pose is sent.** Use one `SafePoseFilter(rate_hz=<the loop's rate>)`, from the loop's thread
-   only, just before `set_target`. This is enough for live motion and for the recorded moves the loop plays. Create it
-   before the loop starts: loading takes time. See [live targets](#live-targets).
-4. **Never let the filter stop the loop.** On `NoSafeOutput` or any other error, keep the previous command and log it.
-   `f.latched` is true after repeated failures: the head then holds until `f.unlatch()`. Unlatching when a new move
-   starts is reasonable.
-5. **If SafeShell can't start** (`GeometryNotBuilt`, import error), log one clear error and let the app run as it did
-   before. Don't swallow it: the app is then unprotected.
-6. **Test without the robot**: with a mocked robot, a pose inside the shell comes out changed and an ordinary pose
+   stop there.
+3. **Send the loop's targets through a guard**, where the app calls `set_target`. This covers live motion and the
+   recorded moves the loop plays. See [live targets](#live-targets).
+4. **Test without the robot**: with a mocked robot, a pose inside the shell comes out changed and an ordinary pose
    comes out the same; antennas and timing are untouched. Run every move the app can play through its loop and `check`
    the poses it sends: none "hits the model", except the retract moves (use `allow_retract=True`). `check` looks at the
    head only; the filter also keeps the rods off the shell, so it may change a move that `check` calls OK.
 
-### Apps forked from Pollen's conversation app
-
-- `moves.py`, `MovementManager`: `_issue_control_command` holds the only `set_target` of the loop. Filter there, with
-  `rate_hz=CONTROL_LOOP_FREQUENCY_HZ` and the current emotion or dance name as `tag` (`None` for breathing and head
-  moves). When the loop starts, reset the filter from `get_current_head_pose()` and
-  the body yaw, `get_current_joint_positions()[0][0]`. Store the filtered pose in
-  `_last_commanded_pose`.
-- `stop()` returns to neutral with `goto_target`, which is not filtered.
+In Pollen's conversation app and its forks, the loop's only `set_target` is in `moves.py`,
+`MovementManager._issue_control_command`: use `rate_hz=CONTROL_LOOP_FREQUENCY_HZ` and store the returned pose in
+`_last_commanded_pose`. Its `stop()` returns to neutral with `goto_target`, which is not filtered.
 
 ## Live targets
 
-* `SafePoseFilter(rate_hz=50.0)` is filter v2 in its causal mode (rim60). `SafePoseFilter(filter="v1", geometry=...)` is the
-  targets-only filter on any profile.
-* Pass the move's name as `tag` on every tick. Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`,
-  `toc-toc-toc`) are then followed down to the shell gently instead of being held at the margin.
-* Send the returned pose and body yaw, and store them wherever the app remembers "the last commanded pose". The
-  filter resolves the automatic body yaw the same way the daemon's IK does.
-* `step` returns an output the filter accepted, or the last one (held). When it has none, it raises
-  `NoSafeOutput`: keep the previous command. That happens when the first target is inside the margins or out of
-  reach, or after a latch. A target is never passed through unchecked, except in `mode="log"` (it only reports)
-  and for `protected=True` targets (below).
-* After motion that did not go through the filter (`goto_target`, a joint-space command), call
-  `f.reset(measured_head_pose, body_yaw)`: the filter continues from where the head is. Without a measured pose,
-  `f.reset()` makes the next target seed, accepted only outside the margins.
-* Repeated failures (deadline, error) latch the filter: it holds until `f.unlatch()`, which logs a warning. A
-  reset does not clear a latch.
-* A protected copy (`protect`) was filtered with the whole move known. Pass its frames with `protected=True`, or
-  play it with `play(traj, mini, safe_filter=f)`, which does it: they are not filtered a second time, and the next
-  live target continues from the last one.
-* `f.last` holds the tick's class (`ordinary`, `shaped`, `projected`, `bisected`, `held`, `allowed`, `fallback`),
-  the slack in mm and the flags. Log it while testing.
+```python
+import reachy_mini_safeshell as safeshell
+
+safe = safeshell.guard(robot, rate_hz=60)   # once, before the loop: loading takes time
+...
+sent = safe.set_target(head, antennas, body_yaw, tag=move_name)   # instead of robot.set_target, every tick
+if sent is not None:
+    last_commanded_pose = sent   # (head, body_yaw) as sent
+```
+
+* Call it from the loop's thread only, with the loop's rate. `tag` is the move's name (`None` for breathing and
+  live head motion): Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`, `toc-toc-toc`) then rest on the
+  shell gently instead of being held at the margin.
+* `None` means no head was sent this tick: there was no safe pose. The antennas were sent alone.
+* It never raises for SafeShell; errors from the robot do. If SafeShell can't load, it logs one error and passes the targets unfiltered: `safe.active` is False. Check it to fail instead.
+* When it has sent no checked pose for 0.5 s (start, a `goto_target`, a latch), it starts again from the measured
+  head pose and body yaw; a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.
+* `SafePoseFilter(rate_hz=...).step(pose, body_yaw, tag)` is the filter underneath, for other loops: it raises
+  `NoSafeOutput` when it has nothing checked to send; `reset(measured_pose, body_yaw)` after unfiltered motion; a
+  latch holds until `unlatch(measured_pose, body_yaw)`; `filter="v1"` is the targets-only filter on any profile;
+  `protected=True` (or `play(traj, mini, safe_filter=f)`) passes a protected copy's frames without filtering them
+  twice; `f.last` holds the tick's class and slack.
 
 ## Verify your setup
 
@@ -79,8 +69,6 @@ safeshell-check curious1   # OK, exit 0
 safeshell-check dying1     # hits the model, exit 1
 ```
 
-- `GeometryNotBuilt`: run the [one-time build](../README.md#install) as the user running the app. Expect `"verified": true`. If verification fails, check the SDK version; no coarser model is used as a fallback.
-- If CoACD has no wheel for your platform, copy the `geometry/` cache from a machine that built it from the same SDK meshes. On macOS the default cache is `~/Library/Caches/reachy-mini-safeshell`.
 - An import error can mean there is no wheel for your platform. Published wheel targets are Linux x86_64/aarch64, macOS arm64 and Windows x86_64. Building SafeShell from source requires Rust; there is no pure-Python fallback.
 - The emotions library is downloaded from Hugging Face the first time you use a library move. Fetch the moves before going offline, or load a local file instead.
 
@@ -89,9 +77,7 @@ safeshell-check dying1     # hits the model, exit 1
 | Variable | Effect |
 |---|---|
 | `REACHY_SAFESHELL_CACHE` | Cache directory (default: the platform's user cache, `reachy-mini-safeshell`). Everything in it can be deleted |
-| `REACHY_SAFESHELL_ALLOW_UNVERIFIED=1` | Use a shell-model build that failed verification. At your own risk |
 | `SAFESHELL_V2_CONFIG` | Another filter v2 parameter file (default: the shipped `reachy_mini_safeshell/data/filter_v2_config.json`) |
-| `REACHY_SAFESHELL_AUTO_BUILD=1` | Build the shell model on first use when it is missing (needs the `geometry` extra in that environment) |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
 
 ## Limits
@@ -101,7 +87,7 @@ safeshell-check dying1     # hits the model, exit 1
   move's amplitude near the shell, or use the daemon hook.
 * `protect` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
   shell or hold; they never speed the move up.
-* The margins (3 mm on targets for rim60, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
+* The margins (3 mm on targets, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
   blocks with filter v1) and the tracking model come from runs on one robot. See the study for the evidence.
 * An app filter only sees the targets your app sends through it. The daemon can add offsets later, and joint-space commands bypass this path entirely.
 

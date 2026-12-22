@@ -31,19 +31,15 @@ fn safety(f: &mut FilterV2, body: &[M4]) -> (f64, f64) {
     (hr, rod)
 }
 
-/// Tolerances of the comparison with the reference: the golden vectors were computed on the study's reference rim60
-/// pieces; a rim60 built on another machine (CoACD) agrees with them within the build's probe tolerance (0.5 mm).
-/// SAFESHELL_TEST_RIM60 pointing to the reference pieces (`geometry/shell_rim_60` of the study) with
-/// SAFESHELL_TEST_STRICT=1 checks at 0.05 mm.
-fn tol() -> (f64, f64, f64) {
-    if std::env::var("SAFESHELL_TEST_STRICT").is_ok_and(|v| v == "1") { (0.05, 2.5, 0.1) } else { (0.5, 25.0, 2.0) }
-}
+/// Tolerances of the comparison with the reference, which measures the same meshes with another library (coal):
+/// clearance [mm], approach speed [mm/s], head rule [mm].
+const TOL: (f64, f64, f64) = (0.05, 2.5, 0.1);
 
 #[test]
 fn predictions_match_the_reference() {
     let Some((a, p)) = fixtures() else { return };
     let g = golden();
-    let (t_mm, t_v, t_rule) = tol();
+    let (t_mm, t_v, t_rule) = TOL;
     // the reference does not saturate the targets at the joint limits: compared without
     let mut f = FilterV2::build(&a, &p, cfg(r#"{"saturate_targets": false}"#)).unwrap();
     let mut worst = [0.0f64; 4];
@@ -94,7 +90,7 @@ fn full_mode_keeps_the_references_verdicts() {
             eprintln!("{name} saturate {sat}: head rule {hr:+.2} (py {whr:+.2}), rod {rod:+.2} (py {wrod:+.2})");
             assert_eq!(hr < 0.0, s["head_contact"].as_bool().unwrap(), "{name}: head verdict");
             assert_eq!(rod < 0.0, s["rod_contact"].as_bool().unwrap(), "{name}: rod verdict");
-            let t = tol().0;
+            let t = TOL.0;
             assert!(hr >= whr.min(0.0) - t && rod >= wrod.min(0.0) - 0.1, "{name}");
             let tgt = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
             assert!(tgt >= f.cfg.head_target_mm - 0.05, "{name}: target clearance {tgt}");

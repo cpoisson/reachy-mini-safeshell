@@ -5,9 +5,8 @@
 //! (`assets/kinematics_data.json`). Built by this crate from them:
 //!
 //! * geometry profiles ([`Profile`]): `pollen-coarse` (Pollen's coarse convex decomposition, placed as in the
-//!   commented-out block of `robot_simple_collision.urdf`), `rim60` (60 convex pieces of the visual shell near the
-//!   rim, built once by the Python setup tool `safeshell-build-geometry`, plus the exact hull of the visual head
-//!   parts), or any list of meshes and placements;
+//!   commented-out block of `robot_simple_collision.urdf`), `pollen-fine` (Pollen's fine shell blocks,
+//!   plus the exact hull of the visual head parts: the default), or any list of meshes and placements;
 //! * the rim band of the shell opening ([`Assets::lip_table`]) and the rod geometry ([`Assets::rod_geometry`]).
 
 use crate::filter::KinParams;
@@ -398,34 +397,19 @@ impl Assets {
         PieceSpec { name: "head_hull".into(), sources: HEAD_PARTS.iter().map(|n| self.mesh(n)).collect(), placement: urdf_t(&T_HEAD_VISUAL_XYZ, &T_HEAD_VISUAL_RPY) }
     }
 
-    /// rim60: the convex pieces `piece_*.stl` of `pieces_dir` (shell frame, built by safeshell-build-geometry)
-    /// and the exact head hull.
-    pub fn rim60_spec(&self, pieces_dir: &Path) -> Result<ProfileSpec, String> {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(pieces_dir)
-            .map_err(|e| format!("{}: {e}", pieces_dir.display()))?
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("piece_") && n.ends_with(".stl")))
-            .collect();
-        files.sort();
-        if files.is_empty() {
-            return Err(format!("no rim60 pieces in {}", pieces_dir.display()));
+    /// Pollen's fine convex shell blocks, as shipped (no build), and the exact head hull.
+    pub fn pollen_fine_spec(&self) -> ProfileSpec {
+        let mut sp = self.pollen_coarse_spec();
+        sp.name = "pollen-fine".into();
+        sp.head = vec![self.exact_head_spec()];
+        for p in &mut sp.shell {
+            p.sources = vec![self.mesh_dir().join(format!("collision/fine/body_top_3dprint_collider_{}.stl", p.name))];
         }
-        let eye = urdf_t(&[0.0; 3], &[0.0; 3]);
-        Ok(ProfileSpec {
-            name: "rim60".into(),
-            head: vec![self.exact_head_spec()],
-            shell: files
-                .into_iter()
-                .map(|f| PieceSpec { name: f.file_stem().unwrap().to_string_lossy().into_owned(), sources: vec![f], placement: eye })
-                .collect(),
-            t_bd0: T_BD0,
-            t_head_xl: T_HEAD_XL,
-            z_offset: HEAD_Z_OFFSET,
-        })
+        sp
     }
 
-    pub fn rim60(&self, pieces_dir: impl AsRef<Path>) -> Result<Profile, String> {
-        Profile::build(&self.rim60_spec(pieces_dir.as_ref())?)
+    pub fn pollen_fine(&self) -> Result<Profile, String> {
+        Profile::build(&self.pollen_fine_spec())
     }
 
     pub fn pollen_coarse(&self) -> Result<Profile, String> {

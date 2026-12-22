@@ -65,7 +65,7 @@ def test_v2_causal_enforce_keeps_margin_and_settles():
     f = DaemonPoseFilterV2(mode="enforce", summary_s=0)
     out = _run(f)
     ticks = list(f.ticks)
-    assert min(k.request_clearance_mm for k in ticks) < 0  # the request penetrates (rim60)
+    assert min(k.request_clearance_mm for k in ticks) < 0  # the request penetrates
     assert min(k.clearance_mm for k in ticks) >= f.margin_mm - 1e-6
     assert any(k.modified for k in ticks) and np.allclose(out[-1][0], ticks[-1].pose_out)
     p = pose_from_xyzrpy(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)

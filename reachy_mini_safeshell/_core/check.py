@@ -25,10 +25,11 @@ from .moves import DT, Trajectory
 KNOWN_SAFE_RETRACT = tuple(native.KNOWN_SAFE_RETRACT)
 
 SCHEMA = "reachy-collision-trajectory/1"
-DEFAULT_MARGIN = {"rim60": 3.0, "pollen-coarse": 5.0}
+DEFAULT_MARGIN = {"pollen-fine": 2.0, "pollen-coarse": 5.0}
 # How far into the shell a known-safe retract pose may read and still count as OK (mm). The retract poses
-# read -0.8 to -1.8 mm with rim60 and -4.5 to -5.9 mm with the coarse blocks (docs/plan.md).
-RETRACT_ALLOWANCE = {"rim60": -2.0, "pollen-coarse": -6.0}
+# read -4.8 to -6.2 mm with the fine blocks (which sit 1 to 5 mm inside the real opening) and -4.5 to -5.9 mm with
+# the coarse blocks and head.
+RETRACT_ALLOWANCE = {"pollen-fine": -6.5, "pollen-coarse": -6.0}
 # Face-tracking anchors: (x, y, z in mm; roll, pitch, yaw in degrees), as in gestures_eval.py.
 ANCHORS = {"neutral": (0, 0, 0, 0, 0, 0), "face-down-left": (0, 0, 0, 0, 10, 20),
            "face-down-right": (0, 0, 0, 0, 10, -20)}
@@ -39,7 +40,7 @@ WOBBLE_DEG = (3.375, 6.75, 11.25)
 GAP_FRAMES = 2  # risky frames closer than this many frames are merged into one range
 
 
-def checker(geometry: str = "rim60"):
+def checker(geometry: str = "pollen-fine"):
     """The Rust checker of a geometry profile, and its piece names."""
     from ._cache import reachy_mini_dir
     from .geometry import get_profile
@@ -134,7 +135,7 @@ class Scenario:
     note: str = ""
 
 
-def check(traj: Trajectory, geometry="rim60", margin=None, anchor=None, wobble=False, allow_retract=False,
+def check(traj: Trajectory, geometry="pollen-fine", margin=None, anchor=None, wobble=False, allow_retract=False,
           tools=None) -> dict:
     margin = DEFAULT_MARGIN[geometry] if margin is None else margin
     ck, names = tools or checker(geometry)
@@ -208,7 +209,7 @@ def to_json(r: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- fix
-def propose_fix(traj: Trajectory, geometry="rim60", margin=None, allow_retract=False, tools=None,
+def propose_fix(traj: Trajectory, geometry="pollen-fine", margin=None, allow_retract=False, tools=None,
                 smooth_window: int = 7):
     """Filter v1, then smoothing of the changed stretches (in Rust). Returns (poses, body_yaw, info).
 
@@ -301,8 +302,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="safeshell-check", description=__doc__.split("\n\n")[0])
     ap.add_argument("move", nargs="?", help="emotion or dance name (emo:NAME / dance:NAME to force one), an "
                     "emotions-dataset JSON file, or a reachy-collision-trajectory file")
-    ap.add_argument("--geometry", choices=sorted(DEFAULT_MARGIN), default="rim60")
-    ap.add_argument("--margin", type=float, help="clearance margin in mm (default 3 for rim60, 5 for pollen-coarse)")
+    ap.add_argument("--geometry", choices=sorted(DEFAULT_MARGIN), default="pollen-fine")
+    ap.add_argument("--margin", type=float, help="clearance margin in mm (default 2 for pollen-fine, 5 for pollen-coarse)")
     ap.add_argument("--anchor", choices=sorted(ANCHORS), help="simulate a face-tracking anchor (head offset the "
                     "move is composed onto)")
     ap.add_argument("--wobble", action="store_true", help="also simulate worst-case speech wobble: all six axes at "
@@ -332,11 +333,7 @@ def main(argv=None) -> int:
         return 2
     if a.move.startswith(("emo:", "dance:")):
         traj.name = a.move.split(":", 1)[1]
-    try:
-        tools = checker(a.geometry)
-    except RuntimeError as e:  # GeometryNotBuilt: the build command is in the message
-        print(f"error: {e}", file=sys.stderr)
-        return 2
+    tools = checker(a.geometry)
     r = check(traj, a.geometry, margin, a.anchor, a.wobble, a.allow_retract, tools)
     fix = None
     if a.propose_fix:

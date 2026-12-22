@@ -179,7 +179,7 @@ impl Default for Config {
             enforce: true,
             deadline_s: None,
             latch_after: 3,
-            // bounds the worst tick (Mac: ~0.5 ms pollen-coarse, ~1.7 ms rim60); None = Python semantics
+            // bounds the worst tick (Mac: ~0.5 ms pollen-coarse, ~1.7 ms with 60 pieces); None = Python semantics
             max_queries: Some(256),
             allow_tags: vec![],
         }

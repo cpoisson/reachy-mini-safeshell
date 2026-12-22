@@ -21,11 +21,11 @@ except Exception:  # dataset not cached
 
 @pytest.fixture(scope="module")
 def tools():
-    return ck.checker("rim60")
+    return ck.checker("pollen-fine")
 
 
 def _check(name, tools, **kw):
-    return ck.check(load_move(name), "rim60", tools=tools, **kw)
+    return ck.check(load_move(name), "pollen-fine", tools=tools, **kw)
 
 
 def test_dying1_hits(tools):
@@ -72,7 +72,7 @@ def test_propose_fix_round_trip(tmp_path, capsys):
     d = json.loads(out.read_text())
     assert len(d["time"]) == len(d["set_target_data"]) and set(d["set_target_data"][0]) >= {"head", "antennas", "body_yaw"}
     # the fix, read back as a dataset file, no longer hits the model
-    r = ck.check(ck.load_dataset_file(str(out)), "rim60")
+    r = ck.check(ck.load_dataset_file(str(out)), "pollen-fine")
     assert r["verdict"] != "hits the model" and ck.exit_code(r) == 0
     # and it moves no faster than the original, tick by tick (plus the filter's release floor)
     from reachy_mini_safeshell._core.frames import pose_delta
@@ -88,5 +88,5 @@ def test_propose_fix_round_trip(tmp_path, capsys):
 def test_fix_of_a_clean_move_is_small(tools):
     # curious1 never nears the shell; the filter only replaces frames that ask for joints beyond the motor limits
     tr = load_move("curious1")
-    poses, by, info = ck.propose_fix(tr, "rim60", tools=tools)
+    poses, by, info = ck.propose_fix(tr, "pollen-fine", tools=tools)
     assert info["max_dev_mm"] < 10 and info["frames_touched"] <= 2 * info["joint_limit_frames"]

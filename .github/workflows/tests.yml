@@ -47,14 +47,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
           python -c "import reachy_mini_safeshell._native as n; print('extension', n.__version__)"
-      - name: Build the rim60 shell model (the one-time setup step)
-        run: safeshell-build-geometry
-      - name: cargo test (Rust unit tests, and the robot-geometry tests on the installed reachy_mini and rim60)
+      - name: cargo test (Rust unit tests, and the robot-geometry tests on the installed reachy_mini)
         if: matrix.python == '3.12'
         run: |
           export PYO3_PYTHON="$(which python)"
           export SAFESHELL_TEST_REACHY_MINI="$(python -c 'from reachy_mini_safeshell._core._cache import reachy_mini_dir; print(reachy_mini_dir())')"
-          export SAFESHELL_TEST_RIM60="$(python -c 'from reachy_mini_safeshell._core.build_geometry import rim60_pieces_dir; print(rim60_pieces_dir())')"
           export SAFESHELL_TEST_REQUIRE_ASSETS=1
           cargo test -p safeshell --release
       - uses: actions/cache@v4
