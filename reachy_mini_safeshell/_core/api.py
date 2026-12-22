@@ -436,7 +436,7 @@ class SafePoseFilter:
     __call__ = step
 
 
-class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
+class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
     """Live targets through ``SafePoseFilter`` to ``robot.set_target``, for an app's control loop. Call
     ``set_target`` from the loop's thread only; it returns the (head, body yaw) sent, or None when no head was sent.
 
@@ -444,10 +444,14 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
     ``active`` is False and targets pass unfiltered. After 0.5 s without a checked pose (first call, a
     ``goto_target``, a latch, no safe pose) the filter restarts from the measured head pose and body yaw. With no
     safe pose, the antennas alone are sent. A hold or a missing output that lasts over 0.5 s is logged, every 5 s.
+
+    ``rate_hz``: the loop's rate. The default is the daemon's own rate and suits loops near it; a loop more than 10 %
+    away gets one warning with the value to pass.
     """
 
-    def __init__(self, robot, rate_hz: float):
+    def __init__(self, robot, rate_hz: float = 50.0):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
+        self._rate, self._timing, self._t0, self._last, self._n = rate_hz, True, None, -1e9, 0
         try:
             self._f = SafePoseFilter(rate_hz=rate_hz)
         except Exception as e:  # noqa: BLE001 (missing meshes, a missing wheel...)
@@ -463,11 +467,26 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
             self._quiet = now + 5.0
             log.warning("safeshell: " + msg, *args)
 
+    def _time_loop(self, now):
+        """Compare the calls' rate, over 5 s without a pause, with ``rate_hz``; warn once."""
+        if self._t0 is None or now - self._last > 0.5:
+            self._t0, self._n = now, 0
+        else:
+            self._n += 1
+        self._last = now
+        if now - self._t0 >= 5.0:
+            rate, self._t0 = self._n / (now - self._t0), None
+            if abs(rate / self._rate - 1.0) > 0.1:
+                self._timing = False
+                log.warning("safeshell: the loop runs at about %.0f Hz, not %g: pass rate_hz=%.0f to guard",
+                            rate, self._rate, rate)
+
     def set_target(self, head, antennas=None, body_yaw: float = 0.0, tag: str | None = None):
         f, now = self._f, time.monotonic()
         if f is None:
             self.robot.set_target(head=head, antennas=antennas, body_yaw=body_yaw)
             return head, body_yaw
+        if self._timing: self._time_loop(now)
         if now - self._ok > 0.5:  # restart from where the head is, never from the request
             try:
                 pose, yaw = self.robot.get_current_head_pose(), float(self.robot.get_current_joint_positions()[0][0])

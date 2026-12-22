@@ -7,7 +7,7 @@ Start with [installation](../README.md#install). This guide covers how to check,
 | How the app moves the head | Use | Why |
 |---|---|---|
 | Plays library moves or its own recorded or dataset moves | `protect(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Predictive clearance, whole move known: predicts the motors' lag and overshoot, and checks the head and the Stewart rods. The result is cached |
-| Builds targets live (tracking, generated motion, teleoperation, sliders) | `guard(robot, rate_hz).set_target(...)` instead of `robot.set_target` | One call per tick. Predictive clearance, live: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
+| Builds targets live (tracking, generated motion, teleoperation, sliders) | `guard(robot).set_target(...)` instead of `robot.set_target` | One call per tick. Predictive clearance, live: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
 | Ships moves to other people | `check(move)` in tests or CI, `protect` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
 | Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `protect` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
 
@@ -46,8 +46,8 @@ The goal: motions that hit the shell stop hitting it, or hit it less, and nothin
    head only; the filter also keeps the rods off the shell, so it may change a move that `check` calls OK.
 
 In Pollen's conversation app and its forks, the loop's only `set_target` is in `moves.py`,
-`MovementManager._issue_control_command`: give `guard` the loop's measured rate, not
-`CONTROL_LOOP_FREQUENCY_HZ` (the loop can run well below it), and store the returned pose in
+`MovementManager._issue_control_command`: keep `guard`'s default rate (the
+loop aims for 60 Hz but can run near 50), and store the returned pose in
 `_last_commanded_pose`. Its `stop()` returns to neutral with `goto_target`, which is not filtered.
 
 ## Live targets
@@ -55,15 +55,15 @@ In Pollen's conversation app and its forks, the loop's only `set_target` is in `
 ```python
 import reachy_mini_safeshell as safeshell
 
-safe = safeshell.guard(robot, rate_hz=50)   # the measured rate; once, before the loop: loading takes time
+safe = safeshell.guard(robot)   # once, before the loop: loading takes time
 ...
 sent = safe.set_target(head, antennas, body_yaw, tag=move_name)   # instead of robot.set_target, every tick
 if sent is not None:
     last_commanded_pose = sent   # (head, body_yaw) as sent
 ```
 
-* `rate_hz` is the rate the loop really runs at: count its `set_target` calls over a few seconds on the machine that
-  runs the app. A wrong value costs clearance: too low for the head, too high for the rods (#33).
+* `guard` assumes a loop near 50 Hz, the daemon's own rate. If yours runs more than 10 % away from it, one warning
+  after 5 s gives the value to pass: `guard(robot, rate_hz=100)`. A wrong value costs some clearance (#33).
 * Call it from the loop's thread only. `tag` is the move's name (`None` for breathing and
   live head motion): Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`, `toc-toc-toc`) then rest on the
   shell gently instead of being held at the margin.
