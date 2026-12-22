@@ -1,6 +1,6 @@
 # Development
 
-For contributors. Create and activate a Python 3.12+ virtual environment, then install `maturin` in it. The commands below build the extension and run the test suites.
+For contributors. Create and activate a Python 3.12+ virtual environment, with a Rust toolchain installed. The commands below build the extension and run the test suites.
 
 ## Layout
 
@@ -18,15 +18,20 @@ For contributors. Create and activate a Python 3.12+ virtual environment, then i
 
 ```sh
 uvx ruff@0.11.6 check .
-cargo test -p safeshell --release           # Rust: unit tests, and the robot-geometry tests with the fixtures below
-maturin develop --release -E dev            # the extension into the active venv
+python -m pip install -e ".[dev]"           # builds the extension into the active venv
 safeshell-build-geometry                    # one-time setup for geometry tests
+export SAFESHELL_TEST_REACHY_MINI="$(python -c 'from reachy_mini_safeshell._core._cache import reachy_mini_dir; print(reachy_mini_dir())')"
+export SAFESHELL_TEST_RIM60="$(python -c 'from reachy_mini_safeshell._core.build_geometry import rim60_pieces_dir; print(rim60_pieces_dir())')"
+cargo test -p safeshell --release           # Rust: unit tests, and the robot-geometry tests
 HF_HUB_OFFLINE=1 python -m pytest -q        # Python: bindings and API
-python .github/scripts/smoke.py --expect-geometry rim60   # from outside the checkout, on an installed wheel
 ```
 
-The Rust tests that need the robot's geometry read Pollen's data from an installed `reachy_mini` and a built
-rim60: `SAFESHELL_TEST_REACHY_MINI=<site-packages>/reachy_mini`, `SAFESHELL_TEST_RIM60=<cache>/geometry/rim60-*`.
+The smoke test checks an installed wheel, not the editable install above. In another virtual environment with the
+wheel installed and the shell model built, run it from outside the checkout:
+`python /path/to/checkout/.github/scripts/smoke.py --expect-geometry rim60`.
+
+The Rust tests that need the robot's geometry read Pollen's data from an installed `reachy_mini`
+(`SAFESHELL_TEST_REACHY_MINI`) and a built rim60 (`SAFESHELL_TEST_RIM60`), as set above.
 Without them they return early; with `SAFESHELL_TEST_REQUIRE_ASSETS=1` (CI) they fail instead. Pointing
 `SAFESHELL_TEST_RIM60` to the study's reference pieces with `SAFESHELL_TEST_STRICT=1` compares the predictions
 with the golden vectors at 0.05 mm instead of the build tolerance (0.5 mm). Run `cargo test -p safeshell`, not
