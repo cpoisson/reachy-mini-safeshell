@@ -54,7 +54,7 @@ if sent is not None:
   live head motion): Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`, `toc-toc-toc`) then rest on the
   shell gently instead of being held at the margin.
 * `None` means no head was sent this tick: there was no safe pose. The antennas were sent alone.
-* It never raises for SafeShell; errors from the robot do. If SafeShell can't load (shell model not built, no wheel),
+* It never raises for SafeShell; errors from the robot do. It uses the collision meshes shipped with `reachy_mini`: nothing to build. If SafeShell can't load,
   it logs one error and passes the targets unfiltered: `safe.active` is False. Check it to fail instead.
 * When it has sent no checked pose for 0.5 s (start, a `goto_target`, a latch), it starts again from the measured
   head pose and body yaw; a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.

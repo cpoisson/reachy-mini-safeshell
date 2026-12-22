@@ -398,6 +398,17 @@ impl Assets {
         PieceSpec { name: "head_hull".into(), sources: HEAD_PARTS.iter().map(|n| self.mesh(n)).collect(), placement: urdf_t(&T_HEAD_VISUAL_XYZ, &T_HEAD_VISUAL_RPY) }
     }
 
+    /// Pollen's fine convex shell blocks, as shipped (no build), and the exact head hull.
+    pub fn pollen_fine_spec(&self) -> ProfileSpec {
+        let mut sp = self.pollen_coarse_spec();
+        sp.name = "pollen-fine".into();
+        sp.head = vec![self.exact_head_spec()];
+        for p in &mut sp.shell {
+            p.sources = vec![self.mesh_dir().join(format!("collision/fine/body_top_3dprint_collider_{}.stl", p.name))];
+        }
+        sp
+    }
+
     /// rim60: the convex pieces `piece_*.stl` of `pieces_dir` (shell frame, built by safeshell-build-geometry)
     /// and the exact head hull.
     pub fn rim60_spec(&self, pieces_dir: &Path) -> Result<ProfileSpec, String> {

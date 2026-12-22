@@ -275,8 +275,8 @@ class SafePoseFilter:
             raise ValueError(f"filter must be one of {FILTERS}")
         if mode not in ("enforce", "log"):
             raise ValueError("mode must be 'enforce' or 'log'")
-        if filter == "v2" and geometry != "rim60":
-            raise ValueError("filter v2 is calibrated for geometry='rim60' only; use filter='v1' for other profiles")
+        if filter == "v2" and geometry not in ("rim60", "pollen-fine"):
+            raise ValueError("filter v2 needs geometry='rim60' or 'pollen-fine'; use filter='v1' for other profiles")
         self.geometry, self.filter, self.mode = geometry, filter, mode
         prof = _profile(geometry)
         if filter == "v2":
@@ -360,13 +360,10 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
     def __init__(self, robot, rate_hz: float):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
         try:
-            self._f = SafePoseFilter(rate_hz=rate_hz)
-        except Exception as e:  # noqa: BLE001 (GeometryNotBuilt, a missing wheel...)
-            from .build_geometry import BUILD_COMMAND
-
+            self._f = SafePoseFilter("pollen-fine", rate_hz=rate_hz)  # stock meshes: nothing to build
+        except Exception as e:  # noqa: BLE001 (missing meshes, a missing wheel...)
             self._f = None
-            log.error("safeshell: could not load, the head is NOT kept off the shell (%s). Build the shell model "
-                      "once, as the user running the app: %s", e, BUILD_COMMAND)
+            log.error("safeshell: could not load, the head is NOT kept off the shell (%s)", e)
 
     @property
     def active(self) -> bool:

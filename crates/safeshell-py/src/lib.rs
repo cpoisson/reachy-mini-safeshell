@@ -738,6 +738,7 @@ fn profile_spec(kind: &str, reachy_mini: &str, pieces_dir: Option<&str>) -> PyRe
     let sp = match (kind, pieces_dir) {
         ("rim60", Some(d)) => a.rim60_spec(std::path::Path::new(d)).map_err(verr)?,
         ("pollen-coarse", _) => a.pollen_coarse_spec(),
+        ("pollen-fine", _) => a.pollen_fine_spec(),
         _ => return Err(verr(format!("unknown built-in profile {kind:?} (rim60 needs its pieces directory)"))),
     };
     let m = |t: &M4| t.iter().map(|r| r.to_vec()).collect::<Vec<_>>();

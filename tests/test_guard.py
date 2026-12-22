@@ -109,7 +109,7 @@ def test_failing_load_passes_targets_through(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
         g = safeshell.guard(r := Robot(np.eye(4)), 60.0)
     assert not g.active and [x.levelname for x in caplog.records] == ["ERROR"]
-    assert "safeshell-build-geometry" in caplog.text
+    assert "NOT kept off the shell" in caplog.text
     bad = pose_from_xyzrpy(0.0, 0.0, -0.045, 0.0, 0.0, 0.6)
     assert g.set_target(bad, ANT, 0.2) == (bad, 0.2) and r.sent == [(bad, ANT, 0.2)]
 
@@ -136,7 +136,7 @@ def test_moves_through_the_guard_match_a_plain_filter(name, clock, caplog):
     except Exception:  # noqa: BLE001
         pytest.skip("emotions dataset not available")
     rate = 1.0 / float(np.median(np.diff(tr.t)))
-    plain = safeshell.SafePoseFilter(rate_hz=rate)
+    plain = safeshell.SafePoseFilter("pollen-fine", rate_hz=rate)
     plain.reset(tr.head[0], float(tr.body_yaw[0]))
     r = Robot(tr.head[0], float(tr.body_yaw[0]))
     g = safeshell.guard(r, rate)

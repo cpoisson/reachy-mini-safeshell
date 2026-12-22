@@ -122,6 +122,11 @@ def pollen_coarse() -> GeometryProfile:
                       "commented-out block of robot_simple_collision.urdf")
 
 
+def pollen_fine() -> GeometryProfile:
+    return _from_spec(native.profile_spec("pollen-fine", str(reachy_mini_dir())),
+                      "Pollen's fine convex shell blocks, as shipped, and the exact hull of Pollen's visual head parts")
+
+
 def geometry_dir() -> str | None:
     """A directory holding the study's reference pieces (``shell_rim_60/``), set with
     ``REACHY_SAFESHELL_REFERENCE_GEOMETRY``; None when unset (the pieces are then built in the user cache)."""
@@ -166,7 +171,8 @@ def load_manifest(path: str) -> GeometryProfile:
     return p
 
 
-_REGISTRY: dict[str, Callable[[], GeometryProfile]] = {"pollen-coarse": pollen_coarse, "rim60": rim60}
+_REGISTRY: dict[str, Callable[[], GeometryProfile]] = {"pollen-coarse": pollen_coarse, "pollen-fine": pollen_fine,
+                                                       "rim60": rim60}
 _CACHE: dict[str, GeometryProfile] = {}
 
 
