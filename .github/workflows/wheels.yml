@@ -171,6 +171,52 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python "${{ github.workspace }}/.github/scripts/smoke.py"
 
+  app-e2e:
+    # an app using the installed wheel against Pollen's daemon in mockup-sim mode (no robot, no MuJoCo), on the
+    # oldest and newest supported reachy_mini (.github/scripts/app_e2e.py)
+    name: app e2e ${{ matrix.name }} reachy_mini ${{ matrix.reachy_mini }}
+    needs: [wheel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [linux-x86_64, linux-aarch64]
+        reachy_mini: ["1.15.1", "1.16.0"]
+        include:
+          - { name: linux-x86_64, runner: ubuntu-24.04 }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System libraries for PyGObject, and the GStreamer typelibs the daemon imports even with --no-media
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheel-${{ matrix.name }}
+          path: wheelhouse
+      - name: Install the built wheel and reachy_mini ${{ matrix.reachy_mini }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          ver=$(ls wheelhouse/reachy_mini_safeshell-*.whl | head -1 | sed -E 's/.*reachy_mini_safeshell-([^-]+)-.*/\1/')
+          python -m pip install --find-links wheelhouse --only-binary reachy-mini-safeshell \
+            "reachy-mini-safeshell==${ver}" "reachy_mini==${{ matrix.reachy_mini }}"
+          python -m pip list
+      - name: App end-to-end test (starts and stops its own mockup-sim daemon on localhost)
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: python "${{ github.workspace }}/.github/scripts/app_e2e.py"
+
   smoke-sdist:
     name: smoke sdist (built and installed from the sdist)
     needs: [sdist]

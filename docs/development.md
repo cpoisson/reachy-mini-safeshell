@@ -11,7 +11,7 @@ For contributors. Create and activate a Python 3.12+ virtual environment, with a
 | `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `protect`, `guard`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) |
 | `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |
 | `crates/safeshell/tests/` | Rust tests; `data/golden_v2.json` holds the reference's golden vectors |
-| `.github/` | `tests.yml` (lint, cargo test, pytest), `wheels.yml` (wheels, sdist, smoke tests, publishing) |
+| `.github/` | `tests.yml` (lint, cargo test, pytest), `wheels.yml` (wheels, sdist, smoke tests, app end-to-end test, publishing) |
 
 ## Tests
 
@@ -26,6 +26,14 @@ HF_HUB_OFFLINE=1 python -m pytest -q        # Python: bindings and API
 The smoke test checks an installed wheel, not the editable install above. In another virtual environment with the
 wheel installed, run it from outside the checkout:
 `python /path/to/checkout/.github/scripts/smoke.py`.
+
+The app end-to-end test, `.github/scripts/app_e2e.py`, runs the same way. It starts Pollen's daemon in mockup-sim mode
+on a free localhost port, under its own robot name and a temporary home, and refuses to send a target to any other
+daemon. A small app then plays `protect("dying1")`, sends live targets through `guard` at 50 Hz (some well inside the
+shell), calls `goto_target`, and sends live targets again. The test checks the targets the daemon received and the
+poses it reports as measured: the head stays clear (`check`), the rods stay off the rim band, the unsafe inputs were
+changed and ordinary ones passed. The mockup applies each target at its next tick, so its measured poses prove the
+plumbing, not the motors' tracking. CI runs it on Linux x86_64 and aarch64 with reachy_mini 1.15.1 and 1.16.0.
 
 The Rust tests that need the robot's geometry read Pollen's data from an installed `reachy_mini`
 (`SAFESHELL_TEST_REACHY_MINI`, set above). Without it they return early; with `SAFESHELL_TEST_REQUIRE_ASSETS=1` (CI)
