@@ -148,3 +148,25 @@ def test_moves_through_the_guard_match_a_plain_filter(name, clock, caplog):
             assert np.allclose(got[0], want[0]) and got[1] == pytest.approx(want[1]), k
             assert r.sent[-1][1] is tr.antennas[k]
     assert not caplog.records, caplog.text  # brief holds are not warned about
+
+
+@pytest.mark.parametrize("rate, given, warned", [
+    (48.0, {}, None), (60.0, {}, "rate_hz=60"), (30.0, {}, "rate_hz=30"), (100.0, dict(rate_hz=100.0), None),
+    (48.0, dict(rate_hz=60.0), "rate_hz=48"),
+])
+def test_one_warning_when_the_loop_runs_at_another_rate(rate, given, warned, clock, caplog):
+    g = safeshell.guard(Robot(np.eye(4)), **given)
+    with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
+        for _ in range(int(12 * rate)):
+            g.set_target(np.eye(4), ANT, 0.0)
+            clock[0] += 1 / rate
+    assert len(caplog.records) == (warned is not None) and (warned or "") in caplog.text
+
+
+def test_pauses_are_not_counted_in_the_loop_rate(clock, caplog):
+    g = safeshell.guard(Robot(np.eye(4)))
+    with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
+        for k in range(1500):
+            g.set_target(np.eye(4), ANT, 0.0)
+            clock[0] += 2.0 if k % 200 == 199 else 0.02  # a goto_target every 4 s
+    assert not caplog.records, caplog.text

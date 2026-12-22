@@ -4,7 +4,8 @@
 
 - development.md: the app end-to-end test against Pollen's mockup-sim daemon, `.github/scripts/app_e2e.py` (#4).
 - integration.md: how `protect` starts a move it cannot start from, retract names, `NoSafeCopy` (#21).
-- `rate_hz` is the loop's measured rate, in the README and integration.md (#33); publishing.md for 0.1.0a2 (#4).
+- `guard` defaults to 50 Hz and warns when the loop runs elsewhere: README and integration.md (#33).
+- publishing.md for 0.1.0a2 (#4).
 - The filters are named as in the study, Predictive clearance (whole move known, live) and Target clearance; defined in integration.md (#26).
 - development.md: the live filter's reference verdicts, `tests/data/causal_reference.json` (#20).
 - integration.md: when a protected copy is trusted (#14).
