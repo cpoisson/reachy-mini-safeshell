@@ -6,7 +6,7 @@ Community project, not affiliated with or endorsed by Pollen Robotics.
 
     traj = safeshell.protect("dying1")        # filtered library move, cached on disk
     print(safeshell.check("curious1"))        # OK / near the margin / hits the model
-    g = safeshell.guard(mini, rate_hz=60)     # live targets: g.set_target(head, antennas, body_yaw, tag)
+    g = safeshell.guard(mini, rate_hz=50)     # the loop's real rate; g.set_target(head, antennas, body_yaw, tag)
     safeshell.play(traj, mini)                # set_target loop through the reachy_mini SDK
 
 Public modules: this one, ``check`` and ``bench`` (``python -m`` entry points) and

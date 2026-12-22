@@ -21,7 +21,8 @@ print(ss.check("dying1").report)       # Check a library move (first run downloa
 traj = ss.protect("dying1")           # Correct the move without changing its timing.
 ss.to_dataset(traj, "dying1-safe.json")  # Export, or use ss.play(traj, mini).
 
-safe = ss.guard(mini, rate_hz=60)     # Live targets: create once, before the control loop,
+# Live targets. rate_hz: the rate your loop really runs at, measured, not the one it aims for.
+safe = ss.guard(mini, rate_hz=50)     # Create once, before the control loop,
 sent = safe.set_target(head, antennas, body_yaw, tag=move_name)  # then call instead of mini.set_target.
 ```
 
