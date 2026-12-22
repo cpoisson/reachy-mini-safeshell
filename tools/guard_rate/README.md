@@ -9,8 +9,10 @@ loop rate. How much clearance and motion does a wrong rate cost, on uniform and 
 
 ## Conclusion
 
-None of the four options passes its rule as set before the runs. The data point to option 1 (measure, then set),
-but with a tighter and one-sided tolerance than the rule allowed.
+None of the four options passes its rule as set before the runs. Errors in both directions cost clearance: too low
+on the head, too high on the rods. An estimated rate would be wrong at start-up and whenever the loop changes speed,
+so the next step is a prototype of option 2 (elapsed time per call). That is a design choice inferred from these
+runs, which do not test option 2.
 
 - **A rate given too low is unsafe from 5 to 10 % off.** With the rate 10 % below the real one, the head misses its
   rule in every realisation:
@@ -20,38 +22,41 @@ but with a tighter and one-sided tolerance than the rule allowed.
   At 5 % below, head contacts appear in some realisations. The filter keeps the head about 0.3 mm above its rule on
   these moves, so an underestimated speed uses up that margin.
 - **A rate given too high costs rod clearance.** Up to 10 % too high adds no contact in every realisation, but it
-  adds some rod contacts (dying1). At 20 % too high, rod contacts become robust on some schedules: dying1 on u50,
+  does add contacts: on u50, x1.1 takes dying1's rods from 0 to 4 realisations in 5. At 20 % too high, rod contacts become robust on some schedules: dying1 on u50,
   headbanger_combo on jit.
-- **Uneven loops are handled by their median rate.** The santa-like jitter (46 to 52 Hz) at its median rate is no
-  worse than uniform 50 Hz beyond noise. The alternating 10/30 ms loop keeps clearance, but its velocity correlation
+- **Uneven loops at their median rate show no clear loss of clearance.** On the santa-like jitter (46 to 52 Hz) the
+  mean losses against uniform 50 Hz are within noise, but dying1 has more head contacts. The alternating 10/30 ms loop keeps clearance, but its velocity correlation
   is lower (median -0.05, worst -0.41 on yeah_nod). Its median interval is 10, 20 or 30 ms depending on how many
   intervals the window holds. A median estimator would read that loop as 33, 50 or 100 Hz.
-- **Other matched rates are not clearly worse than 50 Hz.** Matched 30, 60 and 100 Hz show no contact in every
-  realisation that 50 Hz avoids. Single-move losses stay within the realisation noise.
+- **Other matched rates: no consistent new contact, but not shown equivalent to 50 Hz.** Matched 30 and 60 Hz have
+  more contacts in all (0.4/2.2 and 1.2/1.8 head/rod, against 0.4/1.4), and some moves lose more than 0.3 mm and
+  2 SE.
 - **A fixed 50 Hz is unsafe.** A twofold error either way adds robust contacts on dance2, dance3, dying1, helpful1
   and others.
-- **santa_factory's 60 Hz at a real 46 to 52 Hz is not safe for the rods.** That is about 23 % too high. dying1
+- **santa_factory's 60 Hz at a simulated 46 to 52 Hz makes the rods worse.** That is about 23 % too high. dying1
   gains a rod contact in every realisation, and dance2 and headbanger_combo in some. The mean rod loss near the
-  shell is 0.97 mm. 50 Hz on the same loop (about 3 % too high) adds no robust contact.
+  shell is 0.97 mm. 50 Hz on the same loop (about 3 % too high) is better but not clean:
+  2.0 rod contacts against 4.0 at 60 Hz and 1.2 matched, with reprimand2 going from 1 realisation in 5 to 5.
 
 How strong this is: the sign and size of the low-rate effect are robust. They hold across 5 realisations, 6
 schedules, 3 machines and both scoring variants. The high-rate rod effect is real but smaller and noisier.
-Option 2 is not triggered by the data, but the data are inferred to favour it in one way: it removes the estimation
-error that the filter turns out to be sensitive to at the 5 % level.
 
 ### Against the decision rule
 
 | Option | Its trigger | Result |
 |---|---|---|
-| 1. Measure, then set | ±10 % and uneven loops at their median lose < 0.3 mm, no new contact, motion within noise | **Not met on the low side**: x0.9 gives robust head contacts on every schedule. Met for +5 to +10 % (no robust contact) and for the jitter loop at its median. |
-| 2. Elapsed time per call | uneven loops at their median create contacts or clearly worse motion | **Not met**: jit is no worse than u50. alt adds no robust contact; its motion is somewhat worse (velocity correlation). |
-| 3. Fixed 50 Hz filter, guard resamples | matched 30, 60 or 100 Hz worse than matched 50 Hz | **Not met**: no robust new contacts, differences within the realisation noise |
+| 1. Measure, then set | ±10 % and uneven loops at their median lose < 0.3 mm, no new contact, motion within noise | **Not met on the low side**: x0.9 gives robust head contacts on every schedule. On the high side, +5 to +10 % adds no robust contact but does add contacts (dying1), so "no new contact" is not met either. |
+| 2. Elapsed time per call | uneven loops at their median create contacts or clearly worse motion | **Unclear**: no robust new contact, but alt follows the request less closely (velocity correlation) and both add some contacts (dying1). |
+| 3. Fixed 50 Hz filter, guard resamples | matched 30, 60 or 100 Hz worse than matched 50 Hz | **Unclear**: no robust new contact, but more contacts in all at 30 and 60 Hz |
 | Plain 50 Hz default | a twofold mismatch is harmless | **Rejected**: x0.5 and x2 both add robust contacts |
 
 **The rule is ill-posed per move.** One move's minimum moves by more than 0.3 mm from noise alone: up to 2.4 mm from
 a 1 nm request offset, and up to 7 mm from the call phase. The tables therefore use means over 5 realisations, paired
 with the matched run of the same realisation. A loss counts as significant above 0.3 mm and 2 standard errors. A
-contact counts as robust when it appears in every realisation.
+contact counts as robust when it appears in every realisation of this run and in none of the matched one.
+
+This replaces the original rule, and it is more lenient: "no robust contact" does not mean "no new contact". The
+realisations are five fixed phases or seeds, so the standard errors describe the spread; they are not a safety test.
 
 ### Schedule x given rate
 
