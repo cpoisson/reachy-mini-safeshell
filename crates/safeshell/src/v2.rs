@@ -36,6 +36,11 @@ const ROD_SPEED_BAND_MM: f64 = 12.0;
 const ROD_LB_SLACK_MM: f64 = 1e-4;
 const BLEND_DEG: f64 = 7.5;
 const LEAD: i64 = 2; // ticks: dead time and lag between a command and the pose it produces
+/// elapsed-time mode: a step closer than this to the last one [s] returns the last output (no new target is sent:
+/// no division by a tiny interval)
+pub const MIN_DT_S: f64 = 0.005;
+/// elapsed-time mode: a longer interval [s] is a gap (`mark_gap`); the step limits use at most this interval
+pub const GAP_S: f64 = 0.1;
 
 // ------------------------------------------------------------------------------------------ helpers
 /// Python's builtin min(a, b): a unless b < a (NaN handling as in Python).
@@ -670,12 +675,27 @@ pub struct CausalState {
     steps: Vec<(f64, f64)>,
     wsteps: Vec<(f64, f64)>,
     req: Vec<Q6>,
-    /// shaping corrections per tick: targets, predicted head poses, predicted rod poses
-    tgt: Vec<(i64, Q6)>,
-    pred: Vec<(i64, Q6)>,
-    pred_rod: Vec<(i64, Q6)>,
+    /// shaping corrections per tick: targets, predicted head poses, predicted rod poses; keyed by the tick's
+    /// position in ticks of 1 / rate_hz (`pos`)
+    tgt: Vec<(f64, Q6)>,
+    pred: Vec<(f64, Q6)>,
+    pred_rod: Vec<(f64, Q6)>,
     /// allowlist status (retract tag) of the last tick
     last_allowed: bool,
+    // ---- elapsed-time mode (cfg.elapsed): times in seconds of the caller's clock
+    /// this step's time, and the last processed step's
+    now: f64,
+    t_last: Option<f64>,
+    /// the interval of this step's limits: the time since the last step, at most GAP_S (1 / rate_hz at the first)
+    dt_step: f64,
+    /// send times of `hist`; times of `steps` and `wsteps` (then speeds per second, not steps), of `req`, and of the
+    /// rod and head histories (the tick each value was computed at)
+    hist_t: Vec<f64>,
+    steps_t: Vec<f64>,
+    wsteps_t: Vec<f64>,
+    req_t: Vec<f64>,
+    rod_hist_t: Vec<f64>,
+    head_hist_t: Vec<f64>,
 }
 
 pub struct FilterV2 {
@@ -1138,6 +1158,12 @@ impl FilterV2 {
         let rule = HeadRule::new(&cfg);
         let nm = NeedMap::new(&rule, piece_az);
         let sat = cfg.saturate_targets;
+        let mut track = Tracking::new(cfg.track_model.clone(), dt, cfg.memory_s, h, tail_ticks(&cfg, h), sat);
+        let mut track_rods = Tracking::new(cfg.track_model_rods.clone(), dt, cfg.memory_s, h, vec![], sat);
+        if cfg.elapsed {
+            track.enable_elapsed();
+            track_rods.enable_elapsed();
+        }
         FilterV2 {
             core,
             fik,
@@ -1148,8 +1174,8 @@ impl FilterV2 {
             memo: vec![],
             kin: Kin::new(kin),
             lip,
-            track: Tracking::new(cfg.track_model.clone(), dt, cfg.memory_s, h, tail_ticks(&cfg, h), sat),
-            track_rods: Tracking::new(cfg.track_model_rods.clone(), dt, cfg.memory_s, h, vec![], sat),
+            track,
+            track_rods,
             cfg,
             head_r_mm,
             rod_w,
@@ -1184,6 +1210,39 @@ impl FilterV2 {
 
     fn dt(&self) -> f64 {
         1.0 / self.cfg.rate_hz
+    }
+
+    /// The interval of this step's limits [s]: one tick, or in the elapsed-time mode the real one (`dt_step`).
+    fn dt_step(&self) -> f64 {
+        if self.cfg.elapsed { self.cs.dt_step } else { self.dt() }
+    }
+
+    /// This tick's position in ticks of 1 / rate_hz: the shaping's clock (elapsed-time mode: the real time, to 1e-6
+    /// tick, so that calls on the grid fall on the windows' integer bounds as ticks do).
+    fn pos(&self) -> f64 {
+        if self.cfg.elapsed { Self::snap(self.cs.now * self.cfg.rate_hz) } else { self.cs.tick as f64 }
+    }
+
+    fn snap(x: f64) -> f64 {
+        (x * 1e6).round() / 1e6
+    }
+
+    /// The position of the last tick processed (fixed rate: the previous tick).
+    fn prev_pos(&self) -> f64 {
+        if self.cfg.elapsed { self.cs.t_last.map_or(f64::NAN, |t| Self::snap(t * self.cfg.rate_hz)) } else { self.pos() - 1.0 }
+    }
+
+    /// Elapsed-time mode: the send times of a history of targets, `cs.hist_t` for the causal history; a constant
+    /// history (a seed at rest) has no step, so its times do not matter.
+    fn hist_times(&self, hist: &[Q6]) -> R<std::borrow::Cow<'_, [f64]>> {
+        if self.cs.hist_t.len() == hist.len() {
+            return Ok(std::borrow::Cow::Borrowed(&self.cs.hist_t));
+        }
+        let same = |q: &Q6| (0..6).all(|i| q[i].to_bits() == hist[0][i].to_bits());
+        if hist.iter().all(same) {
+            return Ok(std::borrow::Cow::Owned(vec![self.cs.now; hist.len()]));
+        }
+        Err(Abort::Error("a history of targets without its times".into()))
     }
 
     /// Narrow-phase (GJK/EPA) calls: the unit of the per-tick budget.
@@ -1592,6 +1651,48 @@ impl FilterV2 {
             .collect()
     }
 
+    /// `approach_speeds` on rows at times `t` [s]: the closing speed over each real interval, the largest over the
+    /// rows within rod_window_s (elapsed-time mode).
+    pub fn approach_speeds_t(&self, c: &[Q6], t: &[f64]) -> Vec<Q6> {
+        let n = c.len();
+        let mut v = vec![[0.0; 6]; n];
+        for i in 1..n {
+            let dt = pymax(t[i] - t[i - 1], 1e-6);
+            for r in 0..6 {
+                let near = c[i][r] < ROD_SPEED_BAND_MM && c[i - 1][r] < ROD_SPEED_BAND_MM;
+                v[i][r] = if near { -(c[i][r] - c[i - 1][r]) / dt } else { 0.0 };
+            }
+        }
+        (0..n)
+            .map(|i| {
+                let lo = t[i] - self.cfg.rod_window_s + 1e-9;
+                std::array::from_fn(|r| {
+                    let mut m = f64::NEG_INFINITY;
+                    for k in 0..=i {
+                        if t[k] > lo {
+                            let x = v[k][r];
+                            if x.is_nan() || x > m {
+                                m = x;
+                            }
+                        }
+                    }
+                    m.max(0.0)
+                })
+            })
+            .collect()
+    }
+
+    /// The rod history the approach speeds of `n` predicted rows (grid ticks j0, j0 + 1, ...) start from, and in the
+    /// elapsed-time mode the times [s, from now] of that history and of the rows.
+    fn rod_past(&self, n: usize, j0: usize) -> (Vec<Q6>, Option<Vec<f64>>) {
+        if !self.cfg.elapsed {
+            return (self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec(), None);
+        }
+        let dt = self.dt();
+        let t = self.cs.rod_hist_t.iter().map(|x| x - self.cs.now).chain((0..n).map(|j| (j0 + j) as f64 * dt)).collect();
+        (self.rod_hist.clone(), Some(t))
+    }
+
     pub fn rod_mm(&mut self, t: &M4, q6: &Q6) -> f64 {
         if !self.cfg.rods {
             return f64::INFINITY;
@@ -1938,6 +2039,14 @@ impl FilterV2 {
     /// predicted minimum clearance at the next tick, at times ..., -dt, 0).
     fn head_series(&self) -> Speeds {
         let dt = self.dt();
+        if self.cfg.elapsed {
+            // each value is the clearance predicted one tick after its output was sent, at its real time
+            let mut sp = Speeds::default();
+            for (c, t) in self.head_hist.iter().zip(&self.cs.head_hist_t) {
+                sp.push(t + dt - self.cs.now, *c, self.rule.band);
+            }
+            return sp;
+        }
         let past = &self.head_hist[self.head_hist.len().saturating_sub(self.head_w)..];
         let np = past.len() as i64;
         let mut sp = Speeds::default();
@@ -1954,7 +2063,12 @@ impl FilterV2 {
     /// unknown, not clear: -inf. `c_t`: the candidate's own clearance (or a lower bound of it).
     #[allow(clippy::type_complexity)]
     fn head_predicted(&mut self, hist: &[Q6], q: &Q6, t: &M4, c_t: f64, early: Option<f64>) -> R<(f64, Option<f64>, Option<(f64, M4, f64)>)> {
-        let preds = self.track.predict(hist, q);
+        let preds = if self.cfg.elapsed {
+            let ht = self.hist_times(hist)?;
+            self.track.predict_t(hist, &ht, self.cs.now, q)
+        } else {
+            self.track.predict(hist, q)
+        };
         let js: Vec<usize> = (1..=self.track.h).chain(self.track.tail.iter().copied()).collect();
         let dt = self.dt();
         let band = self.rule.band;
@@ -2010,7 +2124,12 @@ impl FilterV2 {
     /// (min over the horizon and the rods of c - requirement(v) - margin, per-rod c now), reference _rod_predicted.
     #[allow(clippy::type_complexity)]
     fn rod_predicted(&mut self, hist: &[Q6], q: &Q6, t: &M4) -> R<(f64, Q6, Option<(f64, M4, Q6)>)> {
-        let seq = self.track_rods.predict_seq(hist, q);
+        let seq = if self.cfg.elapsed {
+            let ht = self.hist_times(hist)?;
+            self.track_rods.predict_seq_t(hist, &ht, self.cs.now, q)
+        } else {
+            self.track_rods.predict_seq(hist, q)
+        };
         let h = self.track_rods.h;
         let mut cs: Vec<Q6> = vec![];
         let mut ps: Vec<Option<M4>> = vec![];
@@ -2033,7 +2152,7 @@ impl FilterV2 {
             missing |= c.is_none();
             cs.push(c.unwrap_or([f64::INFINITY; 6]));
         }
-        let past: Vec<Q6> = self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec();
+        let (past, times) = self.rod_past(h + 1, 0);
         let m = self.cfg.rod_margin_mm;
         let mut steady: Option<(M4, RodQ)> = None;
         let mut pss_s1 = None;
@@ -2054,7 +2173,7 @@ impl FilterV2 {
                 }
             }
             let fill: Vec<Q6> = rqs.iter().map(|rq| rq.map_or([f64::INFINITY; 6], |rq| std::array::from_fn(|r| if rq.done[r] { rq.cen[r] } else { rq.lb[r] }))).collect();
-            let v = self.speeds_after(&past, &fill);
+            let v = self.speeds_after(&past, &fill, times.as_deref());
             let mut all: Vec<RodQ> = vec![];
             let mut comps: Vec<(usize, usize, f64)> = vec![];
             for (j, rq) in rqs.iter().enumerate() {
@@ -2086,7 +2205,7 @@ impl FilterV2 {
             }
             v
         } else {
-            self.speeds_after(&past, &cs)
+            self.speeds_after(&past, &cs, times.as_deref())
         };
         let mut slack = npmin(cs.iter().zip(&v).flat_map(|(c, vv)| {
             let req = self.rod_requirement(vv);
@@ -2129,8 +2248,9 @@ impl FilterV2 {
         Ok((slack, cs[0], worst))
     }
 
-    /// Approach speeds of the rows `cs` following `past` (non-finite distances filled as in Python).
-    fn speeds_after(&self, past: &[Q6], cs: &[Q6]) -> Vec<Q6> {
+    /// Approach speeds of the rows `cs` following `past` (non-finite distances filled as in Python); `times`: of
+    /// every row, past ones first (elapsed-time mode).
+    fn speeds_after(&self, past: &[Q6], cs: &[Q6], times: Option<&[f64]>) -> Vec<Q6> {
         let mut s: Vec<Q6> = past.iter().chain(cs.iter()).copied().collect();
         let mut fill = 1e3f64;
         for row in &s {
@@ -2147,7 +2267,10 @@ impl FilterV2 {
                 }
             }
         }
-        self.approach_speeds(&s)[past.len()..].to_vec()
+        match times {
+            Some(t) => self.approach_speeds_t(&s, t)[past.len()..].to_vec(),
+            None => self.approach_speeds(&s)[past.len()..].to_vec(),
+        }
     }
 
     fn within_caps(&self, ta: &M4, t: &M4, caps: &Caps) -> bool {
@@ -2392,7 +2515,7 @@ impl FilterV2 {
         }
         let prev = &prev;
         let cfg = self.cfg.clone();
-        let dt = self.dt();
+        let dt = self.dt_step();
         let c_goal = self.contact(tr)?.signed_mm;
         let fine = |s: &mut Self, t: &M4| -> R<Option<Ev>> {
             let Some(e) = s.evaluate(t, None, true)? else { return Ok(None) };
@@ -2475,11 +2598,16 @@ impl FilterV2 {
         (world_to_body(&h, byr), byr, by, unreachable, clamped)
     }
 
+    /// Step limits of the world pose. Elapsed-time mode: `wsteps` are the request's speeds [per s], the limits those
+    /// of this step's interval.
     fn world_caps(&self, wsteps: &[(f64, f64)]) -> (f64, f64) {
         let c = &self.cfg;
-        let dt = self.dt();
-        let mt = wsteps.iter().map(|s| s.0).fold(f64::NEG_INFINITY, pymax);
-        let mr = wsteps.iter().map(|s| s.1).fold(f64::NEG_INFINITY, pymax);
+        let dt = self.dt_step();
+        let mut mt = wsteps.iter().map(|s| s.0).fold(f64::NEG_INFINITY, pymax);
+        let mut mr = wsteps.iter().map(|s| s.1).fold(f64::NEG_INFINITY, pymax);
+        if c.elapsed {
+            (mt, mr) = (mt * dt, mr * dt);
+        }
         let t = pymax(mt * c.speed_factor, c.release_mm_s * 1e-3 * dt);
         let r = pymax(mr * c.speed_factor, c.release_deg_s.to_radians() * dt);
         (pymin(t, c.library_caps.0 * dt * 0.98), pymin(r, c.library_caps.1 * dt * 0.98))
@@ -2487,9 +2615,12 @@ impl FilterV2 {
 
     fn body_caps(&self, steps: &[(f64, f64)]) -> (f64, f64) {
         let c = &self.cfg;
-        let dt = self.dt();
-        let mt = steps.iter().map(|s| s.0).fold(f64::NEG_INFINITY, pymax);
-        let mr = steps.iter().map(|s| s.1.to_degrees()).fold(f64::NEG_INFINITY, pymax);
+        let dt = self.dt_step();
+        let mut mt = steps.iter().map(|s| s.0).fold(f64::NEG_INFINITY, pymax);
+        let mut mr = steps.iter().map(|s| s.1.to_degrees()).fold(f64::NEG_INFINITY, pymax);
+        if c.elapsed {
+            (mt, mr) = (mt * dt, mr * dt);
+        }
         (pymax(mt * 1e3 * c.speed_factor, c.release_mm_s * dt), pymax(mr * c.speed_factor, c.release_deg_s * dt))
     }
 
@@ -2654,6 +2785,14 @@ impl FilterV2 {
 
     /// Full v2 on a whole requested move (reference FilterV2.run). Returns the ticks and the shaping time [s].
     pub fn run(&mut self, heads: &[M4], body_yaws: &[f64], tag: Option<&str>) -> R<(Vec<TickV2>, f64)> {
+        // the whole move is on the grid of rate_hz: the elapsed-time mode is the causal mode's only
+        let el = std::mem::replace(&mut self.cfg.elapsed, false);
+        let r = self.run_grid(heads, body_yaws, tag);
+        self.cfg.elapsed = el;
+        r
+    }
+
+    fn run_grid(&mut self, heads: &[M4], body_yaws: &[f64], tag: Option<&str>) -> R<(Vec<TickV2>, f64)> {
         self.shape_log.clear();
         self.armed = false;
         self.fast = false;
@@ -2768,7 +2907,7 @@ impl FilterV2 {
                     self.rod_hist.drain(..l - self.rod_w);
                 }
             }
-            self.push_head_hist(&acc);
+            self.push_head_hist(&acc, f64::NAN);
             prev = Some((acc, by));
             let mut t = self.final_tick(&acc, cls, &tr, by, by_send, flags[k].0, flags[k].1)?;
             t.cost_s = t0.elapsed().as_secs_f64();
@@ -2779,14 +2918,50 @@ impl FilterV2 {
     }
 
     // ---------------------------------------------------------------- causal mode
-    fn push_head_hist(&mut self, acc: &Ev) {
+    /// `t`: the time of the tick (elapsed-time mode, NaN before the first step: set then), kept by time.
+    fn push_head_hist(&mut self, acc: &Ev, t: f64) {
         if let Some(c1) = acc.head_c1 {
             self.head_hist.push(c1);
+            if self.cfg.elapsed {
+                self.cs.head_hist_t.push(t);
+                return;
+            }
             let l = self.head_hist.len();
             if l > self.head_w {
                 self.head_hist.drain(..l - self.head_w);
             }
         }
+    }
+
+    /// Elapsed-time mode, at the start of a step: the histories' times set where unknown (from before the first
+    /// step: the previous call is taken one tick back), and what has left its window dropped: the targets sent
+    /// over memory_s ago (the oldest kept as the base), the head and rod values and the request's speeds older than
+    /// their windows.
+    fn elapsed_prune(&mut self, t_prev: f64) {
+        let now = self.cs.now;
+        let fill = |t: &mut Vec<f64>, n: usize| {
+            while t.len() < n {
+                t.insert(0, t_prev);
+            }
+            t.truncate(n);
+            for x in t.iter_mut().filter(|x| x.is_nan()) {
+                *x = t_prev;
+            }
+        };
+        fill(&mut self.cs.hist_t, self.cs.hist.len());
+        fill(&mut self.cs.rod_hist_t, self.rod_hist.len());
+        fill(&mut self.cs.head_hist_t, self.head_hist.len());
+        let mem = self.cfg.memory_s - 1e-9;
+        let n = self.cs.hist_t.iter().skip(1).take_while(|t| now - **t >= mem).count();
+        self.cs.hist.drain(..n);
+        self.cs.hist_t.drain(..n);
+        let keep = |t: &[f64], window: f64| t.iter().take_while(|x| !(**x > now - window - 1e-9)).count();
+        let n = keep(&self.cs.rod_hist_t, self.cfg.rod_window_s);
+        self.rod_hist.drain(..n);
+        self.cs.rod_hist_t.drain(..n);
+        let n = keep(&self.cs.head_hist_t, self.cfg.head_window_s);
+        self.head_hist.drain(..n);
+        self.cs.head_hist_t.drain(..n);
     }
 
     /// Forget the causal state (history, corrections): the next step seeds from its request. A latch stays (see
@@ -2823,9 +2998,12 @@ impl FilterV2 {
             Some(e) => e,
             None => self.fallback_ev(&tr).map_err(|e| format!("{e:?}"))?,
         };
-        self.push_head_hist(&ev);
+        self.push_head_hist(&ev, f64::NAN);
         if let Some(c0) = ev.rod_c0 {
             self.rod_hist.push(c0);
+            if self.cfg.elapsed {
+                self.cs.rod_hist_t.push(f64::NAN);
+            }
         }
         self.cs.last = last;
         self.cs.hist = hist;
@@ -2843,6 +3021,9 @@ impl FilterV2 {
         self.cs.steps.clear();
         self.cs.wsteps.clear();
         self.cs.req.clear();
+        self.cs.steps_t.clear();
+        self.cs.wsteps_t.clear();
+        self.cs.req_t.clear();
         self.cs.last_tr = None;
         self.cs.last_h = None;
     }
@@ -2854,6 +3035,9 @@ impl FilterV2 {
             return a;
         }
         let b = r[r.len() - 2];
+        if self.cfg.elapsed {
+            return self.extrapolate_t(j);
+        }
         let v: Q6 = std::array::from_fn(|i| a[i] - b[i]);
         match self.cfg.extrapolate {
             Extrap::Velocity => std::array::from_fn(|i| a[i] + j as f64 * v[i]),
@@ -2886,21 +3070,55 @@ impl FilterV2 {
         }
     }
 
-    /// Correction at absolute tick t from per-tick entries (max |.| per axis of the tapered entries).
-    fn env_at(&self, entries: &[(i64, Q6)], t: i64) -> Q6 {
-        let (pf, pb) = (self.ticks_of(self.cfg.preview_s), self.ticks_of(self.cfg.release_s));
+    /// Elapsed-time mode: `extrapolate` with the requests' times. The velocity (and acceleration) per second, over
+    /// j ticks of 1 / rate_hz.
+    fn extrapolate_t(&self, j: usize) -> Q6 {
+        let (r, t) = (&self.cs.req, &self.cs.req_t);
+        let n = r.len();
+        let (a, b) = (r[n - 1], r[n - 2]);
+        let dt = self.dt();
+        let d1 = pymax(t[n - 1] - t[n - 2], 1e-6);
+        // per tick of the grid: the velocity, and the acceleration and speed bound from the step before
+        let v: Q6 = std::array::from_fn(|i| (a[i] - b[i]) / d1 * dt);
+        if self.cfg.extrapolate == Extrap::Velocity {
+            return std::array::from_fn(|i| a[i] + j as f64 * v[i]);
+        }
+        let (acc, vmax): (Q6, Q6) = if n >= 3 {
+            let c = r[n - 3];
+            let d2 = pymax(t[n - 2] - t[n - 3], 1e-6);
+            let vb: Q6 = std::array::from_fn(|i| (b[i] - c[i]) / d2 * dt);
+            (std::array::from_fn(|i| (v[i] - vb[i]) * dt / d1), std::array::from_fn(|i| v[i].abs().max(vb[i].abs()) * self.cfg.speed_factor))
+        } else {
+            ([0.0; 6], std::array::from_fn(|i| v[i].abs()))
+        };
+        std::array::from_fn(|i| {
+            let mut x = a[i];
+            for s in 1..=j {
+                let mut vs = v[i] + s as f64 * acc[i];
+                if vs * v[i] < 0.0 {
+                    vs = 0.0;
+                }
+                x += vs.clamp(-vmax[i], vmax[i]);
+            }
+            x
+        })
+    }
+
+    /// Correction at tick position t from per-tick entries (max |.| per axis of the tapered entries).
+    fn env_at(&self, entries: &[(f64, Q6)], t: f64) -> Q6 {
+        let (pf, pb) = (self.ticks_of(self.cfg.preview_s) as f64, self.ticks_of(self.cfg.release_s) as f64);
         let mut env: Q6 = [0.0; 6];
         for (c, v6) in entries {
             let w = if t < *c {
                 if c - t > pf {
                     continue;
                 }
-                1.0 - (c - t) as f64 / (pf + 1) as f64
+                1.0 - (c - t) / (pf + 1.0)
             } else {
                 if t - c > pb {
                     continue;
                 }
-                1.0 - (t - c) as f64 / (pb + 1) as f64
+                1.0 - (t - c) / (pb + 1.0)
             };
             for a in 0..6 {
                 let v = w * v6[a];
@@ -2914,12 +3132,12 @@ impl FilterV2 {
 
     /// The smoothed envelope at tick t (as `smooth` over the whole move): per axis and sign, the largest magnitude
     /// within shape_smooth_ticks of each tick, averaged over the same window.
-    fn env_smooth(&self, entries: &[(i64, Q6)], t: i64) -> Q6 {
+    fn env_smooth(&self, entries: &[(f64, Q6)], t: f64) -> Q6 {
         let w = self.cfg.shape_smooth_ticks as i64;
         if w == 0 || entries.is_empty() {
             return self.env_at(entries, t);
         }
-        let raw: Vec<Q6> = (t - 2 * w..=t + 2 * w).map(|u| self.env_at(entries, u)).collect();
+        let raw: Vec<Q6> = (-2 * w..=2 * w).map(|u| self.env_at(entries, t + u as f64)).collect();
         let mut out = [0.0; 6];
         for a in 0..6 {
             let up = |sgn: f64| {
@@ -2938,7 +3156,7 @@ impl FilterV2 {
 
     /// The causal shaping envelope at tick t: targets and predicted head poses smoothed, the rods' as they are, per
     /// axis the larger (the full mode's rule).
-    fn env_total(&self, preview: &Option<(i64, Q6)>, t: i64) -> Q6 {
+    fn env_total(&self, preview: &Option<(f64, Q6)>, t: f64) -> Q6 {
         let mut tg = self.cs.tgt.clone();
         if let Some(p) = preview {
             tg.push(*p);
@@ -2954,10 +3172,10 @@ impl FilterV2 {
 
     /// Causal shaping: the shaped target for this tick from the request and its extrapolation.
     fn shape_causal(&mut self, a: &Q6, tr: &M4) -> R<Q6> {
-        let k = self.cs.tick;
+        let k = self.pos();
         let pf = self.ticks_of(self.cfg.preview_s) as usize;
         let hn = self.track.h;
-        let mut preview: Option<(i64, Q6)> = None;
+        let mut preview: Option<(f64, Q6)> = None;
         let r = self.shape_inner(a, tr, k, pf, hn, &mut preview);
         match r {
             Ok(()) | Err(Abort::Budget) => {
@@ -2978,7 +3196,7 @@ impl FilterV2 {
         Ok(d0)
     }
 
-    fn shape_inner(&mut self, a: &Q6, tr: &M4, k: i64, pf: usize, hn: usize, preview: &mut Option<(i64, Q6)>) -> R<()> {
+    fn shape_inner(&mut self, a: &Q6, tr: &M4, k: f64, pf: usize, hn: usize, preview: &mut Option<(f64, Q6)>) -> R<()> {
         // 1. targets: the request now (kept for the release), then the first unsafe extrapolated one (this tick only)
         let s_a = match self.ik6(tr) {
             Some(_) => self.contact_or_bound(tr, self.report_mm())?.signed_mm - self.cfg.head_target_mm,
@@ -2986,7 +3204,8 @@ impl FilterV2 {
         };
         if s_a < 0.0 {
             // warm start from the last tick's correction when it still leaves the request inside the margin
-            let d0 = self.cs.tgt.iter().rev().find(|e| e.0 == k - 1).map(|e| e.1);
+            let kp = self.prev_pos();
+            let d0 = self.cs.tgt.iter().rev().find(|e| e.0 == kp).map(|e| e.1);
             let c = match d0 {
                 Some(d0) if self.slack_of(SK::Target, &add6(a, &d0), None)? < self.cfg.overshoot_mm => self.correction_from(a, SK::Target, d0)?,
                 _ => self.correction(a, SK::Target, None)?,
@@ -3008,7 +3227,7 @@ impl FilterV2 {
                 rf = (s, tj);
             }
             if s < 0.0 {
-                *preview = Some((k + j as i64, self.correction(xj, SK::Target, None)?));
+                *preview = Some((k + j as f64, self.correction(xj, SK::Target, None)?));
                 break;
             }
         }
@@ -3016,12 +3235,17 @@ impl FilterV2 {
             return Ok(());
         }
         // 2. predicted measured poses of the shaped, extrapolated sequence
-        let d: Vec<Q6> = (0..=hn).map(|j| add6(&x[j], &self.env_total(preview, k + j as i64))).collect();
+        let d: Vec<Q6> = (0..=hn).map(|j| add6(&x[j], &self.env_total(preview, k + j as f64))).collect();
         let dposes: Vec<M4> = d.iter().map(unscale).collect();
         let mut qall: Vec<Q6> = self.cs.hist.clone();
-        for p in dposes.iter().take(hn) {
+        // elapsed-time mode: the send times, the history's then this tick's and the next ones' on the grid
+        let mut tall: Vec<f64> = if self.cfg.elapsed { self.hist_times(&qall)?.into_owned() } else { vec![] };
+        for (j, p) in dposes.iter().take(hn).enumerate() {
             let q = self.ik6(p).unwrap_or(*qall.last().unwrap());
             qall.push(q);
+            if self.cfg.elapsed {
+                tall.push(self.cs.now + j as f64 * self.dt());
+            }
         }
         let m = self.track.m;
         let mut rf = (s_a + self.cfg.head_target_mm, *tr);
@@ -3033,8 +3257,10 @@ impl FilterV2 {
         let mut rposes: Vec<Option<M4>> = vec![];
         let s1 = self.rod_s1();
         let mut rqs: Vec<Option<RodQ>> = vec![];
+        let now = self.cs.now;
+        let lagged = |tk: &Tracking, j: usize| if tall.is_empty() { tk.at(&qall, m + j) } else { tk.at_t(&qall, &tall, now + j as f64 * dt) };
         for j in 1..=hn {
-            let y = self.track.statik(&self.track.at(&qall, m + j));
+            let y = self.track.statik(&lagged(&self.track, j));
             p = self.fk6(&y, &[p, Some(dposes[j])])?;
             let (s, v) = match p {
                 Some(pp) => {
@@ -3045,7 +3271,7 @@ impl FilterV2 {
             };
             heads.push((s, p, v));
             if self.cfg.rods {
-                let yr = self.track_rods.statik(&self.track_rods.at(&qall, m + j));
+                let yr = self.track_rods.statik(&lagged(&self.track_rods, j));
                 pr = self.fk6(&yr, &[pr, Some(dposes[j])])?;
                 if s1 {
                     rqs.push(pr.map(|pp| self.rod_prepare(&pp, &yr)));
@@ -3055,7 +3281,9 @@ impl FilterV2 {
                 rposes.push(pr);
             }
         }
-        let past: Vec<Q6> = self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec();
+        // the rows k+1..k+H follow the rod history as the fixed rate counts them: the first one tick after the last
+        // value (computed at the last tick, k-1), so this step's interval is taken as one tick earlier
+        let (past, times) = self.rod_past(hn, 0);
         let v = if !self.cfg.rods {
             vec![]
         } else if s1 {
@@ -3069,7 +3297,7 @@ impl FilterV2 {
                 }
             }
             let fill: Vec<Q6> = rqs.iter().map(|rq| rq.map_or([f64::INFINITY; 6], |rq| std::array::from_fn(|r| if rq.done[r] { rq.cen[r] } else { rq.lb[r] }))).collect();
-            let v = self.speeds_after(&past, &fill);
+            let v = self.speeds_after(&past, &fill, times.as_deref());
             let m = self.cfg.rod_margin_mm;
             for (j, rq) in rqs.iter_mut().enumerate() {
                 if let Some(rq) = rq.as_mut() {
@@ -3089,10 +3317,10 @@ impl FilterV2 {
             }
             v
         } else {
-            self.speeds_after(&past, &cs)
+            self.speeds_after(&past, &cs, times.as_deref())
         };
         for j in 1..=hn {
-            let centre = k + j as i64 - LEAD;
+            let centre = k + (j as i64 - LEAD) as f64;
             let (hs, hp, hv) = heads[j - 1];
             let corr = if hs < 0.0 {
                 Some((self.correction(&scaled(&hp.unwrap()), SK::Predicted(hv), None)?, true))
@@ -3134,19 +3362,39 @@ impl FilterV2 {
             && cs.tgt.is_empty()
             && cs.pred.is_empty()
             && p.rod_c0.is_none_or(|c| self.rod_hist.iter().all(|r| *r == c))
-            && p.head_c1.is_none_or(|c| self.head_hist.len() == self.head_w && self.head_hist.iter().all(|r| *r == c))
+            && p.head_c1.is_none_or(|c| {
+                let n = self.head_hist.len();
+                (if self.cfg.elapsed { n > 0 } else { n == self.head_w }) && self.head_hist.iter().all(|r| *r == c)
+            })
             && cs.pred_rod.is_empty()
             && last.error.is_none()
             && last.flags & flag::BUDGET == 0
     }
 
-    fn step_inner(&mut self, h: &M4, body_yaw: f64, tag: Option<&str>) -> R<TickV2> {
+    fn step_inner(&mut self, h: &M4, body_yaw: f64, now: f64, tag: Option<&str>) -> R<TickV2> {
         let allowed = tag.is_some_and(|t| self.cfg.allow_tags.iter().any(|x| x == t));
+        let el = self.cfg.elapsed;
+        // elapsed-time mode: the interval since the last step (one tick at the first); a long one is a gap
+        let t_prev = self.cs.t_last.unwrap_or(now - self.dt());
+        if el {
+            let d = now - t_prev;
+            if d > GAP_S {
+                self.mark_gap();
+            }
+            self.cs.now = now;
+            self.cs.dt_step = pymin(d, GAP_S);
+        }
         if self.steady(h, body_yaw, allowed) {
             let mut t = self.last.clone().unwrap();
             t.flags &= !(flag::RATE_LIMITED);
             self.cs.tick += 1;
+            if el {
+                self.cs.t_last = Some(now);
+            }
             return Ok(t);
+        }
+        if el {
+            self.elapsed_prune(t_prev);
         }
         self.cs.last_by = body_yaw;
         self.cs.last_allowed = allowed;
@@ -3155,23 +3403,37 @@ impl FilterV2 {
         self.cs.last = last;
         let a = scaled(&tr);
         let wn = ((self.cfg.speed_window_s * self.cfg.rate_hz).round() as usize).max(1);
+        // elapsed-time mode: the request's speeds over the real interval, kept over speed_window_s
+        let per = |d: (f64, f64)| if el { (d.0 / (now - t_prev), d.1 / (now - t_prev)) } else { d };
         if let Some(lt) = self.cs.last_tr {
-            self.cs.steps.push(pose_delta(&lt, &tr));
+            self.cs.steps.push(per(pose_delta(&lt, &tr)));
+            self.cs.steps_t.push(now);
         }
         if let Some(lh) = self.cs.last_h {
-            self.cs.wsteps.push(pose_delta(&lh, h));
+            self.cs.wsteps.push(per(pose_delta(&lh, h)));
+            self.cs.wsteps_t.push(now);
         }
-        for s in [&mut self.cs.steps, &mut self.cs.wsteps] {
+        for (s, st) in [(&mut self.cs.steps, &mut self.cs.steps_t), (&mut self.cs.wsteps, &mut self.cs.wsteps_t)] {
             let l = s.len();
-            if l > wn {
-                s.drain(..l - wn);
+            let n = if el { st.iter().take_while(|t| !(**t > now - self.cfg.speed_window_s + 1e-9)).count() } else { l.saturating_sub(wn) };
+            if n > 0 {
+                s.drain(..n);
+            }
+            if el {
+                st.drain(..n);
+            } else {
+                st.clear();
             }
         }
         self.cs.last_tr = Some(tr);
         self.cs.last_h = Some(*h);
         self.cs.req.push(a);
+        self.cs.req_t.push(now);
         if self.cs.req.len() > 3 {
             self.cs.req.remove(0);
+        }
+        if self.cs.req_t.len() > self.cs.req.len() {
+            self.cs.req_t.remove(0);
         }
         let steps = if self.cs.steps.is_empty() { vec![(0.0, 0.0)] } else { self.cs.steps.clone() };
         let wsteps = if self.cs.wsteps.is_empty() { vec![(0.0, 0.0)] } else { self.cs.wsteps.clone() };
@@ -3256,23 +3518,36 @@ impl FilterV2 {
             (true, true, Some((_, sent))) => (self.cs.prev_by, sent),
             _ => (by, by_send),
         };
-        self.cs.hist.remove(0);
-        self.cs.hist.push(acc.q);
+        if el {
+            // the output is sent now and held until the next one: a step at its real time
+            if self.cs.hist_t.len() != self.cs.hist.len() {
+                self.cs.hist_t = vec![t_prev; self.cs.hist.len()];
+            }
+            self.cs.hist.push(acc.q);
+            self.cs.hist_t.push(now);
+        } else {
+            self.cs.hist.remove(0);
+            self.cs.hist.push(acc.q);
+        }
         if let Some(c0) = acc.rod_c0 {
             self.rod_hist.push(c0);
-            let l = self.rod_hist.len();
-            if l > self.rod_w {
-                self.rod_hist.drain(..l - self.rod_w);
+            if el {
+                self.cs.rod_hist_t.push(now);
+            } else {
+                let l = self.rod_hist.len();
+                if l > self.rod_w {
+                    self.rod_hist.drain(..l - self.rod_w);
+                }
             }
         }
-        self.push_head_hist(&acc);
+        self.push_head_hist(&acc, now);
         self.cs.prev = Some(acc);
         self.cs.prev_by = by;
         self.limit = None; // the report below (request clearances) is not part of the filtering work
         let pb = self.ticks_of(self.cfg.release_s);
-        let k = self.cs.tick;
+        let k = self.pos();
         // kept while they reach a tick still smoothed (release_s + 2 shape_smooth_ticks back)
-        let keep = pb + 2 * self.cfg.shape_smooth_ticks as i64;
+        let keep = (pb + 2 * self.cfg.shape_smooth_ticks as i64) as f64;
         self.cs.tgt.retain(|e| e.0 + keep >= k);
         self.cs.pred.retain(|e| e.0 + keep >= k);
         self.cs.pred_rod.retain(|e| e.0 + keep >= k);
@@ -3284,6 +3559,9 @@ impl FilterV2 {
         }
         self.cs.last_out = Some((t.pose, t.body_yaw));
         self.cs.tick += 1;
+        if el {
+            self.cs.t_last = Some(now);
+        }
         Ok(t)
     }
 
@@ -3324,15 +3602,24 @@ impl FilterV2 {
     /// One causal tick: `(request world pose, body yaw, now) -> output`. Fail-safe: a deadline overrun, an
     /// error or a panic restores the state and holds the last accepted output (enforce) or passes the request
     /// through (log); `latch_after` failures in a row latch (hold until `reset`).
-    pub fn step(&mut self, request: &M4, body_yaw: f64, _now: f64, tag: Option<&str>) -> TickV2 {
+    ///
+    /// `now` [s, monotonic] is used in the elapsed-time mode only (cfg.elapsed): a step within MIN_DT_S of the
+    /// last one processed returns that step's result again, and a clock that goes back is an error (hold).
+    pub fn step(&mut self, request: &M4, body_yaw: f64, now: f64, tag: Option<&str>) -> TickV2 {
         self.t0 = Instant::now();
         let q0 = self.queries();
         let h = if finite4(request) { orthonormalize(request) } else { *request };
+        let d = self.cs.t_last.map(|t| now - t);
         let mut out = if self.latched && self.cfg.enforce {
             // latched: hold until an explicit `unlatch` (a reset does not clear it); nothing to hold after a reset
             self.hold_tick(flag::LATCHED, "latched".into(), &h, body_yaw)
         } else if !finite4(&h) || !body_yaw.is_finite() {
             self.fail(flag::ERROR, "non-finite request".into(), &h, body_yaw)
+        } else if self.cfg.elapsed && (!now.is_finite() || d.is_some_and(|d| d < 0.0)) {
+            self.fail(flag::ERROR, "the clock is not finite or went back".into(), &h, body_yaw)
+        } else if self.cfg.elapsed && d.is_some_and(|d| d < MIN_DT_S) && self.last.is_some() {
+            // too close to the last step: its output again (nothing new is sent, the request waits for the next)
+            self.last.clone().unwrap()
         } else {
             let saved = (self.cs.clone(), self.rod_hist.clone(), self.head_hist.clone());
             self.armed = true;
@@ -3340,7 +3627,7 @@ impl FilterV2 {
             // seeding (first tick after a reset) is not budgeted, as the v1 filter's reset
             self.limit = if self.cs.prev.is_some() { self.cfg.max_queries.map(|m| q0 + m) } else { None };
             self.budget_hit = false;
-            let r = catch_unwind(AssertUnwindSafe(|| self.step_inner(&h, body_yaw, tag)));
+            let r = catch_unwind(AssertUnwindSafe(|| self.step_inner(&h, body_yaw, now, tag)));
             self.armed = false;
             self.fast = false;
             self.limit = None;

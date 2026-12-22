@@ -109,6 +109,9 @@ pub struct V2Config {
     pub cascade_band_mm: f64,
     /// rod stage 1 (causal mode): the exact rod search only where a rod's lower bound does not settle it
     pub rod_cascade: bool,
+    /// causal mode: each step uses the time elapsed since the last one (`step`'s `now`, monotonic seconds) instead of
+    /// one tick of 1 / rate_hz; rate_hz is then only the grid of the predictions and of the shaping
+    pub elapsed: bool,
 }
 
 impl Default for V2Config {
@@ -177,6 +180,7 @@ impl Default for V2Config {
             cascade: true,
             cascade_band_mm: 10.0,
             rod_cascade: true,
+            elapsed: false,
         }
     }
 }
@@ -396,6 +400,7 @@ impl V2Config {
                 "cascade" => self.cascade = boolean(v, k)?,
                 "cascade_band_mm" => self.cascade_band_mm = f(v, k)?,
                 "rod_cascade" => self.rod_cascade = boolean(v, k)?,
+                "elapsed" => self.elapsed = boolean(v, k)?,
                 _ => return Err(format!("unknown config key {k}")),
             }
         }

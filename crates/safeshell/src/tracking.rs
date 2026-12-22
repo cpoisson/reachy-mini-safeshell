@@ -174,7 +174,12 @@ pub struct Tracking {
     pub limits: Option<[[f64; 2]; 6]>,
     g: Vec<M6>,
     diag: bool,
+    /// elapsed-time mode: the step responses on a fine grid (step [s], table), for steps at any time
+    fine: Option<(f64, Vec<M6>)>,
 }
+
+/// Resolution [s] of the elapsed-time mode's step-response table (linearly interpolated between its points).
+pub const FINE_DT: f64 = 0.0005;
 
 impl Tracking {
     pub fn new(model: TrackModel, dt: f64, memory_s: f64, h: usize, tail: Vec<usize>, saturate: bool) -> Self {
@@ -184,7 +189,93 @@ impl Tracking {
         let g = model.step_responses(dt, m + last + 1);
         let diag = !model.coupled();
         let limits = saturate.then(|| std::array::from_fn(|i| JOINT_LIMITS[i + 1]));
-        Tracking { model, m, h, tail, dt, limits, g, diag }
+        Tracking { model, m, h, tail, dt, limits, g, diag, fine: None }
+    }
+
+    /// Elapsed-time mode: tabulate the step responses every FINE_DT over the memory and the prediction span, so
+    /// that targets sent at any time can be predicted (`predict_t`, `predict_seq_t`, `at_t`).
+    pub fn enable_elapsed(&mut self) {
+        if self.fine.is_some() {
+            return;
+        }
+        let last = self.tail.iter().copied().fold(self.h, usize::max);
+        let span = (self.m + last + 2) as f64 * self.dt;
+        let n = (span / FINE_DT).ceil() as usize + 2;
+        self.fine = Some((FINE_DT, self.model.step_responses(FINE_DT, n)));
+    }
+
+    /// The response at age `age` [s] to a step `dq`, interpolated in the fine table (0 before the step; the last
+    /// entry beyond the table).
+    #[inline]
+    fn resp_t(fine: &(f64, Vec<M6>), diag: bool, age: f64, dq: &Q6, out: &mut Q6) {
+        if !(age > 0.0) {
+            return;
+        }
+        let (dtf, g) = (fine.0, &fine.1);
+        let x = age / dtf;
+        let k = x.floor() as usize;
+        if k + 1 >= g.len() {
+            Self::resp(g, diag, g.len() - 1, dq, out);
+            return;
+        }
+        let w = x - k as f64;
+        let (a, b) = (&g[k], &g[k + 1]);
+        if diag {
+            for c in 0..6 {
+                out[c] += dq[c] * ((1.0 - w) * a[c][c] + w * b[c][c]);
+            }
+        } else {
+            for (c, o) in out.iter_mut().enumerate() {
+                let mut s = 0.0;
+                for j in 0..6 {
+                    s += ((1.0 - w) * a[c][j] + w * b[c][j]) * dq[j];
+                }
+                *o += s;
+            }
+        }
+    }
+
+    /// Lagged joints at time `tau` of saturated targets `qs` sent at times `ts` (`qs[0]` the base, held from before
+    /// its time; a target sent at or after `tau` has no effect yet).
+    fn sum_t(&self, qs: &[Q6], ts: &[f64], tau: f64) -> Q6 {
+        let fine = self.fine.as_ref().expect("elapsed-time mode not enabled");
+        let mut s = [0.0; 6];
+        for i in 1..qs.len() {
+            let dq: Q6 = std::array::from_fn(|c| qs[i][c] - qs[i - 1][c]);
+            Self::resp_t(fine, self.diag, tau - ts[i], &dq, &mut s);
+        }
+        std::array::from_fn(|c| qs[0][c] + s[c])
+    }
+
+    /// `predict` with the send times of the history (`ht`, oldest first) and of `q_new` (`now`): the poses at
+    /// now + j dt (j = 1..H, then the tail), then the steady state.
+    pub fn predict_t(&self, hist: &[Q6], ht: &[f64], now: f64, q_new: &Q6) -> Vec<Q6> {
+        let qs = self.sequence(hist, q_new);
+        let ts: Vec<f64> = ht.iter().copied().chain([now]).collect();
+        let mut out = Vec::with_capacity(self.h + self.tail.len() + 1);
+        for j in (1..=self.h).chain(self.tail.iter().copied()) {
+            out.push(self.statik(&self.sum_t(&qs, &ts, now + j as f64 * self.dt)));
+        }
+        out.push(self.statik(&qs[qs.len() - 1]));
+        out
+    }
+
+    /// `predict_seq` with send times: the poses at now + j dt (j = 0..H), then the steady state.
+    pub fn predict_seq_t(&self, hist: &[Q6], ht: &[f64], now: f64, q_new: &Q6) -> Vec<Q6> {
+        let qs = self.sequence(hist, q_new);
+        let ts: Vec<f64> = ht.iter().copied().chain([now]).collect();
+        let mut out = Vec::with_capacity(self.h + 2);
+        for j in 0..=self.h {
+            out.push(self.statik(&self.sum_t(&qs, &ts, now + j as f64 * self.dt)));
+        }
+        out.push(self.statik(&qs[qs.len() - 1]));
+        out
+    }
+
+    /// `at` with send times: lagged joints (before the static offset) at time `tau` of targets `q` sent at `t`.
+    pub fn at_t(&self, q: &[Q6], t: &[f64], tau: f64) -> Q6 {
+        let qs: Vec<Q6> = q.iter().map(|x| self.sat(x)).collect();
+        self.sum_t(&qs, t, tau)
     }
 
     pub fn statik(&self, y: &Q6) -> Q6 {

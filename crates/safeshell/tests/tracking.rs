@@ -85,3 +85,39 @@ fn targets_beyond_the_joint_limits_are_saturated_first() {
     seq.push(beyond);
     assert_eq!(t.lagged(&seq), raw.lagged(&[q0, q0, q0, at]));
 }
+
+/// A varied history of targets (radians), one per tick.
+fn wiggle(n: usize) -> Vec<[f64; 6]> {
+    (0..n).map(|k| std::array::from_fn(|i| 0.2 * ((k as f64) * 0.13 * (i + 1) as f64).sin())).collect()
+}
+
+#[test]
+fn elapsed_time_predictions_match_the_grid_and_hold_targets_for_their_real_interval() {
+    let mut t = tracking(false);
+    t.enable_elapsed();
+    let hist = wiggle(t.m);
+    let q = [0.05, -0.1, 0.2, 0.0, 0.1, -0.05];
+    // targets sent on the grid (absolute times far from 0, as a monotonic clock): the tick predictions
+    let now = 12345.678;
+    let ht: Vec<f64> = (0..t.m).map(|i| now - (t.m - i) as f64 * 0.02).collect();
+    let (a, b) = (t.predict(&hist, &q), t.predict_t(&hist, &ht, now, &q));
+    let worst = a.iter().zip(&b).flat_map(|(x, y)| (0..6).map(move |i| (x[i] - y[i]).abs())).fold(0.0, f64::max);
+    assert!(worst < 1e-6, "predict_t on the grid: {worst} rad");
+    let (a, b) = (t.predict_seq(&hist, &q), t.predict_seq_t(&hist, &ht, now, &q));
+    assert!(a.iter().zip(&b).all(|(x, y)| (0..6).all(|i| (x[i] - y[i]).abs() < 1e-6)));
+    // a target held for two ticks is the same history as that target sent twice: only the steps count
+    let (q0, q1) = ([0.0; 6], [0.1, 0.0, -0.1, 0.05, 0.0, 0.0]);
+    let one = t.predict_t(&[q0, q1], &[now - 1.0, now - 0.04], now, &q1);
+    let two = t.predict_t(&[q0, q1, q1], &[now - 1.0, now - 0.04, now - 0.02], now, &q1);
+    assert_eq!(one, two);
+    // a step sent between grid times lies between the predictions of the two grid times
+    let early = t.predict_t(&[q0], &[now - 1.0], now - 0.02, &q1); // the step 0.02 s earlier, seen from then
+    let mid = t.predict_t(&[q0, q1], &[now - 1.0, now - 0.01], now, &q1);
+    let late = t.predict_t(&[q0], &[now - 1.0], now, &q1);
+    for j in 0..3 {
+        for i in 0..6 {
+            let (lo, hi) = (late[j][i].min(early[j + 1][i]), late[j][i].max(early[j + 1][i]));
+            assert!(mid[j][i] >= lo - 1e-12 && mid[j][i] <= hi + 1e-12, "{j} {i}");
+        }
+    }
+}

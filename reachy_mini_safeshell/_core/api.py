@@ -299,18 +299,23 @@ class SafePoseFilter:
     is never passed through unchecked. The exceptions are explicit: ``protected=True`` (a target of a protected
     copy, already filtered offline, see ``play``) and ``mode="log"`` (the target passes; the filter only reports).
 
+    ``rate_hz``: the rate of the calls to ``step``; None, each step uses the time elapsed since the last one
+    (predictive only).
+
     Pass the move name as ``tag``: Pollen's retract moves (``mini-deep-sleep``, ``sleep``, ``waiting``,
     ``toc-toc-toc``) are then followed down to the shell with the gentle-approach rule instead of being held up.
     """
 
     def __init__(self, geometry: str = "pollen-fine", margin_mm: float | None = None, *, filter: str = "predictive",  # noqa: A002
-                 rate_hz: float = 50.0, max_queries: int | None = 600, mode: str = "enforce",
+                 rate_hz: float | None = 50.0, max_queries: int | None = 600, mode: str = "enforce",
                  config: str | None = None):
         from ._ext import native
 
         filter = _filter_name(filter)  # noqa: A001
         if mode not in ("enforce", "log"):
             raise ValueError("mode must be 'enforce' or 'log'")
+        if rate_hz is None and filter != "predictive":
+            raise ValueError("rate_hz=None (the time elapsed between calls) needs filter='predictive'")
         if filter == "predictive" and geometry != "pollen-fine":
             raise ValueError("filter='predictive' needs geometry='pollen-fine'; use filter='target' for other profiles")
         self.geometry, self.filter, self.mode = geometry, filter, mode
@@ -318,8 +323,10 @@ class SafePoseFilter:
         self._geometry_sha256 = prof.sha256
         if filter == "predictive":
             self._settings = _v2_settings_hash(config)
+            # rate_hz None: each step uses the time elapsed since the last one (the grid stays the shipped 50 Hz)
+            timing = dict(elapsed=True) if rate_hz is None else dict(rate_hz=rate_hz)
             self._f = native.FilterV2(prof.native(), _rm(), config, causal=True,
-                                      overrides=json.dumps(dict(rate_hz=rate_hz, max_queries=max_queries, mode=mode)))
+                                      overrides=json.dumps(dict(timing, max_queries=max_queries, mode=mode)))
             self.margin_mm = self._f.head_target_mm
         else:
             self.margin_mm = _v1_margin(geometry) if margin_mm is None else float(margin_mm)
@@ -402,10 +409,14 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
     ``active`` is False and targets pass unfiltered. After 0.5 s without a checked pose (first call, a
     ``goto_target``, a latch, no safe pose) the filter restarts from the measured head pose and body yaw. With no
     safe pose, the antennas alone are sent. A hold or a missing output that lasts over 0.5 s is logged, every 5 s.
+
+    ``rate_hz``: None (default), the filter uses the time elapsed between calls; a number, one call is one tick of
+    1 / rate_hz, as ``SafePoseFilter(rate_hz=...)``.
     """
 
-    def __init__(self, robot, rate_hz: float):
+    def __init__(self, robot, rate_hz: float | None = None):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
+        self._elapsed, self._last_call = rate_hz is None, None
         try:
             self._f = SafePoseFilter(rate_hz=rate_hz)
         except Exception as e:  # noqa: BLE001 (missing meshes, a missing wheel...)
@@ -426,7 +437,10 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
         if f is None:
             self.robot.set_target(head=head, antennas=antennas, body_yaw=body_yaw)
             return head, body_yaw
-        if now - self._ok > 0.5:  # restart from where the head is, never from the request
+        # rate_hz None: the filter times the calls; a clock that went back restarts it as a long pause does
+        back = self._elapsed and self._last_call is not None and now < self._last_call
+        self._last_call = now
+        if now - self._ok > 0.5 or back:  # restart from where the head is, never from the request
             try:
                 pose, yaw = self.robot.get_current_head_pose(), float(self.robot.get_current_joint_positions()[0][0])
                 if f.latched: f._f.unlatch()  # the logged SafePoseFilter.unlatch would repeat every 0.5 s
