@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- `guard` in the README and the integration guide replaces the steps that wrapped `SafePoseFilter` by hand (#29).
 - A short coding-agent prompt in the README; what the long one explained is now in the integration guide (#24).
 - README links, image and build command work on PyPI and Windows; the test steps in development.md run in order on a fresh venv (#1).
 

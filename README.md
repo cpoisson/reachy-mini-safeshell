@@ -21,9 +21,12 @@ import reachy_mini_safeshell as ss
 print(ss.check("dying1").report)       # Check a library move (first run downloads the library).
 traj = ss.protect("dying1")           # Correct the move without changing its timing.
 ss.to_dataset(traj, "dying1-safe.json")  # Export, or use ss.play(traj, mini).
+
+safe = ss.guard(mini, rate_hz=60)     # Live targets: create once, before the control loop,
+sent = safe.set_target(head, antennas, body_yaw, tag=move_name)  # then call instead of mini.set_target.
 ```
 
-For **live targets**, use [`SafePoseFilter.step()` before `set_target()`](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#live-targets). For a recorded move, see the [playback guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#choose-the-pattern), including how to handle the unfiltered move to the first pose.
+For [live targets](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#live-targets), `sent` is the `(head, body_yaw)` sent, or `None` when no safe pose was found. For a recorded move, see the [playback guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#choose-the-pattern), including how to handle the unfiltered move to the first pose.
 
 ### With a coding agent
 

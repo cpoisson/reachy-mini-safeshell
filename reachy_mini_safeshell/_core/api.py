@@ -347,6 +347,67 @@ class SafePoseFilter:
     __call__ = step
 
 
+class guard:  # noqa: N801 (used as a function: safeshell.guard(robot, rate_hz))
+    """Live targets through ``SafePoseFilter`` to ``robot.set_target``, for an app's control loop. Call
+    ``set_target`` from the loop's thread only; it returns the (head, body yaw) sent, or None when no head was sent.
+
+    Never raises for SafeShell (the robot's own errors do): if the filter cannot load, one error is logged,
+    ``active`` is False and targets pass unfiltered. After 0.5 s without a checked pose (first call, a
+    ``goto_target``, a latch, no safe pose) the filter restarts from the measured head pose and body yaw. With no
+    safe pose, the antennas alone are sent. A hold or a missing output that lasts over 0.5 s is logged, every 5 s.
+    """
+
+    def __init__(self, robot, rate_hz: float):
+        self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
+        try:
+            self._f = SafePoseFilter(rate_hz=rate_hz)
+        except Exception as e:  # noqa: BLE001 (GeometryNotBuilt, a missing wheel...)
+            from .build_geometry import BUILD_COMMAND
+
+            self._f = None
+            log.error("safeshell: could not load, the head is NOT kept off the shell (%s). Build the shell model "
+                      "once, as the user running the app: %s", e, BUILD_COMMAND)
+
+    @property
+    def active(self) -> bool:
+        return self._f is not None
+
+    def _warn(self, now, msg, *args):
+        if now >= self._quiet:
+            self._quiet = now + 5.0
+            log.warning("safeshell: " + msg, *args)
+
+    def set_target(self, head, antennas=None, body_yaw: float = 0.0, tag: str | None = None):
+        f, now = self._f, time.monotonic()
+        if f is None:
+            self.robot.set_target(head=head, antennas=antennas, body_yaw=body_yaw)
+            return head, body_yaw
+        if now - self._ok > 0.5:  # restart from where the head is, never from the request
+            try:
+                pose, yaw = self.robot.get_current_head_pose(), float(self.robot.get_current_joint_positions()[0][0])
+                if f.latched: f._f.unlatch()  # the logged SafePoseFilter.unlatch would repeat every 0.5 s
+                f.reset(pose, yaw)
+            except Exception as e:  # noqa: BLE001
+                self._warn(now, "no measured pose to restart from (%s)", e)
+                if not f.latched: f.reset()
+        try:
+            head, body_yaw = f.step(head, body_yaw, tag)
+        except Exception as e:  # noqa: BLE001 (NoSafeOutput, or a filter error)
+            head, err = None, e
+        if head is None or f.last.get("cls") in ("held", "fallback"):
+            self._stuck = now if self._stuck is None else self._stuck
+            if now - self._stuck > 0.5:
+                self._warn(now, "the head holds (%s)", err if head is None else "latched" if f.latched else "held")
+        else:
+            self._stuck = None
+        if head is None:
+            if antennas is not None: self.robot.set_target(antennas=antennas)
+            return None
+        if not f.latched: self._ok = now
+        self.robot.set_target(head=head, antennas=antennas, body_yaw=body_yaw)
+        return head, body_yaw
+
+
 # ------------------------------------------------------------------------------------------- SDK helpers
 def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
          safe_filter: SafePoseFilter | None = None) -> None:

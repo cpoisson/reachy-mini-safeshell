@@ -20,6 +20,10 @@ The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in 
   move's name as `tag` so that retract moves rest on the shell. It raises `NoSafeOutput` when it has nothing
   checked to send; `reset(measured_pose)` continues from a measured pose; `unlatch()` is explicit and logged;
   `protected=True` targets (a protected copy) are not filtered twice, and `play(..., safe_filter=f)` does it.
+- `guard(robot, rate_hz).set_target(head, antennas, body_yaw, tag)` sends live targets through the filter (#29): it
+  never raises for SafeShell, runs unfiltered with one error when SafeShell can't load (`active` is False), restarts
+  from the measured pose after 0.5 s without a checked pose (start, `goto_target`, latch), sends the antennas alone
+  when there is no safe pose, and logs holds over 0.5 s at most every 5 s. It returns the pose sent, or `None`.
 - Enforce semantics (app filter and daemon hook): a seed inside the margins after the projections is never
   accepted; after a gap in the calls the filter carries on from its last output, or reseeds from a measured pose,
   never silently from the request; a latch is cleared only by `unlatch()`; filter v1's seed out of reach gives no

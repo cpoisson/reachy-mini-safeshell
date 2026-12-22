@@ -8,7 +8,7 @@ For contributors. Create and activate a Python 3.12+ virtual environment, with a
 |---|---|
 | `crates/safeshell/` | The product: the Rust library (geometry, kinematics, tracking model, filters v1 and v2, checker, daemon-hook logic), usable without Python. `data/` holds the shipped parameter file and tracking model |
 | `crates/safeshell-py/` | The PyO3 bindings: the extension module `reachy_mini_safeshell._native` (abi3, Python >= 3.12) |
-| `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `protect`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) and the geometry build's reference |
+| `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `protect`, `guard`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) and the geometry build's reference |
 | `reachy_mini_safeshell/_core/build_geometry.py` | The one-time geometry build (CoACD, trimesh; the `geometry` extra), a setup tool, not runtime (docs/decisions/0001-rust-first.md) |
 | `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |
 | `crates/safeshell/tests/` | Rust tests; `data/golden_v2.json` holds the reference's golden vectors |
