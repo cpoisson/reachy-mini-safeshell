@@ -10,11 +10,12 @@ Since 0.1.0a1:
 
 **Added**
 
-- `guard(robot, rate_hz).set_target(head, antennas, body_yaw, tag)` sends live targets through the filter (#29). It
+- `guard(robot).set_target(head, antennas, body_yaw, tag)` sends live targets through the filter (#29). It
   never raises for SafeShell, runs unfiltered with one error when SafeShell can't load (`active` is False), restarts
   from the measured pose after 0.5 s without a checked pose (start, `goto_target`, latch), sends the antennas alone
   when there is no safe pose, and logs holds over 0.5 s at most every 5 s. It returns the pose sent, or `None`.
-  `rate_hz` is the loop's measured rate: a wrong value costs clearance (#33).
+  It assumes a loop near 50 Hz, the daemon's own rate, and warns once with the `rate_hz` to pass when the loop runs
+  more than 10 % away from it (#33).
 
 **Changed**
 
