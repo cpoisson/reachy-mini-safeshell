@@ -25,6 +25,24 @@ ss.to_dataset(traj, "dying1-safe.json")  # Export, or use ss.play(traj, mini).
 
 For **live targets**, use [`SafePoseFilter.step()` before `set_target()`](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#live-targets). For a recorded move, see the [playback guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#choose-the-pattern), including how to handle the unfiltered move to the first pose.
 
+### With a coding agent
+
+Paste this from the root of your app:
+
+```text
+Add reachy-mini-safeshell to this Reachy Mini app so the robot's head and rods stop hitting its body shell.
+Read https://raw.githubusercontent.com/cpoisson/reachy-mini-safeshell/main/README.md, then
+https://raw.githubusercontent.com/cpoisson/reachy-mini-safeshell/main/docs/integration.md, and follow them.
+
+Everything else must stay as it is: which moves play and when, their timing, sounds, antennas, face tracking,
+speech wobble and the control loop's rate. Do not change the app's reachy_mini version.
+
+Test it without the robot. Then tell me what you changed, which of the app's moves hit the shell before and
+after, and which motions SafeShell does not cover. Do not move the robot: I will run that test.
+```
+
+## What to expect
+
 SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after your app sends a target. The Python reference filter was tried on one robot; this package's Rust filters have been verified offline.
 
 [App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study)

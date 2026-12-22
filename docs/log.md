@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- A short coding-agent prompt in the README; what the long one explained is now in the integration guide (#24).
 - README links, image and build command work on PyPI and Windows; the test steps in development.md run in order on a fresh venv (#1).
 
 ## 2026-12-18
