@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- integration.md: how `protect` starts a move it cannot start from, retract names, `NoSafeCopy` (#21).
 - The filters are named as in the study, Predictive clearance (whole move known, live) and Target clearance; defined in integration.md (#26).
 - development.md: the live filter's reference verdicts, `tests/data/causal_reference.json` (#20).
 - integration.md: when a protected copy is trusted (#14).

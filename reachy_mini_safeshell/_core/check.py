@@ -143,18 +143,20 @@ def check(traj: Trajectory, geometry="pollen-fine", margin=None, anchor=None, wo
     floor = RETRACT_ALLOWANCE[geometry] if retract else 0.0
     thr = margin  # a retract move still lists its ranges below the margin; only its verdict is relaxed
     by = [float(x) for x in traj.body_yaw]
+    gone = np.zeros(len(traj), bool) if traj.missing is None else np.asarray(traj.missing, bool)  # not sent
 
     def scen(label, simulated, poses, wob=False):
         poses = np.ascontiguousarray(poses, float)
         cl, piece, pose, _ = ck.resolve(poses, by)
-        cl = np.asarray(cl)
+        cl = np.asarray(cl, float)
+        cl[~np.isfinite(cl) & ~gone] = -np.inf  # a non-finite pose has no clearance: never OK (#21)
         pc = _names(piece, names)
         if wob:
             cl, wp = ck.wobble_worst(poses, by, float(margin), [float(x) for x in cl])
             cl = np.asarray(cl)
             pc = [names[w] if w >= 0 else p for w, p in zip(wp, pc)]
         s = Scenario(label, simulated, cl, pc, np.asarray(pose))
-        s.min_clearance_mm = float(cl.min())
+        s.min_clearance_mm = float(cl[~gone].min()) if (~gone).any() else float("inf")
         s.verdict = verdict(s.min_clearance_mm, margin, floor)
         s.retract_allowed = retract
         if retract and s.verdict == "near the margin":

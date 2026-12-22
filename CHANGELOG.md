@@ -4,6 +4,15 @@
 
 The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in one distribution.
 
+- `protect` no longer returns a copy marked protected that still reaches into the model (#21). A first frame the
+  filter cannot accept (inside the shell or the margins, past a joint limit, out of reach) is replaced by the closest
+  accepted pose toward it, with both filters; live Target clearance does the same for a seed inside its margin. A move
+  named like a retract move but deeper than Pollen's is filtered like any move. A non-finite frame raises
+  `ValueError`, and `check` calls it a hit. A copy that would still hit raises the new `NoSafeCopy` and is not
+  cached; copies cached before this change are made again. Library moves whose copies change: `understanding1`
+  (first frame out of reach, both filters), and with Target clearance `wake-mini-up` (first frame inside the shell;
+  its copy no longer hits) and `grid_snap` (first frame inside the margin, `pollen-fine`).
+
 - The filters are named by what they do, as in the study (#26): Predictive clearance (`filter="predictive"`, the
   default) and Target clearance (`filter="target"`); daemon factories `make_predictive_filter` and
   `make_target_filter`. The `v2`/`v1` spellings and the earlier factory names stay accepted; `meta["filter"]` and

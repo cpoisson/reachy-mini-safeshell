@@ -15,8 +15,8 @@ change without notice.
 """
 
 from ._core import Envelope, Trajectory, __version__, available_profiles  # noqa: F401
-from ._core.api import (NoSafeOutput, SafePoseFilter, Verdict, check, guard, load, play, protect,  # noqa: F401
+from ._core.api import (NoSafeCopy, NoSafeOutput, SafePoseFilter, Verdict, check, guard, load, play, protect,  # noqa: F401
                        to_dataset)
 
-__all__ = ["Envelope", "NoSafeOutput", "SafePoseFilter", "Trajectory", "Verdict", "__version__",
+__all__ = ["Envelope", "NoSafeCopy", "NoSafeOutput", "SafePoseFilter", "Trajectory", "Verdict", "__version__",
            "available_profiles", "check", "guard", "load", "play", "protect", "to_dataset"]

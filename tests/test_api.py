@@ -354,3 +354,71 @@ def test_envelope_contacts():
     assert np.isclose(np.linalg.norm(c.witness_head - c.witness_shell) * 1e3, abs(c.signed_mm), atol=1e-3)
     cs = env.contacts_body(T, 5.0)
     assert cs[0].signed_mm == pytest.approx(c.signed_mm) and all(x.signed_mm <= c.signed_mm + 5.0 for x in cs)
+
+
+# ---------------------------------------------------------------- #21: protect never returns a copy that still hits
+def _held(pose, n=50, name="x", missing=None):
+    from reachy_mini_safeshell._core.moves import Trajectory
+
+    return Trajectory(name, "sdk", np.arange(n) * 0.02, np.tile(pose, (n, 1, 1)), np.zeros(n), missing=missing)
+
+
+DYING1_LOWEST = pose_from_xyzrpy(-0.010131, -0.003512, -0.009469, np.radians(30), np.radians(22.5), np.radians(45))
+OUT_OF_REACH = pose_from_xyzrpy(0.0, 0.0, 0.08, 0.0, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("filter_", ["predictive", "target"])
+@pytest.mark.parametrize("case", ["held", "first out of reach"])
+def test_protect_corrects_a_first_pose_it_cannot_accept(cache, filter_, case):
+    tr = _held(DYING1_LOWEST)  # its shaped first pose is clear but past a joint limit
+    if case == "first out of reach":
+        tr.head[0] = OUT_OF_REACH
+    assert safeshell.check(tr).plain_verdict == "hits the model"
+    out = safeshell.protect(tr, filter=filter_, cache=False)
+    v = safeshell.check(out)
+    assert out.meta["protected"] and v.plain_verdict != "hits the model" and v.min_clearance_mm >= 0.0, v.min_clearance_mm
+
+
+@pytest.mark.parametrize("filter_", ["predictive", "target"])
+def test_a_retract_name_rests_no_deeper_than_pollens_retract_moves(cache, filter_):
+    from reachy_mini_safeshell._core.check import RETRACT_ALLOWANCE
+    from reachy_mini_safeshell._core.moves import Trajectory, sdk_sleep_trajectory
+
+    sleep = sdk_sleep_trajectory()  # Pollen's: rests on the shell, within the allowance
+    out = safeshell.protect(sleep, filter=filter_, cache=False)
+    low = safeshell.check(out, allow_retract=True).min_clearance_mm
+    assert RETRACT_ALLOWANCE["pollen-fine"] <= low < 0.0
+    deep = sleep.head.copy()
+    deep[:, 2, 3] -= 0.015  # 15 mm lower: deeper than any of Pollen's retract poses
+    custom = Trajectory("sleep", "sdk", sleep.t, deep, sleep.body_yaw)
+    assert safeshell.check(custom).min_clearance_mm < RETRACT_ALLOWANCE["pollen-fine"]
+    out = safeshell.protect(custom, filter=filter_, cache=False)
+    assert safeshell.check(out).min_clearance_mm >= 0.0  # filtered like any move
+
+
+@pytest.mark.parametrize("frame", [0, 20])
+def test_protect_rejects_a_non_finite_frame_and_check_never_calls_it_ok(cache, frame):
+    tr = _held(np.eye(4))
+    tr.head[frame, 0, 0] = np.nan
+    v = safeshell.check(tr)
+    assert not v.ok and v.plain_verdict == "hits the model"
+    for f in ("predictive", "target"):
+        with pytest.raises(ValueError, match=f"frame {frame}"):
+            safeshell.protect(tr, filter=f)
+    tr.missing = np.arange(len(tr)) == frame  # a missing frame is not sent: allowed, and not judged
+    assert safeshell.check(tr).ok
+    assert safeshell.protect(tr).meta["protected"]
+
+
+def test_a_copy_that_still_hits_raises_and_is_not_cached(cache, monkeypatch):
+    class Passthrough:  # a filter that sends the request as it is
+        def __init__(self, *a, **kw):
+            pass
+
+        def run(self, heads, body_yaws, tag):
+            return dict(pose=heads, body_yaw=body_yaws, modified=[False] * len(heads))
+
+    monkeypatch.setattr(native, "FilterV2", Passthrough)
+    with pytest.raises(safeshell.NoSafeCopy, match="nothing returned or cached"):
+        safeshell.protect(_held(DYING1_LOWEST))
+    assert not list(cache.rglob("*.npz"))

@@ -19,12 +19,12 @@ __version__ = "0.1.0a1"
 
 # ``check`` (the function) is exported by reachy_mini_safeshell; here ``reachy_mini_safeshell._core.check`` stays the checker module
 from . import _ext  # noqa: E402,F401 - a clear ImportError on an unsupported platform
-from .api import NoSafeOutput, SafePoseFilter, Verdict, load, play, protect, to_dataset  # noqa: E402
+from .api import NoSafeCopy, NoSafeOutput, SafePoseFilter, Verdict, load, play, protect, to_dataset  # noqa: E402
 from .envelope import Contact, Envelope  # noqa: E402
 from .frames import body_to_world, pose_from_xyzrpy, world_to_body, xyzrpy_from_pose  # noqa: E402
 from .geometry import GeometryProfile, available_profiles, get_profile, load_manifest, register_profile  # noqa: E402
 from .moves import Trajectory  # noqa: E402
 
-__all__ = ["Contact", "Envelope", "GeometryProfile", "NoSafeOutput", "SafePoseFilter", "Trajectory", "Verdict", "available_profiles",
+__all__ = ["Contact", "Envelope", "GeometryProfile", "NoSafeCopy", "NoSafeOutput", "SafePoseFilter", "Trajectory", "Verdict", "available_profiles",
            "body_to_world", "get_profile", "load", "load_manifest", "play", "pose_from_xyzrpy", "protect",
            "register_profile", "to_dataset", "world_to_body", "xyzrpy_from_pose"]
