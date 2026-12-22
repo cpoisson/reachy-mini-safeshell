@@ -1,6 +1,6 @@
 """safeshell as a reachy_mini daemon pose filter (after tracking and wobble, before IK).
 
-Needs the ``--pose-filter`` hook of ``upstream/daemon_pose_filter_hook_v1.16.0.patch``::
+Needs the ``--pose-filter`` hook proposed in the collision study::
 
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal --pose-filter-mode log
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter --pose-filter-mode log

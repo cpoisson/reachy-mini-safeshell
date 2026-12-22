@@ -1,13 +1,13 @@
 """reachy_mini daemon adapter: safeshell as the daemon's pose filter, just before IK.
 
-Needs a daemon with the ``--pose-filter`` hook (``upstream/daemon_pose_filter_hook_v1.16.0.patch`` in the source
-repository; not in Pollen's daemon today)::
+Needs a daemon with the proposed ``--pose-filter`` hook (not in Pollen's daemon)::
 
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter_v2_causal --pose-filter-mode log
     reachy-mini-daemon --pose-filter reachy_mini_safeshell.daemon_hook:make_filter --pose-filter-mode enforce
 
 ``make_filter_v2_causal`` (filter v2, causal: tracking-model prediction, rods, rim60) and ``make_filter`` (filter v1,
-targets only). Settings come from ``SAFESHELL_*`` environment variables; see ``docs/daemon-hook.md``.
+targets only). For patches and ``SAFESHELL_*`` settings, see the collision study:
+https://github.com/cpoisson/reachy_mini_collisions_study
 """
 
 from ._core.daemon_hook import (  # noqa: F401

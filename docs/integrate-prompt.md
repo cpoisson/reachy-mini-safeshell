@@ -6,7 +6,7 @@ forked from Pollen's conversation app (`reachy_mini_conversation_app`) get exact
 ```text
 Make this Reachy Mini app keep the robot's head and Stewart rods off its body shell with reachy-mini-safeshell,
 while changing its motion as little as possible. Reference: https://github.com/cpoisson/reachy-mini-safeshell
-(README "Integrate it", docs/integration.md).
+(README quickstart and docs/integration.md).
 
 1. Map before changing anything. List, with file and line, every place the app moves the head: set_target,
    goto_target, play_move, recorded moves (RecordedMoves, RecordedMove), dances (DanceMove), Move objects

@@ -1,6 +1,6 @@
 # Development
 
-For contributors. The README's "Contribute" section has the setup commands.
+For contributors. Create and activate a Python 3.12+ virtual environment, then install `maturin` in it. The commands below build the extension and run the test suites.
 
 ## Layout
 
@@ -12,7 +12,6 @@ For contributors. The README's "Contribute" section has the setup commands.
 | `reachy_mini_safeshell/_core/build_geometry.py` | The one-time geometry build (CoACD, trimesh; the `geometry` extra), a setup tool, not runtime (docs/decisions/0001-rust-first.md) |
 | `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |
 | `crates/safeshell/tests/` | Rust tests; `data/golden_v2.json` holds the reference's golden vectors |
-| `upstream/` | The proposed daemon hook for Pollen's `reachy_mini` (see daemon-hook.md) |
 | `.github/` | `tests.yml` (lint, cargo test, pytest), `wheels.yml` (wheels, sdist, smoke tests, publishing) |
 
 ## Tests
@@ -21,6 +20,7 @@ For contributors. The README's "Contribute" section has the setup commands.
 uvx ruff@0.11.6 check .
 cargo test -p safeshell --release           # Rust: unit tests, and the robot-geometry tests with the fixtures below
 maturin develop --release -E dev            # the extension into the active venv
+safeshell-build-geometry                    # one-time setup for geometry tests
 HF_HUB_OFFLINE=1 python -m pytest -q        # Python: bindings and API
 python .github/scripts/smoke.py --expect-geometry rim60   # from outside the checkout, on an installed wheel
 ```
@@ -42,13 +42,7 @@ interpreter (`PYO3_PYTHON`) even for `cargo test`. `.cargo/config.toml` sets the
 
 ## Parity with the study
 
-The Python filter v2 lives only in the study (cpoisson/reachy_mini_collisions_study, private for now), as the
-reference. Parity is checked from the study: `tools/parity_safeshell.py` there installs this package and compares
-it with its Python on the labelled moves, a library sample and the limit sweeps; its `--golden` option writes the
-golden vectors this repository pins (`crates/safeshell/tests/data/golden_v2.json`). Parity is judged on the
-safety metrics (predicted head-rule slack, rod criterion, target clearance) and the verdicts, not on output
-equality: the Python filter itself moves its output by up to tens of millimetres on some moves (dance3,
-calming1, the lateral and back sweeps) for a 1 nm change of its input.
+The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) owns the Python reference, parity runs, benchmarks and proposed Pollen integration. SafeShell keeps the golden vectors used by its tests (`crates/safeshell/tests/data/golden_v2.json`).
 
 ## Relation to the study
 
