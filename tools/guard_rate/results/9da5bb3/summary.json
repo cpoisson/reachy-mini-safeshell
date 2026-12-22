@@ -1,0 +1,5855 @@
+{
+ "table": {
+  "u30 x0.5": {
+   "label": "u30 x0.5",
+   "n": 27,
+   "head_worst": [
+    4.37128338173917,
+    6.222906271675438e-08,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "simple_nod",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "simple_nod",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    6.34440247412502,
+    9.017804839559914e-06,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.08003979252446858,
+    "dying1"
+   ],
+   "vel_median": 0.010156127235229406,
+   "dev_max_median": -0.31921480938678526,
+   "dev_mean_median": -0.11665126940770486,
+   "held": 0.9057728694218383,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 4.449257606392212,
+   "daemon_rod_worst": 6.499288881695715
+  },
+  "u30 x0.8": {
+   "label": "u30 x0.8",
+   "n": 27,
+   "head_worst": [
+    2.321391220949772,
+    3.046352264896063e-08,
+    "helpful1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_to_side_sway",
+    "sleep"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "sleep"
+   ],
+   "rod_worst": [
+    6.334256430229528,
+    0.4950353594115817,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.2,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.09015288031084323,
+    "dying1"
+   ],
+   "vel_median": 0.0017859781461984081,
+   "dev_max_median": -0.02437927077759383,
+   "dev_mean_median": -0.02478083445275564,
+   "held": 1.77133430022559,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 2.4559164412245886,
+   "daemon_rod_worst": 6.247066923784866
+  },
+  "u30 x0.9": {
+   "label": "u30 x0.9",
+   "n": 27,
+   "head_worst": [
+    1.1184073454354988,
+    0.0002864463217378643,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1"
+   ],
+   "rod_worst": [
+    1.7151096652203481,
+    5.18688714767147e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.012222868929384179,
+    "oops1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 1.7886370632602264,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [],
+   "daemon_head_worst": 1.1832473396658232,
+   "daemon_rod_worst": 1.5603772892622416
+  },
+  "u30 x0.95": {
+   "label": "u30 x0.95",
+   "n": 27,
+   "head_worst": [
+    1.4326664562881142,
+    1.296386372848598e-05,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "rod_worst": [
+    3.3651226237444227,
+    6.94477817057866e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance3",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance3",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.015525031460560945,
+    "dance2"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 1.8124377607570348,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [],
+   "daemon_head_worst": 1.428132806071135,
+   "daemon_rod_worst": 4.222230303920316
+  },
+  "u30 x1.05": {
+   "label": "u30 x1.05",
+   "n": 27,
+   "head_worst": [
+    1.037366572410392,
+    3.676800382241079e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    7.647435446208876,
+    8.966921189463972e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.06285589113363232,
+    "reprimand2"
+   ],
+   "vel_median": -0.0021207273683565564,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 1.7196208968423197,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [
+    "dance2",
+    "dying1"
+   ],
+   "daemon_head_worst": 0.6487210976631719,
+   "daemon_rod_worst": 6.85772445360783
+  },
+  "u30 x1.1": {
+   "label": "u30 x1.1",
+   "n": 27,
+   "head_worst": [
+    1.0546720317628948,
+    0.012969033605728863,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    6.405952326352818,
+    1.116638940859009,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo"
+   ],
+   "rod_sig_near": [
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.03691457409770005,
+    "oops1"
+   ],
+   "vel_median": -0.006993257478635551,
+   "dev_max_median": 0.07070909566170303,
+   "dev_mean_median": 0.05520734149377182,
+   "held": 1.5980516544867807,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [],
+   "daemon_head_worst": 1.1117093488221403,
+   "daemon_rod_worst": 7.76120693486272
+  },
+  "u30 x1.2": {
+   "label": "u30 x1.2",
+   "n": 27,
+   "head_worst": [
+    1.175878118710915,
+    3.8118651647544743e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    6.074415311984972,
+    4.901999278358616e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "rod_sig_near": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.6,
+    2.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.054417814787414254,
+    "neck_recoil"
+   ],
+   "vel_median": -0.010047336523141492,
+   "dev_max_median": 0.07070909566170303,
+   "dev_mean_median": 0.07001934698107848,
+   "held": 1.630608563905869,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 1.2530271229034087,
+   "daemon_rod_worst": 6.436457542786993
+  },
+  "u30 x2": {
+   "label": "u30 x2",
+   "n": 27,
+   "head_worst": [
+    2.347506013419519,
+    9.145072790799539e-07,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "dying1"
+   ],
+   "rod_worst": [
+    6.389570203588328,
+    5.109028339509398e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.18610226807689273,
+    "dying1"
+   ],
+   "vel_median": -0.01500083646243977,
+   "dev_max_median": 0.8575932163034422,
+   "dev_mean_median": 0.2702814121034329,
+   "held": 2.816068541093963,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 2.321358278443771,
+   "daemon_rod_worst": 6.6403656702301515
+  },
+  "u30 50 Hz": {
+   "label": "u30 50 Hz",
+   "n": 27,
+   "head_worst": [
+    2.6501457740006558,
+    1.0575902680337423e-06,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "dying1"
+   ],
+   "rod_worst": [
+    10.77063074348338,
+    4.58478844750444e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "oops1",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    6.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.13854185840677458,
+    "neck_recoil"
+   ],
+   "vel_median": -0.01259839045418576,
+   "dev_max_median": 0.1899660734826094,
+   "dev_mean_median": 0.28404796958536316,
+   "held": 2.214868393874703,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "daemon_head_worst": 2.624161456854427,
+   "daemon_rod_worst": 10.82625829372032
+  },
+  "u30 100 Hz": {
+   "label": "u30 100 Hz",
+   "n": 27,
+   "head_worst": [
+    3.9194343755660626,
+    6.02255186913403e-07,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "dance3",
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "dance3",
+    "dying1"
+   ],
+   "rod_worst": [
+    6.4548564897426886,
+    3.574114286977938e-07,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    2.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "lost_always": [
+    "sleep"
+   ],
+   "vel_worst": [
+    -0.3295630603823561,
+    "yeah_nod"
+   ],
+   "vel_median": -0.04121094540179526,
+   "dev_max_median": 0.9611160513247512,
+   "dev_mean_median": 0.6892844883411946,
+   "held": 4.870963983918921,
+   "held_ref": 1.8575465404264306,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 3.8654837241882767,
+   "daemon_rod_worst": 6.352131399759997
+  },
+  "u50 x0.5": {
+   "label": "u50 x0.5",
+   "n": 27,
+   "head_worst": [
+    4.588193076091532,
+    1.5635253118987166e-07,
+    "helpful1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    7.120744896128783,
+    3.72042478697312e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    1.6
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.040142068422037824,
+    "yes1"
+   ],
+   "vel_median": 0.013464073306082347,
+   "dev_max_median": -0.25587899692993865,
+   "dev_mean_median": -0.07137470862157624,
+   "held": 0.7210340070673911,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "daemon_head_worst": 4.588193073851385,
+   "daemon_rod_worst": 7.120722697090386
+  },
+  "u50 x0.8": {
+   "label": "u50 x0.8",
+   "n": 27,
+   "head_worst": [
+    1.948107454526253,
+    1.9079084937586792e-07,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "sleep"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "sleep"
+   ],
+   "rod_worst": [
+    1.6223601780640988,
+    1.203439308983467e-07,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    3.0,
+    1.6
+   ],
+   "new_always": [
+    "dance3"
+   ],
+   "new_some": [
+    "dance3",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.025117712516902868,
+    "dying1"
+   ],
+   "vel_median": 0.0012928023265394994,
+   "dev_max_median": -0.07603151913508555,
+   "dev_mean_median": -0.019814192377088258,
+   "held": 2.1043791450801685,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "dance3",
+    "reprimand2"
+   ],
+   "daemon_head_worst": 1.9481073499613604,
+   "daemon_rod_worst": 1.710929694301491
+  },
+  "u50 x0.9": {
+   "label": "u50 x0.9",
+   "n": 27,
+   "head_worst": [
+    3.571435610941126,
+    6.316066570180568e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    1.7396667591309392,
+    3.822997936823981e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.6
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.06829955754691985,
+    "dying1"
+   ],
+   "vel_median": 0.0032050621851780203,
+   "dev_max_median": -0.08161877493371028,
+   "dev_mean_median": -0.026365416208987025,
+   "held": 2.180637487463864,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 3.571435699261361,
+   "daemon_rod_worst": 1.739666554550693
+  },
+  "u50 x0.95": {
+   "label": "u50 x0.95",
+   "n": 27,
+   "head_worst": [
+    3.171353315135679,
+    7.782038927053494e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "helpful1",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "helpful1",
+    "oops1"
+   ],
+   "rod_worst": [
+    1.0648500834738484,
+    0.3334243125076213,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand2"
+   ],
+   "rod_sig_near": [
+    "dying1",
+    "reprimand2"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.6
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.01754034669859994,
+    "dying1"
+   ],
+   "vel_median": 0.0009094397029428825,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.2637783816343373,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 3.1713533952496755,
+   "daemon_rod_worst": 0.5623667730687116
+  },
+  "u50 x1.05": {
+   "label": "u50 x1.05",
+   "n": 27,
+   "head_worst": [
+    1.5836464957375893,
+    3.65375955166009e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    1.1278083284846512,
+    2.7363594603437653e-07,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    3.0,
+    1.6
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05143172346104519,
+    "dying1"
+   ],
+   "vel_median": -0.0006297509684023428,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.367539010172888,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "dying1",
+    "reprimand2"
+   ],
+   "daemon_head_worst": 1.583646765580441,
+   "daemon_rod_worst": 1.1278087964820656
+  },
+  "u50 x1.1": {
+   "label": "u50 x1.1",
+   "n": 27,
+   "head_worst": [
+    3.009337564543464,
+    5.9352394666677737e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "rod_worst": [
+    1.6543040036019208,
+    3.5349905116697543e-07,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "rod_sig_near": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.2,
+    1.6
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.06078752832392831,
+    "dying1"
+   ],
+   "vel_median": -0.0028196946634323483,
+   "dev_max_median": 0.007089257693110973,
+   "dev_mean_median": 0.031684902372575374,
+   "held": 2.379067935413781,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 3.009337609450262,
+   "daemon_rod_worst": 1.654303783715544
+  },
+  "u50 x1.2": {
+   "label": "u50 x1.2",
+   "n": 27,
+   "head_worst": [
+    1.8994303023580583,
+    3.1975617870225406e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    2.008417262564315,
+    1.628046611776072e-07,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.4,
+    1.6
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.04878293239489884,
+    "waiting"
+   ],
+   "vel_median": -0.004861364519045952,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.03958616505402057,
+   "held": 1.8564473113743918,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "dying1",
+    "reprimand2"
+   ],
+   "daemon_head_worst": 1.8994304386068352,
+   "daemon_rod_worst": 2.0084174098282292
+  },
+  "u50 x2": {
+   "label": "u50 x2",
+   "n": 27,
+   "head_worst": [
+    3.1180966514677877,
+    6.310474174733038e-07,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "dying1"
+   ],
+   "rod_worst": [
+    6.119105588452048,
+    1.0263722232239127e-06,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    1.6
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.17688483167562552,
+    "waiting"
+   ],
+   "vel_median": -0.019097878263067636,
+   "dev_max_median": 0.07379921570448399,
+   "dev_mean_median": 0.3084813241668814,
+   "held": 3.614583237881703,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "daemon_head_worst": 3.1180965188879526,
+   "daemon_rod_worst": 6.119106995848584
+  },
+  "u50 30 Hz": {
+   "label": "u50 30 Hz",
+   "n": 27,
+   "head_worst": [
+    4.613575839312964,
+    3.080003511851832e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    5.277177968994755,
+    2.8322051400924462e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    5.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    1.6
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.04821728314945417,
+    "yes1"
+   ],
+   "vel_median": 0.006317514365422716,
+   "dev_max_median": -0.2789895573504433,
+   "dev_mean_median": -0.11490039669214838,
+   "held": 1.7130106295855034,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "daemon_head_worst": 4.613575685329362,
+   "daemon_rod_worst": 5.277248500631237
+  },
+  "u50s x0.5": {
+   "label": "u50s x0.5",
+   "n": 27,
+   "head_worst": [
+    5.7359340003928825,
+    1.1482371648769637e-05,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    8.540996415643331,
+    7.185633078683314e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    1.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.0019721720850766067,
+    "yes1"
+   ],
+   "vel_median": 0.025780114366063422,
+   "dev_max_median": -0.4033913302669174,
+   "dev_mean_median": -0.1713043324305199,
+   "held": 0.7821990849859838,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 5.735963730344365,
+   "daemon_rod_worst": 8.540987817286723
+  },
+  "u50s x0.8": {
+   "label": "u50s x0.8",
+   "n": 27,
+   "head_worst": [
+    3.0584318845066303,
+    1.1480563415882566e-05,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "sleep"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "sleep"
+   ],
+   "rod_worst": [
+    2.2486236427172717,
+    3.2883957357029925e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    4.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    1.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.016598122838833773,
+    "cheerful1"
+   ],
+   "vel_median": 0.001088085705952202,
+   "dev_max_median": -0.07136885635664059,
+   "dev_mean_median": -0.03437778030094385,
+   "held": 1.9288414712813364,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 3.0584612938614892,
+   "daemon_rod_worst": 2.248549735416219
+  },
+  "u50s x0.9": {
+   "label": "u50s x0.9",
+   "n": 27,
+   "head_worst": [
+    3.6618942486946513,
+    3.6920445158684094e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    1.530217240495548,
+    2.6320851101016783e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.8
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.012122108055146574,
+    "cheerful1"
+   ],
+   "vel_median": 0.0023446908398901956,
+   "dev_max_median": -0.048442816867097394,
+   "dev_mean_median": -0.012155359603955085,
+   "held": 2.3763087536310263,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [],
+   "daemon_head_worst": 3.66189405162336,
+   "daemon_rod_worst": 1.5301649127875745
+  },
+  "u50s x0.95": {
+   "label": "u50s x0.95",
+   "n": 27,
+   "head_worst": [
+    3.6337412342423425,
+    1.2667040265711353e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dying1",
+    "helpful1",
+    "oops1"
+   ],
+   "rod_worst": [
+    0.5585770287408973,
+    3.4914679820019246e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance3"
+   ],
+   "rod_sig_near": [
+    "dance3"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.8
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.01967181905044113,
+    "dying1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.4939484527756317,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [],
+   "daemon_head_worst": 3.6337414052906194,
+   "daemon_rod_worst": 0.5585430198013137
+  },
+  "u50s x1.05": {
+   "label": "u50s x1.05",
+   "n": 27,
+   "head_worst": [
+    1.2649382647231984,
+    4.878683065702576e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    0.9475386755572075,
+    3.298089014948983e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.8
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.020498731743308962,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0009815084224715775,
+   "dev_max_median": 0.006674423770473226,
+   "dev_mean_median": 0.0004285332347220283,
+   "held": 2.477234345939192,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [],
+   "daemon_head_worst": 1.2649382689663966,
+   "daemon_rod_worst": 0.9475567244598864
+  },
+  "u50s x1.1": {
+   "label": "u50s x1.1",
+   "n": 27,
+   "head_worst": [
+    0.7782752391423129,
+    4.002450044252295e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "oops1"
+   ],
+   "head_sig_near": [],
+   "rod_worst": [
+    1.1217169054911853,
+    2.73078246647352e-07,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1"
+   ],
+   "rod_sig_near": [
+    "dying1"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.2,
+    1.8
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.0373226711239657,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0021213787704106313,
+   "dev_max_median": 0.046305663149339926,
+   "dev_mean_median": 0.027729118495842087,
+   "held": 2.4025200333481638,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 0.778275283615061,
+   "daemon_rod_worst": 1.1217165955118809
+  },
+  "u50s x1.2": {
+   "label": "u50s x1.2",
+   "n": 27,
+   "head_worst": [
+    1.216880717283182,
+    3.6649720529144994e-06,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    1.7370244047052885,
+    1.9084555670311002e-07,
+    "dance2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    3.4,
+    1.8
+   ],
+   "new_always": [
+    "dance2",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.044297752647224575,
+    "neck_recoil"
+   ],
+   "vel_median": -0.004267450015774332,
+   "dev_max_median": 0.014381023080613176,
+   "dev_mean_median": 0.043675831872653115,
+   "held": 2.217452707640186,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [
+    "dance2",
+    "dying1"
+   ],
+   "daemon_head_worst": 1.2168785109064846,
+   "daemon_rod_worst": 1.737024433793736
+  },
+  "u50s x2": {
+   "label": "u50s x2",
+   "n": 27,
+   "head_worst": [
+    2.3145959329621153,
+    8.54219893965703e-05,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "dying1"
+   ],
+   "rod_worst": [
+    4.080472402625795,
+    1.2278260629677943e-07,
+    "dance2"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    1.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.16839804106901424,
+    "mini-deep-sleep"
+   ],
+   "vel_median": -0.016262802334522708,
+   "dev_max_median": 0.19190358913593059,
+   "dev_mean_median": 0.2587425131344262,
+   "held": 3.683427799279652,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 2.3144843284282572,
+   "daemon_rod_worst": 4.847800950585225
+  },
+  "u50s 30 Hz": {
+   "label": "u50s 30 Hz",
+   "n": 27,
+   "head_worst": [
+    4.722867677898764,
+    1.1480728231144934e-05,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    6.666131356042818,
+    2.6302834665306092e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    1.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.008216060913185608,
+    "yes1"
+   ],
+   "vel_median": 0.01134814371230164,
+   "dev_max_median": -0.21757308110347395,
+   "dev_mean_median": -0.07264501686914693,
+   "held": 1.7581102175564374,
+   "held_ref": 2.3980367157205045,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 4.722897018644166,
+   "daemon_rod_worst": 6.666074418899735
+  },
+  "u60 x0.5": {
+   "label": "u60 x0.5",
+   "n": 27,
+   "head_worst": [
+    5.656650654559023,
+    0.0012012077056952656,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "side_to_side_sway",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    7.262400309065083,
+    3.358512954156496e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.044984950494866505,
+    "reprimand1"
+   ],
+   "vel_median": 0.01808261317316917,
+   "dev_max_median": -0.1881512901002047,
+   "dev_mean_median": -0.11457389481823882,
+   "held": 0.9699571460800204,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 5.597057505021788,
+   "daemon_rod_worst": 7.168678658216351
+  },
+  "u60 x0.8": {
+   "label": "u60 x0.8",
+   "n": 27,
+   "head_worst": [
+    2.763149925729225,
+    9.193404868539756e-08,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo",
+    "sleep"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo",
+    "sleep"
+   ],
+   "rod_worst": [
+    1.7784534439269948,
+    1.905893677043916e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    4.0,
+    3.0
+   ],
+   "R": [
+    3.0,
+    2.0
+   ],
+   "new_always": [
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance3",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05026794023319736,
+    "reprimand1"
+   ],
+   "vel_median": 0.002787248212221205,
+   "dev_max_median": -0.05607053740408219,
+   "dev_mean_median": -0.013682579809457085,
+   "held": 2.1412578692407642,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 2.958838743820512,
+   "daemon_rod_worst": 1.5584789099995247
+  },
+  "u60 x0.9": {
+   "label": "u60 x0.9",
+   "n": 27,
+   "head_worst": [
+    2.1783724294085034,
+    8.387771046684812e-08,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1"
+   ],
+   "rod_worst": [
+    0.6688662914508574,
+    0.050932816161173886,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "reprimand2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "reprimand2"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.022499322048722514,
+    "cheerful1"
+   ],
+   "vel_median": 0.0009780241482078011,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.0025098198191907638,
+   "held": 2.303166375662263,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [],
+   "daemon_head_worst": 2.921161857833961,
+   "daemon_rod_worst": 0.6547666740423237
+  },
+  "u60 x0.95": {
+   "label": "u60 x0.95",
+   "n": 27,
+   "head_worst": [
+    2.415074756021156,
+    3.032788430083606e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1"
+   ],
+   "rod_worst": [
+    1.755536273371371,
+    9.754443687334744e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1"
+   ],
+   "rod_sig_near": [
+    "dying1"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05717732073945603,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0005116465907452072,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.469244413687462,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [],
+   "daemon_head_worst": 2.450710121994523,
+   "daemon_rod_worst": 1.7593852043801608
+  },
+  "u60 x1.05": {
+   "label": "u60 x1.05",
+   "n": 27,
+   "head_worst": [
+    2.1400135382392023,
+    2.0425834370558824e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "rod_worst": [
+    0.8978744713197534,
+    3.2737849274907305e-07,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1"
+   ],
+   "rod_sig_near": [
+    "dying1"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.4,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.02282881075599985,
+    "neck_recoil"
+   ],
+   "vel_median": -0.001705110572691959,
+   "dev_max_median": 0.024435714899714633,
+   "dev_mean_median": 0.006026651814690432,
+   "held": 2.4652925339552128,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 2.242482886914318,
+   "daemon_rod_worst": 0.8082463696907896
+  },
+  "u60 x1.1": {
+   "label": "u60 x1.1",
+   "n": 27,
+   "head_worst": [
+    2.094048976892879,
+    9.890469336248706e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "rod_worst": [
+    1.4858881201631977,
+    1.0171209748338862e-06,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1"
+   ],
+   "rod_sig_near": [
+    "dying1"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.4,
+    2.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.04598661391768144,
+    "reprimand2"
+   ],
+   "vel_median": -0.0031821832408669426,
+   "dev_max_median": 0.01977607460630537,
+   "dev_mean_median": 0.006026651814690432,
+   "held": 2.5457731801053844,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 2.1129563050914157,
+   "daemon_rod_worst": 1.4884189372099996
+  },
+  "u60 x1.2": {
+   "label": "u60 x1.2",
+   "n": 27,
+   "head_worst": [
+    1.7802151583303445,
+    8.84564979079556e-08,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "rod_worst": [
+    2.3950762383863244,
+    3.598943866651113e-07,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_sig_near": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.4,
+    2.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05403413449256167,
+    "mini-deep-sleep"
+   ],
+   "vel_median": -0.004671966957618068,
+   "dev_max_median": 0.09128669917559196,
+   "dev_mean_median": 0.053984383167491046,
+   "held": 2.4326727081619737,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 2.163911459010639,
+   "daemon_rod_worst": 2.1322376322774668
+  },
+  "u60 x2": {
+   "label": "u60 x2",
+   "n": 27,
+   "head_worst": [
+    3.263917254101189,
+    6.680463624021637e-07,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    3.8734629614716636,
+    0.005261728989580106,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.1627394991250048,
+    "waiting"
+   ],
+   "vel_median": -0.015806600615057342,
+   "dev_max_median": 0.09203690125780861,
+   "dev_mean_median": 0.27308444555057043,
+   "held": 3.920609293972751,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 3.323824764341099,
+   "daemon_rod_worst": 4.07199051955604
+  },
+  "u60 50 Hz": {
+   "label": "u60 50 Hz",
+   "n": 27,
+   "head_worst": [
+    2.839512223993038,
+    1.0912306933680882e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo",
+    "sleep"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo",
+    "sleep"
+   ],
+   "rod_worst": [
+    1.5099965734176704,
+    0.11005720601061404,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.026476652218791474,
+    "reprimand1"
+   ],
+   "vel_median": 0.00215139741228465,
+   "dev_max_median": -0.07850699351129542,
+   "dev_mean_median": -0.05289502444701999,
+   "held": 2.045501539469061,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [],
+   "daemon_head_worst": 2.935310744115225,
+   "daemon_rod_worst": 2.116024789021766
+  },
+  "u60 100 Hz": {
+   "label": "u60 100 Hz",
+   "n": 27,
+   "head_worst": [
+    1.3872030659415078,
+    5.829545938986418e-07,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dance2",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "dance2",
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    2.978877375740188,
+    1.1125873623061467e-07,
+    "dance2"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.11920412864277674,
+    "waiting"
+   ],
+   "vel_median": -0.007218601825141113,
+   "dev_max_median": 0.1821271801721729,
+   "dev_mean_median": 0.1708152631897788,
+   "held": 2.795440585323827,
+   "held_ref": 2.6246804090152436,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 1.4975193694531281,
+   "daemon_rod_worst": 3.145180340884306
+  },
+  "u100 x0.5": {
+   "label": "u100 x0.5",
+   "n": 27,
+   "head_worst": [
+    6.1918353408000995,
+    1.318073057688238e-07,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    7.318294231248252,
+    3.5124276415722867e-07,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    0.4
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.06107267991877818,
+    "yes1"
+   ],
+   "vel_median": 0.014469205215828063,
+   "dev_max_median": -0.3127001537338958,
+   "dev_mean_median": -0.1195900179738476,
+   "held": 0.99175010567071,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 6.403919749901702,
+   "daemon_rod_worst": 7.306222369162968
+  },
+  "u100 x0.8": {
+   "label": "u100 x0.8",
+   "n": 27,
+   "head_worst": [
+    3.263442232001483,
+    1.5638215775437547e-07,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    1.7498623549496317,
+    3.447822043180701e-07,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    4.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    0.4
+   ],
+   "new_always": [
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.03668225866795327,
+    "reprimand1"
+   ],
+   "vel_median": 0.001024427977749931,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.03349838408330441,
+   "held": 2.3097885156994584,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 3.2864413771022067,
+   "daemon_rod_worst": 1.8423507560106662
+  },
+  "u100 x0.9": {
+   "label": "u100 x0.9",
+   "n": 27,
+   "head_worst": [
+    1.1982078973715113,
+    5.0576080008526354e-08,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1",
+    "side_peekaboo"
+   ],
+   "rod_worst": [
+    0.5240188092333931,
+    1.3421275068487924e-07,
+    "yeah_nod"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "reprimand2",
+    "yeah_nod"
+   ],
+   "rod_sig_near": [
+    "reprimand2"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.0,
+    0.4
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.02573749123657154,
+    "dying1"
+   ],
+   "vel_median": 0.00046262689340159646,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.003586019650459571,
+   "held": 2.4895278410731763,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [],
+   "daemon_head_worst": 1.3058065150081624,
+   "daemon_rod_worst": 0.5574493826570475
+  },
+  "u100 x0.95": {
+   "label": "u100 x0.95",
+   "n": 27,
+   "head_worst": [
+    1.9775256843066522,
+    3.3674811342660463e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "side_peekaboo"
+   ],
+   "rod_worst": [
+    0.7304203832669676,
+    0.10341841305387077,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo"
+   ],
+   "rod_sig_near": [
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.6,
+    0.4
+   ],
+   "new_always": [
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.04239721271803998,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.00027601086214013026,
+   "dev_max_median": -0.02087428879418285,
+   "dev_mean_median": -0.004561073324222731,
+   "held": 2.4759853155905787,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 1.9881810733905774,
+   "daemon_rod_worst": 0.6323350405952652
+  },
+  "u100 x1.05": {
+   "label": "u100 x1.05",
+   "n": 27,
+   "head_worst": [
+    1.973743846138481,
+    3.134455989078514e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "side_peekaboo"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1",
+    "side_peekaboo"
+   ],
+   "rod_worst": [
+    0.500210467671105,
+    2.7648961795992866e-06,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo",
+    "yeah_nod"
+   ],
+   "rod_sig_near": [
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    0.4,
+    0.4
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05080186762912975,
+    "headbanger_combo"
+   ],
+   "vel_median": -0.0014286700928528573,
+   "dev_max_median": 0.0007878493654267515,
+   "dev_mean_median": 0.022055482280524008,
+   "held": 2.7311214897273177,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [],
+   "daemon_head_worst": 1.9444388559575059,
+   "daemon_rod_worst": 0.5467151584847363
+  },
+  "u100 x1.1": {
+   "label": "u100 x1.1",
+   "n": 27,
+   "head_worst": [
+    2.7582794350841104,
+    3.10877614379274e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "oops1"
+   ],
+   "rod_worst": [
+    1.8326054521749617,
+    0.358721830512186,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.4,
+    0.4
+   ],
+   "new_always": [
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.08526433903707997,
+    "reprimand1"
+   ],
+   "vel_median": -0.004028240923661719,
+   "dev_max_median": 0.011434306540189176,
+   "dev_mean_median": 0.006253434586374507,
+   "held": 3.038954971467166,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 2.8321164090450175,
+   "daemon_rod_worst": 2.6796700611107713
+  },
+  "u100 x1.2": {
+   "label": "u100 x1.2",
+   "n": 27,
+   "head_worst": [
+    0.5862646384720183,
+    3.2540654371253667e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "rod_worst": [
+    1.7222736116191195,
+    2.7731040841604083e-06,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.4,
+    0.4
+   ],
+   "new_always": [
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.08074416014544028,
+    "reprimand1"
+   ],
+   "vel_median": -0.00428360411529205,
+   "dev_max_median": 0.04132294412902837,
+   "dev_mean_median": 0.03446902532952456,
+   "held": 2.8394833991491937,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 0.5630031687871213,
+   "daemon_rod_worst": 1.6405587805347395
+  },
+  "u100 x2": {
+   "label": "u100 x2",
+   "n": 27,
+   "head_worst": [
+    5.141925703763221,
+    5.506842786740195e-06,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    6.171803426625114,
+    0.00029424259103724205,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    0.4
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.18547021421270637,
+    "chicken_peck"
+   ],
+   "vel_median": -0.015405057251363985,
+   "dev_max_median": 0.21971075853959587,
+   "dev_mean_median": 0.34023087220652937,
+   "held": 4.308564449836995,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 5.140794727229901,
+   "daemon_rod_worst": 6.189911404527386
+  },
+  "u100 30 Hz": {
+   "label": "u100 30 Hz",
+   "n": 27,
+   "head_worst": [
+    8.488461864002018,
+    1.2349660975013867e-07,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "side_to_side_sway",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    9.76698932151284,
+    4.594952366318574e-07,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    0.4
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.0863208595506556,
+    "reprimand2"
+   ],
+   "vel_median": 0.029931858383448917,
+   "dev_max_median": -0.5077686668506076,
+   "dev_mean_median": -0.14473770438491157,
+   "held": 1.0893396328092169,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 8.494735891623312,
+   "daemon_rod_worst": 9.745911408793688
+  },
+  "u100 60 Hz": {
+   "label": "u100 60 Hz",
+   "n": 27,
+   "head_worst": [
+    5.342128633237257,
+    8.818942370164753e-08,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    6.287371747725402,
+    3.5833708957168256e-06,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    0.4
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.07126884058818173,
+    "yes1"
+   ],
+   "vel_median": 0.007626218048946032,
+   "dev_max_median": -0.2874565780201265,
+   "dev_mean_median": -0.10892575640993385,
+   "held": 1.5408979607555198,
+   "held_ref": 2.2180363662689366,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "daemon_head_worst": 5.291905352875769,
+   "daemon_rod_worst": 6.6333168617429425
+  },
+  "jit x0.5": {
+   "label": "jit x0.5",
+   "n": 27,
+   "head_worst": [
+    5.976030263790118,
+    5.937830653562373e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    8.506600167119299,
+    1.920748422997165e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.03592582352765805,
+    "reprimand1"
+   ],
+   "vel_median": 0.022309464245105937,
+   "dev_max_median": -0.4416930789226845,
+   "dev_mean_median": -0.11783073743208802,
+   "held": 0.8565227132058648,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 5.975590088575735,
+   "daemon_rod_worst": 8.492846499792053
+  },
+  "jit x0.8": {
+   "label": "jit x0.8",
+   "n": 27,
+   "head_worst": [
+    5.1830791075012606,
+    2.5468793633152683e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    2.219513511374956,
+    5.242786006002131e-07,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    3.0,
+    2.8
+   ],
+   "new_always": [
+    "dance3"
+   ],
+   "new_some": [
+    "dance3",
+    "reprimand2"
+   ],
+   "lost_always": [
+    "dying1"
+   ],
+   "vel_worst": [
+    -0.05246810645876088,
+    "reprimand1"
+   ],
+   "vel_median": 0.0035157541177014417,
+   "dev_max_median": -0.22008578740326978,
+   "dev_mean_median": -0.06087146083330816,
+   "held": 2.2991338685373033,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dance3"
+   ],
+   "daemon_head_worst": 5.1721214576149634,
+   "daemon_rod_worst": 1.989500674907383
+  },
+  "jit x0.9": {
+   "label": "jit x0.9",
+   "n": 27,
+   "head_worst": [
+    3.4161725603584085,
+    1.4117694648714242e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    1.2608536894923361,
+    3.097434933201047e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.8
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [
+    "dying1"
+   ],
+   "vel_worst": [
+    -0.0394662318648249,
+    "reprimand1"
+   ],
+   "vel_median": 0.0009907464453714487,
+   "dev_max_median": -0.05237606885576118,
+   "dev_mean_median": -0.033633780863737694,
+   "held": 2.1226570784032353,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [],
+   "daemon_head_worst": 3.3696521017157544,
+   "daemon_rod_worst": 1.2571041101877043
+  },
+  "jit x0.95": {
+   "label": "jit x0.95",
+   "n": 27,
+   "head_worst": [
+    4.849220446021347,
+    6.97743272073231e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    1.2608536894923361,
+    3.097434933201047e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    3.0,
+    2.8
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.08232514181815653,
+    "dying1"
+   ],
+   "vel_median": 0.0013441834224178217,
+   "dev_max_median": -0.020061373904483704,
+   "dev_mean_median": -0.025890652322884483,
+   "held": 2.4617279459964343,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 4.8314988255723055,
+   "daemon_rod_worst": 1.3312678707231935
+  },
+  "jit x1.05": {
+   "label": "jit x1.05",
+   "n": 27,
+   "head_worst": [
+    2.5080836188232096,
+    2.0653622931328247e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    1.4633313012496085,
+    3.157624962414231e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.8,
+    2.8
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.02451182594336776,
+    "reprimand2"
+   ],
+   "vel_median": -0.0003136807137389397,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.0052476376441652,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 2.834937067435556,
+   "daemon_rod_worst": 1.459787711724175
+  },
+  "jit x1.1": {
+   "label": "jit x1.1",
+   "n": 27,
+   "head_worst": [
+    3.6402658355272948,
+    1.9743713763215566e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    1.4726602382369993,
+    3.235177172872642e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    3.0,
+    2.8
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.14021348099764774,
+    "reprimand1"
+   ],
+   "vel_median": -0.0019003160422002008,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.386356345529261,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 3.6168113750443833,
+   "daemon_rod_worst": 1.469071322323808
+  },
+  "jit x1.2": {
+   "label": "jit x1.2",
+   "n": 27,
+   "head_worst": [
+    2.26598207006297,
+    6.216472651812655e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    2.171932666955438,
+    2.8415583316643006e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.2,
+    2.8
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.06436163172222886,
+    "waiting"
+   ],
+   "vel_median": -0.004991794451505105,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.020780699957926863,
+   "held": 2.0112694058325,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 2.2663328792673783,
+   "daemon_rod_worst": 2.2116784652908983
+  },
+  "jit x2": {
+   "label": "jit x2",
+   "n": 27,
+   "head_worst": [
+    2.6193266460459643,
+    1.233465852318913e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "side_to_side_sway",
+    "welcoming2",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "dying1",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    3.926190509333969,
+    5.611063104178097e-07,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.19425948623512768,
+    "waiting"
+   ],
+   "vel_median": -0.013924821406228638,
+   "dev_max_median": 0.22339288296865834,
+   "dev_mean_median": 0.34614422981410525,
+   "held": 3.8838610640831135,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 2.5969144230483128,
+   "daemon_rod_worst": 3.778931621755734
+  },
+  "jit 30 Hz": {
+   "label": "jit 30 Hz",
+   "n": 27,
+   "head_worst": [
+    5.360641305800878,
+    2.7744680322657187e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    5.849633240773309,
+    1.9367554659088376e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    2.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "lost_always": [
+    "dying1"
+   ],
+   "vel_worst": [
+    -0.04138950695000432,
+    "reprimand1"
+   ],
+   "vel_median": 0.006032665691468431,
+   "dev_max_median": -0.25894334992661205,
+   "dev_mean_median": -0.06330414715426791,
+   "held": 1.875490844310217,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 5.368414032724288,
+   "daemon_rod_worst": 5.851502542031715
+  },
+  "jit 50 Hz": {
+   "label": "jit 50 Hz",
+   "n": 27,
+   "head_worst": [
+    1.604884794554748,
+    3.307130139139251e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    1.4579763366942178,
+    3.1563387022784867e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance3",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance3",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.8,
+    2.8
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [
+    "dying1"
+   ],
+   "vel_worst": [
+    -0.0242522986542848,
+    "waiting"
+   ],
+   "vel_median": -0.0003196121120102591,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.0625599514559716,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [],
+   "daemon_head_worst": 1.6149251517645773,
+   "daemon_rod_worst": 1.4544557673686267
+  },
+  "jit 60 Hz": {
+   "label": "jit 60 Hz",
+   "n": 27,
+   "head_worst": [
+    2.977756010467584,
+    2.764021745569457e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    2.44761637052268,
+    4.399366712245175e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    4.4,
+    2.8
+   ],
+   "new_always": [
+    "dance2",
+    "headbanger_combo"
+   ],
+   "new_some": [
+    "dance2",
+    "headbanger_combo"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05684969991299016,
+    "waiting"
+   ],
+   "vel_median": -0.006051590991490108,
+   "dev_max_median": 0.03433317569721028,
+   "dev_mean_median": 0.035290258709449684,
+   "held": 2.0373319362621736,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "daemon_head_worst": 3.017308925905634,
+   "daemon_rod_worst": 2.590920104938375
+  },
+  "jit 100 Hz": {
+   "label": "jit 100 Hz",
+   "n": 27,
+   "head_worst": [
+    2.6902217512757196,
+    0.0692185757790023,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "dying1",
+    "headbanger_combo",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    5.450656490269555,
+    5.409261100228201e-07,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    5.0,
+    2.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.19298225537714975,
+    "waiting"
+   ],
+   "vel_median": -0.03338043041829042,
+   "dev_max_median": 0.24417887427929497,
+   "dev_mean_median": 0.29820427669370375,
+   "held": 4.514120199240549,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 2.5329487755298388,
+   "daemon_rod_worst": 5.6481899630822285
+  },
+  "alt x0.5": {
+   "label": "alt x0.5",
+   "n": 27,
+   "head_worst": [
+    6.009317980342741,
+    7.0551045639772e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    6.510952339282454,
+    1.8771890053529194e-05,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.07538350286532636,
+    "cheerful1"
+   ],
+   "vel_median": 0.037408531387635446,
+   "dev_max_median": -0.049264556390553604,
+   "dev_mean_median": -0.06174921573851945,
+   "held": 0.6467618160187671,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 5.974303727025874,
+   "daemon_rod_worst": 6.905626575913616
+  },
+  "alt x0.8": {
+   "label": "alt x0.8",
+   "n": 27,
+   "head_worst": [
+    1.9107912713147155,
+    6.232902578798477e-08,
+    "helpful1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "sleep"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand1",
+    "sleep"
+   ],
+   "rod_worst": [
+    2.676928659230028,
+    8.996296365141012e-06,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "H": [
+    4.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.03608173262847836,
+    "dying1"
+   ],
+   "vel_median": 0.011039132818665198,
+   "dev_max_median": -0.055250512119934925,
+   "dev_mean_median": -0.030643315315133868,
+   "held": 2.1335461958279414,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "daemon_head_worst": 2.2497521714746744,
+   "daemon_rod_worst": 2.405359064461261
+  },
+  "alt x0.9": {
+   "label": "alt x0.9",
+   "n": 27,
+   "head_worst": [
+    3.8181254949493884,
+    1.1735892022654521e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    1.2494853704069886,
+    1.278503842985558e-07,
+    "dance2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.026790304334216364,
+    "understanding2"
+   ],
+   "vel_median": 0.008415501162597816,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.016547020432731374,
+   "held": 2.4769375630786485,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [],
+   "daemon_head_worst": 3.75444465463867,
+   "daemon_rod_worst": 1.0957379699172796
+  },
+  "alt x0.95": {
+   "label": "alt x0.95",
+   "n": 27,
+   "head_worst": [
+    2.848646995121297,
+    2.7648121855621495e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1"
+   ],
+   "rod_worst": [
+    0.38355785060515624,
+    0.3977009710204994,
+    "reprimand2"
+   ],
+   "rod_sig": [],
+   "rod_sig_near": [],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.07323346669178432,
+    "dying1"
+   ],
+   "vel_median": 0.0011137395834943664,
+   "dev_max_median": -0.0032545247077120365,
+   "dev_mean_median": 0.0014308282463780242,
+   "held": 2.5267427868875427,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [],
+   "daemon_head_worst": 2.8196683264315023,
+   "daemon_rod_worst": 0.6900054097620842
+  },
+  "alt x1.05": {
+   "label": "alt x1.05",
+   "n": 27,
+   "head_worst": [
+    1.569966876347971,
+    5.7353764894861466e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    0.825541232600205,
+    1.4749833019500768e-07,
+    "dance2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.8,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.04405271246940101,
+    "side_to_side_sway"
+   ],
+   "vel_median": -0.000774082487091432,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.0024161893238227594,
+   "held": 2.546945313374131,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [],
+   "daemon_head_worst": 1.5772426899752947,
+   "daemon_rod_worst": 1.906663567267282
+  },
+  "alt x1.1": {
+   "label": "alt x1.1",
+   "n": 27,
+   "head_worst": [
+    4.840255999185155,
+    8.629730461776535e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "neck_recoil",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "oops1"
+   ],
+   "rod_worst": [
+    3.7340876441289175,
+    4.5350343046579997e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo",
+    "neck_recoil"
+   ],
+   "rod_sig_near": [
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.2,
+    2.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.04403627088803236,
+    "neck_recoil"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.023731255082545033,
+   "dev_mean_median": 0.041587223937543355,
+   "held": 2.3960128565423626,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [],
+   "daemon_head_worst": 3.9297018963853607,
+   "daemon_rod_worst": 3.587733333840065
+  },
+  "alt 30 Hz": {
+   "label": "alt 30 Hz",
+   "n": 27,
+   "head_worst": [
+    7.087394283592978,
+    5.1013561045269515e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "sleep",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    6.334142432451584,
+    1.3705143871560879e-06,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    6.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.054298662985955315,
+    "cheerful1"
+   ],
+   "vel_median": 0.03249402799987544,
+   "dev_max_median": -0.2394126842961024,
+   "dev_mean_median": -0.05832645215933398,
+   "held": 1.7033095476967846,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "daemon_head_worst": 6.994487158185562,
+   "daemon_rod_worst": 6.356469635239558
+  },
+  "alt 60 Hz": {
+   "label": "alt 60 Hz",
+   "n": 27,
+   "head_worst": [
+    4.385253085199389,
+    1.3141634736283226e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "rod_worst": [
+    4.425298357018081,
+    4.772182651839769e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.6,
+    2.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.0682637929060591,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0028508438958357862,
+   "dev_max_median": 0.013879536399670656,
+   "dev_mean_median": 0.014696911493130793,
+   "held": 1.9796767283659353,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 4.323264515354707,
+   "daemon_rod_worst": 5.123181761183272
+  },
+  "alt 100 Hz": {
+   "label": "alt 100 Hz",
+   "n": 27,
+   "head_worst": [
+    3.03839421503813,
+    6.80734208273946e-08,
+    "oops1"
+   ],
+   "head_sig": [
+    "dance3",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "side_to_side_sway",
+    "welcoming2",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "dance3",
+    "headbanger_combo",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    5.597382538933426,
+    1.2108411843468422e-06,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3"
+   ],
+   "new_some": [
+    "dance2",
+    "dance3"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.2317233958191422,
+    "dying1"
+   ],
+   "vel_median": -0.023344750398737624,
+   "dev_max_median": 0.25036574155603764,
+   "dev_mean_median": 0.3122447639858635,
+   "held": 3.974968339009641,
+   "held_ref": 2.3362086749575224,
+   "daemon_new": [
+    "dance2",
+    "dance3"
+   ],
+   "daemon_head_worst": 3.074107446037054,
+   "daemon_rod_worst": 5.599881714240973
+  }
+ },
+ "cross": {
+  "u30": {
+   "label": "u30",
+   "n": 27,
+   "head_worst": [
+    3.3721345402312632,
+    2.0629835175744287e-07,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "yeah_nod"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    6.521408337555195,
+    7.817412769456701e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.6
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.01265299561433575,
+    "curious1"
+   ],
+   "vel_median": 0.016350092197837895,
+   "dev_max_median": -0.18867889718313258,
+   "dev_mean_median": -1.2869665943403593e-17,
+   "held": 1.8575465404264306,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 3.407039200745654,
+   "daemon_rod_worst": 6.2408922456416285
+  },
+  "u50s": {
+   "label": "u50s",
+   "n": 27,
+   "head_worst": [
+    1.5934252417295054,
+    7.158543350237319e-08,
+    "reprimand1"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "dying1",
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    1.5963356946513727,
+    2.4047365753922823e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "dying1"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.8,
+    1.6
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.04144746247559972,
+    "yes1"
+   ],
+   "vel_median": -6.634401957139602e-05,
+   "dev_max_median": -1.734723475976807e-16,
+   "dev_mean_median": -0.0011970108677596958,
+   "held": 2.3980367157205045,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 1.593425210044314,
+   "daemon_rod_worst": 1.5963355595685726
+  },
+  "u60": {
+   "label": "u60",
+   "n": 27,
+   "head_worst": [
+    2.1498641737192106,
+    8.63443307384963e-08,
+    "reprimand1"
+   ],
+   "head_sig": [
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "yes1"
+   ],
+   "head_sig_near": [
+    "dying1",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    3.6641513490969118,
+    7.530087853548001e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "reprimand1",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.6
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05788913405535456,
+    "yes1"
+   ],
+   "vel_median": -0.006566494544715029,
+   "dev_max_median": -0.08332377766916321,
+   "dev_mean_median": -0.012069661980104228,
+   "held": 2.6246804090152436,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 2.2269222210954607,
+   "daemon_rod_worst": 3.2261146569381918
+  },
+  "u100": {
+   "label": "u100",
+   "n": 27,
+   "head_worst": [
+    1.7944707985075143,
+    3.6659915767531753e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    5.403171891027479,
+    4.0766370729493924e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "reprimand1",
+    "understanding2"
+   ],
+   "rod_sig_near": [],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    0.4,
+    1.6
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [
+    "side_to_side_sway"
+   ],
+   "vel_worst": [
+    -0.1637290250748506,
+    "yeah_nod"
+   ],
+   "vel_median": -0.012867099543263705,
+   "dev_max_median": 0.020596228988360332,
+   "dev_mean_median": -0.0005249145479342965,
+   "held": 2.2180363662689366,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 1.814640898935495,
+   "daemon_rod_worst": 5.35742215351844
+  },
+  "jit": {
+   "label": "jit",
+   "n": 27,
+   "head_worst": [
+    2.0567587656953714,
+    8.467449127677528e-08,
+    "reprimand1"
+   ],
+   "head_sig": [
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "reprimand1"
+   ],
+   "rod_worst": [
+    6.976230688836207,
+    3.1218701870109756e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1"
+   ],
+   "rod_sig_near": [
+    "dying1"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.8,
+    1.6
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_some": [
+    "dying1",
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.031384721710684516,
+    "cheerful1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": -0.023377394885725877,
+   "dev_mean_median": 2.3255025897356166e-17,
+   "held": 2.159291152645414,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 2.1549665530155226,
+   "daemon_rod_worst": 6.866614864581841
+  },
+  "alt": {
+   "label": "alt",
+   "n": 27,
+   "head_worst": [
+    1.960718580318229,
+    0.5651241328545789,
+    "reprimand2"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "head_sig_near": [
+    "dying1",
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_worst": [
+    7.831216211085326,
+    3.188899433519462e-07,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_sig_near": [
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.6
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.405213277946917,
+    "yeah_nod"
+   ],
+   "vel_median": -0.04785068377199919,
+   "dev_max_median": -7.185459907165915e-17,
+   "dev_mean_median": -2.1235383749793584e-17,
+   "held": 2.3362086749575224,
+   "held_ref": 2.4567201111579084,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 1.5544731942708463,
+   "daemon_rod_worst": 7.9036979478354255
+  }
+ },
+ "santa": {
+  "0 60": {
+   "label": "0 60",
+   "n": 27,
+   "head_worst": [
+    2.977756010467584,
+    2.764021745569457e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "welcoming2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo",
+    "welcoming2"
+   ],
+   "rod_worst": [
+    2.44761637052268,
+    4.399366712245175e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    4.4,
+    2.8
+   ],
+   "new_always": [
+    "dance2",
+    "headbanger_combo"
+   ],
+   "new_some": [
+    "dance2",
+    "headbanger_combo"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05684969991299016,
+    "waiting"
+   ],
+   "vel_median": -0.006051590991490108,
+   "dev_max_median": 0.03433317569721028,
+   "dev_mean_median": 0.035290258709449684,
+   "held": 2.0373319362621736,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "daemon_head_worst": 3.017308925905634,
+   "daemon_rod_worst": 2.590920104938375
+  },
+  "0 50": {
+   "label": "0 50",
+   "n": 27,
+   "head_worst": [
+    1.604884794554748,
+    3.307130139139251e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand2"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    1.4579763366942178,
+    3.1563387022784867e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance3",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance3",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.8,
+    2.8
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [
+    "dying1"
+   ],
+   "vel_worst": [
+    -0.0242522986542848,
+    "waiting"
+   ],
+   "vel_median": -0.0003196121120102591,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.0625599514559716,
+   "held_ref": 2.159291152645414,
+   "daemon_new": [],
+   "daemon_head_worst": 1.6149251517645773,
+   "daemon_rod_worst": 1.4544557673686267
+  },
+  "1 60": {
+   "label": "1 60",
+   "n": 27,
+   "head_worst": [
+    1.7330543111772183,
+    1.4792367607547838e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    2.09150889436601,
+    5.936480567074133e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.6,
+    3.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [],
+   "vel_worst": [
+    -0.05000176986008653,
+    "neck_recoil"
+   ],
+   "vel_median": -0.004044784057204653,
+   "dev_max_median": 0.009184409130380544,
+   "dev_mean_median": 0.011770739183512402,
+   "held": 2.058388592583668,
+   "held_ref": 2.3185181582540166,
+   "daemon_new": [],
+   "daemon_head_worst": 1.233369427923318,
+   "daemon_rod_worst": 1.9275098524133725
+  },
+  "1 50": {
+   "label": "1 50",
+   "n": 27,
+   "head_worst": [
+    0.652606961004174,
+    2.827251747970385e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    1.2791670001185587,
+    3.052936416321535e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "headbanger_combo"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    1.2,
+    3.0
+   ],
+   "new_always": [],
+   "new_some": [],
+   "lost_always": [
+    "dying1"
+   ],
+   "vel_worst": [
+    -0.007195861628119138,
+    "helpful1"
+   ],
+   "vel_median": -4.5732510433715845e-05,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.00021808139913570557,
+   "held": 2.371134372174309,
+   "held_ref": 2.3185181582540166,
+   "daemon_new": [],
+   "daemon_head_worst": 0.6443213205344573,
+   "daemon_rod_worst": 1.2855859113623467
+  },
+  "2 60": {
+   "label": "2 60",
+   "n": 27,
+   "head_worst": [
+    2.2308903624840273,
+    4.405498037539482e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    2.7935989429753763,
+    4.5002207216272477e-07,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    4.0,
+    1.2
+   ],
+   "new_always": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "new_some": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.0591938544530749,
+    "waiting"
+   ],
+   "vel_median": -0.00230773793925243,
+   "dev_max_median": 0.0050332643113222275,
+   "dev_mean_median": 0.032043633889418666,
+   "held": 2.335021314291987,
+   "held_ref": 2.3952320450425977,
+   "daemon_new": [
+    "dying1"
+   ],
+   "daemon_head_worst": 2.3409199873735167,
+   "daemon_rod_worst": 2.519941690281396
+  },
+  "2 50": {
+   "label": "2 50",
+   "n": 27,
+   "head_worst": [
+    1.46997154093686,
+    5.170020989062349e-07,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_sig_near": [
+    "headbanger_combo"
+   ],
+   "rod_worst": [
+    1.6420973175632838,
+    3.0755348318411215e-07,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "rod_sig_near": [
+    "dance2",
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "H": [
+    3.0,
+    3.0
+   ],
+   "R": [
+    2.0,
+    1.2
+   ],
+   "new_always": [],
+   "new_some": [
+    "reprimand2"
+   ],
+   "lost_always": [],
+   "vel_worst": [
+    -0.023632753341434,
+    "headbanger_combo"
+   ],
+   "vel_median": -0.0004267584312577233,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.3930064259564903,
+   "held_ref": 2.3952320450425977,
+   "daemon_new": [
+    "reprimand2"
+   ],
+   "daemon_head_worst": 1.3804397912522095,
+   "daemon_rod_worst": 1.6350287608345209
+  }
+ }
+}

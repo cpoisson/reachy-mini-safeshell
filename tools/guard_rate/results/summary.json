@@ -1,0 +1,7777 @@
+{
+ "app": {
+  "u50 x0.8": {
+   "n": 28,
+   "head_worst": [
+    2.6305445302472257,
+    0.20926781824536858,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.6992977609247829,
+   "rod_worst": [
+    1.5267384812938984,
+    0.2382901824932642,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.5047221548980148,
+   "H": [
+    5.6,
+    0.4
+   ],
+   "R": [
+    3.0,
+    1.4
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.46"
+   ],
+   "vel_worst": [
+    -0.024377893987966616,
+    "reprimand1"
+   ],
+   "vel_median": 0.0005865593466654051,
+   "dev_max_median": -0.05748718901631527,
+   "dev_mean_median": -0.03611765538447956,
+   "held": 2.4774102252246033,
+   "held_ref": 2.6746294927248324
+  },
+  "u50 x0.9": {
+   "n": 28,
+   "head_worst": [
+    3.1614896671239245,
+    0.28850097263474345,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.4896734807126339,
+   "rod_worst": [
+    0.8623865382164025,
+    0.21004305568302192,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.038414639854449324,
+   "H": [
+    5.0,
+    0.4
+   ],
+   "R": [
+    2.0,
+    1.4
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.014350095807466356,
+    "cheerful1"
+   ],
+   "vel_median": 0.0019706802854962623,
+   "dev_max_median": -0.13017335273263067,
+   "dev_mean_median": -0.03591453688925843,
+   "held": 2.6962184963652556,
+   "held_ref": 2.6746294927248324
+  },
+  "u50 x0.95": {
+   "n": 28,
+   "head_worst": [
+    2.50051953618022,
+    0.9609418383111218,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "oops1"
+   ],
+   "head_near_mean": 0.1126513071449325,
+   "rod_worst": [
+    0.05112825111576582,
+    0.010549270973290741,
+    "curious1"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": -0.3537609442457857,
+   "H": [
+    2.2,
+    0.4
+   ],
+   "R": [
+    1.4,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.02635070334886731,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0011164533231024815,
+   "held": 2.9591318895349406,
+   "held_ref": 2.6746294927248324
+  },
+  "u50 x1.05": {
+   "n": 28,
+   "head_worst": [
+    1.8667818828353901,
+    0.17727532136961857,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.048765876066285484,
+   "rod_worst": [
+    0.8914808068054481,
+    0.09143619599714117,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.353940175200712,
+   "H": [
+    0.4,
+    0.4
+   ],
+   "R": [
+    2.0,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.022687188332680595,
+    "neck_recoil"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.747668127157418,
+   "held_ref": 2.6746294927248324
+  },
+  "u50 x1.1": {
+   "n": 28,
+   "head_worst": [
+    2.052974017818493,
+    0.4963718515220122,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.4252847890507001,
+   "rod_worst": [
+    0.7700704875198372,
+    0.22367096519399046,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1"
+   ],
+   "rod_near_mean": -0.017871043099407853,
+   "H": [
+    0.4,
+    0.4
+   ],
+   "R": [
+    2.2,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.03775249979912594,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0023468006594644653,
+   "dev_max_median": 0.005332059701887637,
+   "dev_mean_median": 0.042856772067431034,
+   "held": 3.0196315188460425,
+   "held_ref": 2.6746294927248324
+  },
+  "u50 x1.2": {
+   "n": 28,
+   "head_worst": [
+    1.8243042949890391,
+    0.5856571926806445,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.19461223586096385,
+   "rod_worst": [
+    2.5415907354060088,
+    0.3055603564875738,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.9261959301405237,
+   "H": [
+    0.6000000000000001,
+    0.4
+   ],
+   "R": [
+    3.6,
+    1.4
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04960651123230973,
+    "dying1"
+   ],
+   "vel_median": -0.0025634040144878025,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.04257618064248565,
+   "held": 2.7472633749606485,
+   "held_ref": 2.6746294927248324
+  },
+  "u60 x0.8": {
+   "n": 28,
+   "head_worst": [
+    1.9600233765662103,
+    0.8273816408116894,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.6490761496564663,
+   "rod_worst": [
+    0.9387152054518128,
+    0.12755912636253544,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.1824532174634851,
+   "H": [
+    5.4,
+    1.2
+   ],
+   "R": [
+    2.2,
+    1.8
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "helpful1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.46"
+   ],
+   "vel_worst": [
+    -0.02151139049826769,
+    "reprimand1"
+   ],
+   "vel_median": 0.00046210935255341923,
+   "dev_max_median": -0.020686698318113983,
+   "dev_mean_median": -0.023201232493428283,
+   "held": 2.766802934225922,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 x0.9": {
+   "n": 28,
+   "head_worst": [
+    0.9716123847066914,
+    0.2155746122224818,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1"
+   ],
+   "head_near_mean": 0.07332712541653646,
+   "rod_worst": [
+    0.40284863607795823,
+    0.33053112561089565,
+    "reprimand2"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": -0.24079539177775783,
+   "H": [
+    4.6,
+    1.2
+   ],
+   "R": [
+    2.0,
+    1.8
+   ],
+   "new_always": [
+    "curious1",
+    "dance2"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.016225846637305575,
+    "cheerful1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.02744749322814566,
+   "dev_mean_median": 0.0009708967526438989,
+   "held": 2.9590135706533145,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 x0.95": {
+   "n": 28,
+   "head_worst": [
+    1.5889033152753336,
+    0.609001441642491,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "oops1"
+   ],
+   "head_near_mean": 0.07690006994993422,
+   "rod_worst": [
+    0.06413794340296991,
+    0.011434665710144246,
+    "curious1"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": -0.4194880109209305,
+   "H": [
+    2.6,
+    1.2
+   ],
+   "R": [
+    1.8,
+    1.8
+   ],
+   "new_always": [
+    "dance2"
+   ],
+   "new_more": [
+    "dance2",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04073158565186079,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.851576728552595,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 x1.05": {
+   "n": 28,
+   "head_worst": [
+    0.8637057007385509,
+    0.5935387530759771,
+    "headbanger_combo"
+   ],
+   "head_sig": [],
+   "head_near_mean": -0.39317117632786286,
+   "rod_worst": [
+    0.28320154766373234,
+    0.44915789213092094,
+    "reprimand2"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": -0.23927008882231096,
+   "H": [
+    0.6,
+    1.2
+   ],
+   "R": [
+    1.8,
+    1.8
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.025030832822656703,
+    "neck_recoil"
+   ],
+   "vel_median": -0.001029781947211883,
+   "dev_max_median": 0.012561257367118262,
+   "dev_mean_median": 0.02165487425582562,
+   "held": 2.7836369746706517,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 x1.1": {
+   "n": 28,
+   "head_worst": [
+    2.336354634395215,
+    0.4942834871667241,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo"
+   ],
+   "head_near_mean": -0.16511005830813527,
+   "rod_worst": [
+    0.8715004708909395,
+    0.20073673269012163,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1"
+   ],
+   "rod_near_mean": 0.04874063382917539,
+   "H": [
+    0.6,
+    1.2
+   ],
+   "R": [
+    2.2,
+    1.8
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.03581417717027833,
+    "neck_recoil"
+   ],
+   "vel_median": -0.002246403593799862,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.016565332096642373,
+   "held": 2.683418537771139,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 x1.2": {
+   "n": 28,
+   "head_worst": [
+    1.110027613766236,
+    0.5165072111097722,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo"
+   ],
+   "head_near_mean": -0.38347042824838096,
+   "rod_worst": [
+    1.5685831953151785,
+    0.10998290904234719,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "headbanger_combo"
+   ],
+   "rod_near_mean": 0.24228361768973933,
+   "H": [
+    0.6,
+    1.2
+   ],
+   "R": [
+    1.8,
+    1.8
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.044376254922587434,
+    "neck_recoil"
+   ],
+   "vel_median": -0.005644393196956821,
+   "dev_max_median": 0.051386547492675926,
+   "dev_mean_median": 0.0716605434432635,
+   "held": 2.8589064041250207,
+   "held_ref": 2.8004299715658583
+  },
+  "u30 x0.8": {
+   "n": 28,
+   "head_worst": [
+    2.132417307095765,
+    0.05520347680752759,
+    "helpful1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "reprimand1",
+    "side_to_side_sway",
+    "simple_nod"
+   ],
+   "head_near_mean": 0.8056982758262603,
+   "rod_worst": [
+    2.753165025455593,
+    0.16723486920679878,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod"
+   ],
+   "rod_near_mean": 1.4598860433744922,
+   "H": [
+    5.6,
+    0.4
+   ],
+   "R": [
+    4.6,
+    2.2
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.48"
+   ],
+   "vel_worst": [
+    -0.08128889596379255,
+    "reprimand1"
+   ],
+   "vel_median": 0.0010280156062702273,
+   "dev_max_median": -0.01739565632339817,
+   "dev_mean_median": -0.029713506810887535,
+   "held": 2.120894253236515,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 x0.9": {
+   "n": 28,
+   "head_worst": [
+    0.740540665202863,
+    0.026702623662065793,
+    "curious1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1"
+   ],
+   "head_near_mean": 0.16839331575005947,
+   "rod_worst": [
+    1.3620254140268795,
+    1.4271560317493734,
+    "dying1"
+   ],
+   "rod_sig": [
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.43671665080245986,
+   "H": [
+    5.6,
+    0.4
+   ],
+   "R": [
+    3.0,
+    2.2
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.02882084055995293,
+    "reprimand1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0006598408107459264,
+   "held": 2.535921454524986,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 x0.95": {
+   "n": 28,
+   "head_worst": [
+    0.7918076232399256,
+    0.3497276555236399,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "fear1",
+    "helpful1"
+   ],
+   "head_near_mean": 0.13967947025056687,
+   "rod_worst": [
+    0.1702888772034566,
+    0.46864266109135716,
+    "dance3"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": 0.00465297972288238,
+   "H": [
+    3.8,
+    0.4
+   ],
+   "R": [
+    2.4,
+    2.2
+   ],
+   "new_always": [
+    "helpful1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.013513569799300185,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.003660087872103057,
+   "held": 2.7057000883972098,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 x1.05": {
+   "n": 28,
+   "head_worst": [
+    0.7081641735270727,
+    0.8160248870334696,
+    "reprimand2"
+   ],
+   "head_sig": [],
+   "head_near_mean": -0.044798577934502044,
+   "rod_worst": [
+    0.6501912520348947,
+    0.24449883078020604,
+    "dance2"
+   ],
+   "rod_sig": [
+    "dance2"
+   ],
+   "rod_near_mean": 0.09823462755724914,
+   "H": [
+    0.2,
+    0.4
+   ],
+   "R": [
+    3.2,
+    2.2
+   ],
+   "new_always": [],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04493442237997366,
+    "dying1"
+   ],
+   "vel_median": -0.00015639580836367405,
+   "dev_max_median": 0.0009915617802890963,
+   "dev_mean_median": 0.0,
+   "held": 2.186259217749158,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 x1.1": {
+   "n": 28,
+   "head_worst": [
+    0.308919299959639,
+    0.2857710306150059,
+    "headbanger_combo"
+   ],
+   "head_sig": [],
+   "head_near_mean": -0.8097215497306152,
+   "rod_worst": [
+    2.1049038864327305,
+    1.3949867894672192,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "chicken_peck"
+   ],
+   "rod_near_mean": -0.3475291845905338,
+   "H": [
+    0.2,
+    0.4
+   ],
+   "R": [
+    2.0,
+    2.2
+   ],
+   "new_always": [],
+   "new_more": [
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04766607259395668,
+    "oops1"
+   ],
+   "vel_median": -0.0025292917921031725,
+   "dev_max_median": 0.16001527825532197,
+   "dev_mean_median": 0.10323746169447359,
+   "held": 2.105999792624966,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 x1.2": {
+   "n": 28,
+   "head_worst": [
+    0.6982777213478896,
+    0.24663944706451485,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.39785662719948556,
+   "rod_worst": [
+    2.753761743008302,
+    0.9315579871732074,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo"
+   ],
+   "rod_near_mean": -0.15156719026045004,
+   "H": [
+    0.8,
+    0.4
+   ],
+   "R": [
+    2.8,
+    2.2
+   ],
+   "new_always": [],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.05471885587936942,
+    "neck_recoil"
+   ],
+   "vel_median": -0.002893172476684114,
+   "dev_max_median": 0.08713107303620221,
+   "dev_mean_median": 0.07855899000170871,
+   "held": 2.298125674260147,
+   "held_ref": 2.3796221657061927
+  },
+  "jit x0.8": {
+   "n": 28,
+   "head_worst": [
+    4.610327154266105,
+    0.3919511352242542,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.8169711719732796,
+   "rod_worst": [
+    1.7364778739968778,
+    0.23745205926623505,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.2901341016814171,
+   "H": [
+    5.6,
+    1.0
+   ],
+   "R": [
+    2.8,
+    1.2
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.40"
+   ],
+   "vel_worst": [
+    -0.039460285313316426,
+    "reprimand1"
+   ],
+   "vel_median": 0.001505820481332909,
+   "dev_max_median": -0.27935099250626416,
+   "dev_mean_median": -0.0626352892619935,
+   "held": 2.5789027332110877,
+   "held_ref": 2.869012908441895
+  },
+  "jit x0.9": {
+   "n": 28,
+   "head_worst": [
+    2.7134556763847293,
+    0.2709036392543227,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.3343896097443389,
+   "rod_worst": [
+    1.363301970417821,
+    0.05591233310381191,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.17999931230713404,
+   "H": [
+    4.2,
+    1.0
+   ],
+   "R": [
+    2.2,
+    1.2
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.02100270298734037,
+    "cheerful1"
+   ],
+   "vel_median": 0.0028006860923965758,
+   "dev_max_median": -0.12427733410449275,
+   "dev_mean_median": -0.023831393542062675,
+   "held": 2.5637917072045697,
+   "held_ref": 2.869012908441895
+  },
+  "jit x0.95": {
+   "n": 28,
+   "head_worst": [
+    4.099174375279437,
+    0.3456008959263527,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.1685764291321488,
+   "rod_worst": [
+    0.8357224274382962,
+    0.3431087883985173,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance3"
+   ],
+   "rod_near_mean": -0.1911278749503786,
+   "H": [
+    2.8,
+    1.0
+   ],
+   "R": [
+    1.4,
+    1.2
+   ],
+   "new_always": [
+    "dance2"
+   ],
+   "new_more": [
+    "dance2",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.014112346592490188,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0007989215141239847,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.012405215495817721,
+   "held": 2.9690874274911487,
+   "held_ref": 2.869012908441895
+  },
+  "jit x1.05": {
+   "n": 28,
+   "head_worst": [
+    1.731989495072061,
+    0.4190747081622876,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_near_mean": -0.14154065020629025,
+   "rod_worst": [
+    1.555339646955445,
+    0.06089631416046564,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.27211393132883693,
+   "H": [
+    0.8,
+    1.0
+   ],
+   "R": [
+    1.6,
+    1.2
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.02113655039522837,
+    "neck_recoil"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.0036140932742485094,
+   "held": 2.545965726086576,
+   "held_ref": 2.869012908441895
+  },
+  "jit x1.1": {
+   "n": 28,
+   "head_worst": [
+    2.0591671821031836,
+    0.45027127604339484,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.33097164345345026,
+   "rod_worst": [
+    1.720708227120896,
+    1.3023929798622587,
+    "dying1"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": 0.3214622783746422,
+   "H": [
+    0.2,
+    1.0
+   ],
+   "R": [
+    2.0,
+    1.2
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.03863760700896028,
+    "neck_recoil"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0138499425273932,
+   "held": 2.8768158400100607,
+   "held_ref": 2.869012908441895
+  },
+  "jit x1.2": {
+   "n": 28,
+   "head_worst": [
+    1.2748565962809595,
+    0.7865611259651263,
+    "oops1"
+   ],
+   "head_sig": [
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.29617451452605176,
+   "rod_worst": [
+    2.756764537865833,
+    0.5657540436717722,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.8402616904622862,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    3.4,
+    1.2
+   ],
+   "new_always": [
+    "headbanger_combo"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04867642309650737,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0010367606118935279,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.024512945222303417,
+   "held": 2.8070068859411603,
+   "held_ref": 2.869012908441895
+  },
+  "alt x0.8": {
+   "n": 28,
+   "head_worst": [
+    2.9873849544501114,
+    0.15695662004169,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1"
+   ],
+   "head_near_mean": 0.48619198477772135,
+   "rod_worst": [
+    2.5199417833460265,
+    0.15873253349864547,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 1.0629070560419256,
+   "H": [
+    5.2,
+    0.2
+   ],
+   "R": [
+    3.6,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.47"
+   ],
+   "vel_worst": [
+    -0.049899021510163545,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0004922274297873619,
+   "dev_max_median": -0.04445832890222742,
+   "dev_mean_median": -0.009246048690453023,
+   "held": 2.610791168265079,
+   "held_ref": 2.7845698423267105
+  },
+  "alt x0.9": {
+   "n": 28,
+   "head_worst": [
+    2.1924147793242925,
+    0.3896224139685203,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.37263014180699766,
+   "rod_worst": [
+    0.9991938904347585,
+    0.08657072457778486,
+    "neck_recoil"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "neck_recoil"
+   ],
+   "rod_near_mean": 0.291143942169346,
+   "H": [
+    5.0,
+    0.2
+   ],
+   "R": [
+    2.2,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.030304174840783092,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.00511403868668725,
+   "dev_max_median": -0.058646973018875045,
+   "dev_mean_median": -0.038370434515540154,
+   "held": 2.912458049124217,
+   "held_ref": 2.7845698423267105
+  },
+  "alt x0.95": {
+   "n": 28,
+   "head_worst": [
+    1.6299254547527684,
+    1.287267434364352,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1"
+   ],
+   "head_near_mean": 0.08138891480249222,
+   "rod_worst": [
+    0.4890784016106937,
+    0.2910429336274562,
+    "reprimand2"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": -0.08154706033168835,
+   "H": [
+    3.0,
+    0.2
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "helpful1"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.0706514570225002,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 3.0593276580612545,
+   "held_ref": 2.7845698423267105
+  },
+  "alt x1.05": {
+   "n": 28,
+   "head_worst": [
+    1.1569132346510085,
+    0.11829264668615258,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "reprimand2",
+    "welcoming2"
+   ],
+   "head_near_mean": -0.203778338659168,
+   "rod_worst": [
+    2.019653914936291,
+    0.3226455719763232,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.32058790430238837,
+   "H": [
+    0.2,
+    0.2
+   ],
+   "R": [
+    2.4,
+    2.0
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.028239633778531736,
+    "side_to_side_sway"
+   ],
+   "vel_median": -8.883099475925915e-05,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.0015051351604875455,
+   "held": 2.8309188215531966,
+   "held_ref": 2.7845698423267105
+  },
+  "alt x1.1": {
+   "n": 28,
+   "head_worst": [
+    0.7912816147049292,
+    0.21772221699389857,
+    "welcoming2"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_near_mean": -0.20918803832292737,
+   "rod_worst": [
+    2.626543898005604,
+    0.4189329147258587,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo",
+    "neck_recoil"
+   ],
+   "rod_near_mean": -0.20378338315678723,
+   "H": [
+    0.2,
+    0.2
+   ],
+   "R": [
+    1.4,
+    2.0
+   ],
+   "new_always": [],
+   "new_more": [
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.037934132225381535,
+    "neck_recoil"
+   ],
+   "vel_median": -0.00029237729558105884,
+   "dev_max_median": 0.07429748642349412,
+   "dev_mean_median": 0.05252257422272754,
+   "held": 3.0383215270791295,
+   "held_ref": 2.7845698423267105
+  },
+  "alt 60 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.7407589838143216,
+    1.0360057845852415,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_near_mean": -0.18600370977094702,
+   "rod_worst": [
+    3.356661698219532,
+    0.3829862303922972,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.5569384105506575,
+   "H": [
+    0.6,
+    0.2
+   ],
+   "R": [
+    3.4,
+    2.0
+   ],
+   "new_always": [],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.0577693061916645,
+    "neck_recoil"
+   ],
+   "vel_median": -0.004194729260393226,
+   "dev_max_median": 0.03827253553939793,
+   "dev_mean_median": 0.011413019949994132,
+   "held": 2.7460868595961507,
+   "held_ref": 2.7845698423267105
+  },
+  "u100 x0.8": {
+   "n": 28,
+   "head_worst": [
+    2.300580594203473,
+    0.36133534240379145,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.7440712552951388,
+   "rod_worst": [
+    1.4058478569707897,
+    0.12432105673848036,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.5214538478917962,
+   "H": [
+    5.0,
+    0.4
+   ],
+   "R": [
+    2.0,
+    0.6000000000000001
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +0.45"
+   ],
+   "vel_worst": [
+    -0.022595900049183094,
+    "cheerful1"
+   ],
+   "vel_median": 3.3972704090667883e-06,
+   "dev_max_median": -0.002764777544103936,
+   "dev_mean_median": -0.02934649608843956,
+   "held": 3.063498405669308,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 x0.9": {
+   "n": 28,
+   "head_worst": [
+    1.1102092063115798,
+    0.35014167598142876,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "head_near_mean": 0.24381185866672886,
+   "rod_worst": [
+    0.3704864956970392,
+    0.06186437189405019,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance3"
+   ],
+   "rod_near_mean": -0.07516540307798844,
+   "H": [
+    4.2,
+    0.4
+   ],
+   "R": [
+    1.0,
+    0.6000000000000001
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.037605560059913376,
+    "yeah_nod"
+   ],
+   "vel_median": 0.00027063787952539273,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.006730358009945125,
+   "held": 3.2823812813722437,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 x0.95": {
+   "n": 28,
+   "head_worst": [
+    0.7193488469655533,
+    0.12342192854727498,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1"
+   ],
+   "head_near_mean": 0.18525415650656948,
+   "rod_worst": [
+    0.5923980223660511,
+    0.1439533604466623,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo"
+   ],
+   "rod_near_mean": 0.17400803533925938,
+   "H": [
+    1.8,
+    0.4
+   ],
+   "R": [
+    1.4,
+    0.6000000000000001
+   ],
+   "new_always": [],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.009803837127954008,
+    "dying1"
+   ],
+   "vel_median": 0.00038278487721153946,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.00977951245550836,
+   "held": 2.7605253111200256,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 x1.05": {
+   "n": 28,
+   "head_worst": [
+    0.7302129588758028,
+    0.1563012866005264,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo"
+   ],
+   "head_near_mean": -0.030278513098578857,
+   "rod_worst": [
+    0.40931550301357955,
+    0.09168797019621841,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "yeah_nod"
+   ],
+   "rod_near_mean": -0.005537423127055451,
+   "H": [
+    0.4,
+    0.4
+   ],
+   "R": [
+    0.0,
+    0.6000000000000001
+   ],
+   "new_always": [],
+   "new_more": [],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.054492385267589996,
+    "yeah_nod"
+   ],
+   "vel_median": -0.00014188304145824613,
+   "dev_max_median": 0.000977623252933313,
+   "dev_mean_median": 0.014075198799183697,
+   "held": 2.8610945791208704,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 x1.1": {
+   "n": 28,
+   "head_worst": [
+    0.5942457460169436,
+    0.1349936361566475,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.06902970268092777,
+   "rod_worst": [
+    1.50620919150252,
+    0.22275239157496013,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.4558879790658522,
+   "H": [
+    0.4,
+    0.4
+   ],
+   "R": [
+    1.0,
+    0.6000000000000001
+   ],
+   "new_always": [],
+   "new_more": [
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.02059102002156903,
+    "helpful1"
+   ],
+   "vel_median": -0.0008700478594815597,
+   "dev_max_median": 0.0046834109825478094,
+   "dev_mean_median": 0.011395081766432419,
+   "held": 3.0268680232077543,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 x1.2": {
+   "n": 28,
+   "head_worst": [
+    0.4536915847675239,
+    0.14358515636167804,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.3231982050174299,
+   "rod_worst": [
+    2.082768743204699,
+    0.2315905069116384,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.596630720993437,
+   "H": [
+    0.2,
+    0.4
+   ],
+   "R": [
+    1.0,
+    0.6000000000000001
+   ],
+   "new_always": [],
+   "new_more": [
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.05195030932094559,
+    "dying1"
+   ],
+   "vel_median": -0.002211438825930989,
+   "dev_max_median": 0.02750498724750322,
+   "dev_mean_median": 0.0545815533142614,
+   "held": 3.3258547636684064,
+   "held_ref": 2.7036942863408617
+  },
+  "alt x0.5": {
+   "n": 28,
+   "head_worst": [
+    5.087798225807194,
+    0.684320610188323,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.4993265885969531,
+   "rod_worst": [
+    6.593046050179264,
+    0.4438012695939013,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 3.4433331179829216,
+   "H": [
+    7.4,
+    0.2
+   ],
+   "R": [
+    4.2,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "lonely1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +1.05",
+    "toc-toc-toc +0.34"
+   ],
+   "vel_worst": [
+    -0.033060348261405734,
+    "cheerful1"
+   ],
+   "vel_median": 0.02000486640943141,
+   "dev_max_median": -0.2800185270901287,
+   "dev_mean_median": -0.09546322906257759,
+   "held": 0.6144251938741865,
+   "held_ref": 2.78456984232671
+  },
+  "alt 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    4.498964051047734,
+    0.32446631343565235,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.5543147862174664,
+   "rod_worst": [
+    5.687575297639777,
+    0.2764723063484925,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 2.915697826328227,
+   "H": [
+    7.6,
+    0.2
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "lonely1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.84",
+    "toc-toc-toc +0.31"
+   ],
+   "vel_worst": [
+    -0.04059674513866811,
+    "cheerful1"
+   ],
+   "vel_median": 0.017019117162050835,
+   "dev_max_median": -0.3081807039284724,
+   "dev_mean_median": -0.06877850961730467,
+   "held": 1.8055692395415677,
+   "held_ref": 2.78456984232671
+  },
+  "alt 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.9658165120475701,
+    0.3398357385195115,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "welcoming2",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.2980601088601064,
+   "rod_worst": [
+    6.131706309664978,
+    0.14466367311173053,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 2.606710599345336,
+   "H": [
+    1.2,
+    0.2
+   ],
+   "R": [
+    5.2,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.17567062552456475,
+    "dying1"
+   ],
+   "vel_median": -0.03641274841106901,
+   "dev_max_median": 0.5901428342175192,
+   "dev_mean_median": 0.43385953746973094,
+   "held": 5.3070119429983365,
+   "held_ref": 2.78456984232671
+  },
+  "u50 x0.5": {
+   "n": 28,
+   "head_worst": [
+    4.943975352104241,
+    0.2677571179817483,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.5736254261607565,
+   "rod_worst": [
+    8.0221025834056,
+    0.2804070259874312,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 3.231034641597504,
+   "H": [
+    7.8,
+    0.4
+   ],
+   "R": [
+    4.8,
+    1.4
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "helpful1",
+    "lonely1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +1.03",
+    "toc-toc-toc +0.34"
+   ],
+   "vel_worst": [
+    -0.012583921200433478,
+    "yes1"
+   ],
+   "vel_median": 0.0120821795607568,
+   "dev_max_median": -0.09190364410206621,
+   "dev_mean_median": -0.06976630816893693,
+   "held": 0.8034562298431578,
+   "held_ref": 2.6746294927248324
+  },
+  "u50 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    4.543732816020338,
+    0.25764991065065657,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.4493913758653416,
+   "rod_worst": [
+    5.542362188026519,
+    0.1874209619486277,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 1.8929192432879443,
+   "H": [
+    8.6,
+    0.4
+   ],
+   "R": [
+    4.2,
+    1.4
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.81",
+    "toc-toc-toc +0.32"
+   ],
+   "vel_worst": [
+    -0.018699294729429883,
+    "yes1"
+   ],
+   "vel_median": 0.008200616980677922,
+   "dev_max_median": -0.14440298058116885,
+   "dev_mean_median": -0.10205063894279434,
+   "held": 1.9381628083277462,
+   "held_ref": 2.6746294927248324
+  },
+  "u50 x2": {
+   "n": 28,
+   "head_worst": [
+    1.716008923301039,
+    0.2957986882878943,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.4233684638447481,
+   "rod_worst": [
+    4.356523168214331,
+    0.2640174881342411,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 2.401304465669298,
+   "H": [
+    1.2,
+    0.4
+   ],
+   "R": [
+    5.0,
+    1.4
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.1116045869137696,
+    "neck_recoil"
+   ],
+   "vel_median": -0.007786885468086902,
+   "dev_max_median": 0.10700210228056603,
+   "dev_mean_median": 0.36066845092557176,
+   "held": 4.507069769319511,
+   "held_ref": 2.6746294927248324
+  },
+  "u30 x0.5": {
+   "n": 28,
+   "head_worst": [
+    5.363636835556134,
+    0.7680984917633804,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "simple_nod",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.6746418676119874,
+   "rod_worst": [
+    6.974060159750579,
+    0.25791577935429055,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 3.766521595962437,
+   "H": [
+    8.4,
+    0.4
+   ],
+   "R": [
+    4.8,
+    2.2
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +1.04",
+    "toc-toc-toc +0.32"
+   ],
+   "vel_worst": [
+    -0.028910455067574038,
+    "reprimand1"
+   ],
+   "vel_median": 0.011658671296601874,
+   "dev_max_median": -0.21184822713064266,
+   "dev_mean_median": -0.10855770374748346,
+   "held": 0.8893151817068689,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 50 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.8932114602039376,
+    0.2414778947047976,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -1.3304843554409622,
+   "rod_worst": [
+    4.2277354717675095,
+    1.2045661453197278,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.02409311604038,
+   "H": [
+    1.0,
+    0.4
+   ],
+   "R": [
+    5.8,
+    2.2
+   ],
+   "new_always": [
+    "dance3"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.1358443097961467,
+    "neck_recoil"
+   ],
+   "vel_median": -0.008894522718668817,
+   "dev_max_median": 0.45787485655139765,
+   "dev_mean_median": 0.2862115764054896,
+   "held": 2.812369864711088,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 x2": {
+   "n": 28,
+   "head_worst": [
+    1.630652451343309,
+    0.011118615881550836,
+    "neck_recoil"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -1.175356547568469,
+   "rod_worst": [
+    4.071208117791947,
+    0.1827086636215717,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 2.358698257387377,
+   "H": [
+    1.0,
+    0.4
+   ],
+   "R": [
+    5.6,
+    2.2
+   ],
+   "new_always": [
+    "dance3"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.17020762986643184,
+    "neck_recoil"
+   ],
+   "vel_median": -0.011604642952104149,
+   "dev_max_median": 0.12158356228813776,
+   "dev_mean_median": 0.2691835000288338,
+   "held": 3.667926509177571,
+   "held_ref": 2.3796221657061927
+  },
+  "u30 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    3.752150129565293,
+    0.0514662233050457,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -1.3157384119341253,
+   "rod_worst": [
+    6.197561507303445,
+    0.0201060651112426,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "rod_near_mean": 2.7920867249883483,
+   "H": [
+    3.0,
+    0.4
+   ],
+   "R": [
+    4.8,
+    2.2
+   ],
+   "new_always": [
+    "dance3"
+   ],
+   "new_more": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.3189970616308995,
+    "yeah_nod"
+   ],
+   "vel_median": -0.03806437522366043,
+   "dev_max_median": 0.45779024340559976,
+   "dev_mean_median": 0.8472923289523046,
+   "held": 5.4402718688985106,
+   "held_ref": 2.3796221657061927
+  },
+  "u60 x0.5": {
+   "n": 28,
+   "head_worst": [
+    4.987870695395289,
+    0.5689241596843488,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.8226827584007597,
+   "rod_worst": [
+    7.771566871895286,
+    0.2837103365107007,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 2.8134310425800844,
+   "H": [
+    10.0,
+    1.2
+   ],
+   "R": [
+    4.2,
+    1.8
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "headbanger_combo",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +1.01",
+    "toc-toc-toc +0.35"
+   ],
+   "vel_worst": [
+    -0.028183480561373764,
+    "yes1"
+   ],
+   "vel_median": 0.015177251521030466,
+   "dev_max_median": -0.18611704371210092,
+   "dev_mean_median": -0.08801601209541987,
+   "held": 1.3052549878939035,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 50 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.8361333909566735,
+    0.44562678701845954,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.6193687979949659,
+   "rod_worst": [
+    0.6604434150732927,
+    0.16708412664916783,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": -0.16058556159096973,
+   "H": [
+    5.0,
+    1.2
+   ],
+   "R": [
+    2.0,
+    1.8
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.40"
+   ],
+   "vel_worst": [
+    -0.016512192213547317,
+    "cheerful1"
+   ],
+   "vel_median": 0.00039141657171598565,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.01645065305953458,
+   "held": 2.94929915207353,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    0.7446605808777619,
+    0.03311373205442467,
+    "neck_recoil"
+   ],
+   "head_sig": [
+    "dance2",
+    "neck_recoil",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.36682349697042516,
+   "rod_worst": [
+    3.038812351581547,
+    0.06644166689481142,
+    "dance2"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.295573020111661,
+   "H": [
+    2.0,
+    1.2
+   ],
+   "R": [
+    5.0,
+    1.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.20264168702185853,
+    "dying1"
+   ],
+   "vel_median": -0.011350543515355794,
+   "dev_max_median": 0.042287792937946246,
+   "dev_mean_median": 0.24132297084056145,
+   "held": 3.827616050098038,
+   "held_ref": 2.8004299715658583
+  },
+  "u60 x2": {
+   "n": 28,
+   "head_worst": [
+    1.3343941073802572,
+    0.6600987091808548,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.39516002556210006,
+   "rod_worst": [
+    3.9407709194666984,
+    0.3193350193265379,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.7347612152706096,
+   "H": [
+    1.2,
+    1.2
+   ],
+   "R": [
+    5.0,
+    1.8
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.158714781043389,
+    "dying1"
+   ],
+   "vel_median": -0.007490634772091831,
+   "dev_max_median": 0.14075999204303236,
+   "dev_mean_median": 0.3744112945359491,
+   "held": 4.811813685247855,
+   "held_ref": 2.8004299715658583
+  },
+  "jit x0.5": {
+   "n": 28,
+   "head_worst": [
+    5.378703735956537,
+    0.3136076040995981,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.623849594869185,
+   "rod_worst": [
+    8.435373367650177,
+    0.26847571665830344,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 3.6428733593467437,
+   "H": [
+    9.4,
+    1.0
+   ],
+   "R": [
+    4.8,
+    1.2
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.98",
+    "toc-toc-toc +0.35"
+   ],
+   "vel_worst": [
+    -0.030808760197423023,
+    "reprimand1"
+   ],
+   "vel_median": 0.015166743733021548,
+   "dev_max_median": -0.4118862995416663,
+   "dev_mean_median": -0.13812893782873092,
+   "held": 1.042733783781892,
+   "held_ref": 2.8690129084418947
+  },
+  "jit 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    4.695675180489454,
+    0.3564731417269911,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.3156179363457612,
+   "rod_worst": [
+    5.647345066095403,
+    0.36038617394360517,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 1.9563686283205226,
+   "H": [
+    8.2,
+    1.0
+   ],
+   "R": [
+    4.4,
+    1.2
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "helpful1",
+    "lonely1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.71",
+    "toc-toc-toc +0.32"
+   ],
+   "vel_worst": [
+    -0.035929147540670406,
+    "reprimand1"
+   ],
+   "vel_median": 0.005903607068551253,
+   "dev_max_median": -0.3995639778027523,
+   "dev_mean_median": -0.09874140315270247,
+   "held": 2.1135179054922295,
+   "held_ref": 2.8690129084418947
+  },
+  "jit 50 Hz": {
+   "n": 28,
+   "head_worst": [
+    0.7832512961296437,
+    0.43509146266374216,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "oops1",
+    "reprimand1"
+   ],
+   "head_near_mean": -0.11340510534085366,
+   "rod_worst": [
+    1.5383693759619057,
+    0.07525050017250379,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck"
+   ],
+   "rod_near_mean": 0.1783201297306476,
+   "H": [
+    0.8,
+    1.0
+   ],
+   "R": [
+    2.0,
+    1.2
+   ],
+   "new_always": [],
+   "new_more": [
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.007010631271071555,
+    "neck_recoil"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.002804812299498932,
+   "held": 2.706198667833859,
+   "held_ref": 2.8690129084418947
+  },
+  "jit 60 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.840752445694496,
+    0.3986623785043761,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.3318376309368883,
+   "rod_worst": [
+    2.587963958993666,
+    0.5678888942019898,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.9671196152456388,
+   "H": [
+    0.2,
+    1.0
+   ],
+   "R": [
+    4.0,
+    1.2
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.05093447703817473,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0020469424759007038,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.015429327612449362,
+   "held": 2.626999488597051,
+   "held_ref": 2.8690129084418947
+  },
+  "jit x2": {
+   "n": 28,
+   "head_worst": [
+    1.8900849096901844,
+    0.19768290294299637,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.2694582884538996,
+   "rod_worst": [
+    4.34668815875599,
+    0.3631630734536998,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.789324049032713,
+   "H": [
+    1.4,
+    1.0
+   ],
+   "R": [
+    5.0,
+    1.2
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.1372855293227937,
+    "dying1"
+   ],
+   "vel_median": -0.010834437783925278,
+   "dev_max_median": 0.1253582626371938,
+   "dev_mean_median": 0.372218994881134,
+   "held": 4.5977751066238515,
+   "held_ref": 2.8690129084418947
+  },
+  "jit 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    2.3935259267410114,
+    0.12385609849461938,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.3236064693328185,
+   "rod_worst": [
+    4.995508090443265,
+    0.2660223758068364,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 2.2635708655585445,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    5.0,
+    1.2
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.11902096298296283,
+    "dying1"
+   ],
+   "vel_median": -0.014184877750066539,
+   "dev_max_median": 0.16483807257932329,
+   "dev_mean_median": 0.32808522999082884,
+   "held": 4.799456280883968,
+   "held_ref": 2.8690129084418947
+  },
+  "u100 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    7.763276432485126,
+    0.5368045269480652,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_near_mean": 2.6205454502147782,
+   "rod_worst": [
+    9.921774821964707,
+    0.03145892462492327,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 5.01000754743689,
+   "H": [
+    11.0,
+    0.4
+   ],
+   "R": [
+    4.0,
+    0.6000000000000001
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +1.23",
+    "toc-toc-toc +0.36"
+   ],
+   "vel_worst": [
+    -0.024260361026131116,
+    "reprimand2"
+   ],
+   "vel_median": 0.019445560036327858,
+   "dev_max_median": -0.45781827835830424,
+   "dev_mean_median": -0.2519082736529275,
+   "held": 0.8174556035322924,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 x0.5": {
+   "n": 28,
+   "head_worst": [
+    5.8409506495655075,
+    0.7391461013228535,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.7803265232631305,
+   "rod_worst": [
+    8.05300274777909,
+    0.34379409536828226,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 3.1876003481442616,
+   "H": [
+    8.6,
+    0.4
+   ],
+   "R": [
+    4.0,
+    0.6000000000000001
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +1.00",
+    "toc-toc-toc +0.36"
+   ],
+   "vel_worst": [
+    -0.06079540255739677,
+    "yes1"
+   ],
+   "vel_median": 0.010220329436984078,
+   "dev_max_median": -0.16878660160130152,
+   "dev_mean_median": -0.09245850227286048,
+   "held": 1.4477867917192346,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 60 Hz": {
+   "n": 28,
+   "head_worst": [
+    4.609403956039396,
+    0.5111369066304059,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.3673166325266322,
+   "rod_worst": [
+    5.159043503791913,
+    0.08352217371406653,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 2.11261372771104,
+   "H": [
+    8.6,
+    0.4
+   ],
+   "R": [
+    4.0,
+    0.6000000000000001
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +0.79",
+    "toc-toc-toc +0.33"
+   ],
+   "vel_worst": [
+    -0.07366717296392515,
+    "reprimand2"
+   ],
+   "vel_median": 0.007750465144466679,
+   "dev_max_median": -0.23572005422851383,
+   "dev_mean_median": -0.09559259605762682,
+   "held": 2.1156491183232244,
+   "held_ref": 2.7036942863408617
+  },
+  "u100 x2": {
+   "n": 28,
+   "head_worst": [
+    3.023079164178877,
+    0.14338148644844706,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.20269346246695202,
+   "rod_worst": [
+    5.7466385488963905,
+    0.12726996623677694,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 2.346410982119036,
+   "H": [
+    1.2,
+    0.4
+   ],
+   "R": [
+    4.8,
+    0.6000000000000001
+   ],
+   "new_always": [
+    "dance2",
+    "dance3"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.18536919435908644,
+    "chicken_peck"
+   ],
+   "vel_median": -0.011245655377879832,
+   "dev_max_median": 0.13608102960110374,
+   "dev_mean_median": 0.3016767059563511,
+   "held": 5.180941806481298,
+   "held_ref": 2.7036942863408617
+  }
+ },
+ "app_cross": {
+  "u30": {
+   "n": 28,
+   "head_worst": [
+    3.10264051085249,
+    0.27153447552066334,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.11376317753365496,
+   "rod_worst": [
+    1.7161890521336076,
+    1.8925149789330518,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.275161130363521,
+   "H": [
+    0.4,
+    0.4
+   ],
+   "R": [
+    2.2,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [
+    "dance2",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.01232822850587123,
+    "simple_nod"
+   ],
+   "vel_median": 0.010340747959517949,
+   "dev_max_median": -0.13863265952618686,
+   "dev_mean_median": 0.0006748288410334437,
+   "held": 2.3796221657061927,
+   "held_ref": 2.6746294927248324
+  },
+  "u60": {
+   "n": 28,
+   "head_worst": [
+    2.0656394166260292,
+    0.6586967206734897,
+    "oops1"
+   ],
+   "head_sig": [
+    "dying1",
+    "oops1",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": 0.1814556171204694,
+   "rod_worst": [
+    0.5153818201103543,
+    0.2685369057006457,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.20791200781855362,
+   "H": [
+    1.2,
+    0.4
+   ],
+   "R": [
+    1.8,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.044253354512990395,
+    "headbanger_combo"
+   ],
+   "vel_median": -0.005376184365270764,
+   "dev_max_median": -0.10531285637044085,
+   "dev_mean_median": -0.010277800918733798,
+   "held": 2.8004299715658583,
+   "held_ref": 2.674629492724832
+  },
+  "u100": {
+   "n": 28,
+   "head_worst": [
+    2.67266350099627,
+    0.8108483938036143,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1"
+   ],
+   "head_near_mean": -0.005935611608689273,
+   "rod_worst": [
+    0.30162889246309543,
+    0.010096053998021508,
+    "simple_nod"
+   ],
+   "rod_sig": [
+    "simple_nod"
+   ],
+   "rod_near_mean": -0.397212942231112,
+   "H": [
+    0.4,
+    0.4
+   ],
+   "R": [
+    0.6000000000000001,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.16035374891243503,
+    "neck_recoil"
+   ],
+   "vel_median": -0.021756133670326194,
+   "dev_max_median": -0.020001138380486325,
+   "dev_mean_median": -0.008044487201335297,
+   "held": 2.7036942863408617,
+   "held_ref": 2.6746294927248324
+  },
+  "jit": {
+   "n": 28,
+   "head_worst": [
+    0.667860036703412,
+    0.4492516008217645,
+    "dying1"
+   ],
+   "head_sig": [],
+   "head_near_mean": -0.08483510193088954,
+   "rod_worst": [
+    1.5219050464600041,
+    1.8693940936126132,
+    "reprimand1"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": -0.053866606323827615,
+   "H": [
+    1.0,
+    0.4
+   ],
+   "R": [
+    1.2,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.048888984617843634,
+    "dying1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": -0.0251089041585005,
+   "dev_mean_median": 0.0019466799553492543,
+   "held": 2.869012908441895,
+   "held_ref": 2.6746294927248324
+  },
+  "alt": {
+   "n": 28,
+   "head_worst": [
+    1.2681533873488293,
+    0.2403223747250185,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo"
+   ],
+   "head_near_mean": -0.034628876827184074,
+   "rod_worst": [
+    3.4546072840351014,
+    1.8233903690571263,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": -0.01075623196814415,
+   "H": [
+    0.2,
+    0.4
+   ],
+   "R": [
+    2.0,
+    1.4
+   ],
+   "new_always": [],
+   "new_more": [
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.414805573336421,
+    "yeah_nod"
+   ],
+   "vel_median": -0.046384683420468864,
+   "dev_max_median": -0.2082982603539365,
+   "dev_mean_median": -0.004756722285532592,
+   "held": 2.7845698423267105,
+   "held_ref": 2.674629492724832
+  }
+ },
+ "daemon": {
+  "u50 x0.8": {
+   "n": 28,
+   "head_worst": [
+    2.458208992890947,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1"
+   ],
+   "head_near_mean": 0.749765019756717,
+   "rod_worst": [
+    1.2287477294720226,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.37672444482204076,
+   "H": [
+    6.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.47"
+   ],
+   "vel_worst": [
+    -0.021033913486829925,
+    "cheerful1"
+   ],
+   "vel_median": 0.000809146422222351,
+   "dev_max_median": -0.01765873511725502,
+   "dev_mean_median": -0.020137138253945253,
+   "held": 2.6044880258177012,
+   "held_ref": 2.511853148480751
+  },
+  "u50 x0.9": {
+   "n": 28,
+   "head_worst": [
+    3.571635045834281,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.6756655549648327,
+   "rod_worst": [
+    1.7491494058970751,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": -0.11581373390851679,
+   "H": [
+    5.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.02307295698304257,
+    "reprimand2"
+   ],
+   "vel_median": 0.0012891633116858259,
+   "dev_max_median": -0.060647253156296266,
+   "dev_mean_median": -0.02947716182603629,
+   "held": 2.6423799220557544,
+   "held_ref": 2.511853148480751
+  },
+  "u50 x0.95": {
+   "n": 28,
+   "head_worst": [
+    3.1717310919863175,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1",
+    "oops1"
+   ],
+   "head_near_mean": -0.08155759611889914,
+   "rod_worst": [
+    0.3104743374521126,
+    0.0,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1"
+   ],
+   "rod_near_mean": -0.242429965319112,
+   "H": [
+    3.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "dance2",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.033629990531984566,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0015691848503310568,
+   "held": 3.009204000319955,
+   "held_ref": 2.511853148480751
+  },
+  "u50 x1.05": {
+   "n": 28,
+   "head_worst": [
+    1.3448999864788878,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_near_mean": 0.07578689038155516,
+   "rod_worst": [
+    1.2407879934872534,
+    0.0,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.3433107576166109,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.020933859626144136,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0002612100104124604,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.5718330072421525,
+   "held_ref": 2.511853148480751
+  },
+  "u50 x1.1": {
+   "n": 28,
+   "head_worst": [
+    3.009736611182668,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.3437267590437714,
+   "rod_worst": [
+    1.4277099836884615,
+    0.0,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1"
+   ],
+   "rod_near_mean": -0.2768067020757511,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04293420731458819,
+    "dying1"
+   ],
+   "vel_median": -0.00197268306108489,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.029730894085796877,
+   "held": 3.079311078485993,
+   "held_ref": 2.511853148480751
+  },
+  "u50 x1.2": {
+   "n": 28,
+   "head_worst": [
+    3.914624865423381,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.07815924220072472,
+   "rod_worst": [
+    2.4176559410433693,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.838311611602,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "new_more": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04587140672692924,
+    "neck_recoil"
+   ],
+   "vel_median": -0.002955289795241345,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.04238790058264133,
+   "held": 2.591028537041127,
+   "held_ref": 2.511853148480751
+  },
+  "u60 x0.8": {
+   "n": 28,
+   "head_worst": [
+    2.6921093971681165,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.5288189729677307,
+   "rod_worst": [
+    1.7247989475211294,
+    0.0,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.24529908353441593,
+   "H": [
+    4.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "helpful1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.47"
+   ],
+   "vel_worst": [
+    -0.05030164202897003,
+    "reprimand1"
+   ],
+   "vel_median": 0.0004598007970690876,
+   "dev_max_median": -0.01649853997922257,
+   "dev_mean_median": -0.009587855995469324,
+   "held": 2.696520984960303,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 x0.9": {
+   "n": 28,
+   "head_worst": [
+    2.1569942462137144,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "side_peekaboo"
+   ],
+   "head_near_mean": -0.05230663221887818,
+   "rod_worst": [
+    1.1289051985363499,
+    0.0,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "reprimand2"
+   ],
+   "rod_near_mean": -0.2830308282159822,
+   "H": [
+    4.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "helpful1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.02250091541680832,
+    "cheerful1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0028404004676862854,
+   "held": 3.376642417800645,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 x0.95": {
+   "n": 28,
+   "head_worst": [
+    2.451440428997835,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.014424115647973098,
+   "rod_worst": [
+    1.7804640502943343,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "reprimand1",
+    "reprimand2"
+   ],
+   "rod_near_mean": -0.4003883505183841,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "reprimand2"
+   ],
+   "new_more": [
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.1620315375764746,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.00044535546227593426,
+   "held": 2.9096834363875086,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 x1.05": {
+   "n": 28,
+   "head_worst": [
+    2.4343306368335407,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.5708212473611248,
+   "rod_worst": [
+    0.605403226282256,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1"
+   ],
+   "rod_near_mean": -0.17187068346751558,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.024398949882451837,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0014556617151968432,
+   "dev_max_median": 0.0025590858789543702,
+   "dev_mean_median": 0.015290699505638827,
+   "held": 2.670668422445616,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 x1.1": {
+   "n": 28,
+   "head_worst": [
+    3.15996967217637,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.3562709758376886,
+   "rod_worst": [
+    1.912228040009654,
+    0.0,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "rod_near_mean": 0.19202128910982816,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    3.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.0357874884903856,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0028312119627847965,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.016448231275771386,
+   "held": 2.591235669398145,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 x1.2": {
+   "n": 28,
+   "head_worst": [
+    2.097249606485885,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.6022342948532683,
+   "rod_worst": [
+    1.9848466939608223,
+    0.0,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "reprimand2"
+   ],
+   "rod_near_mean": 0.5482315874083905,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    3.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04448258524129556,
+    "neck_recoil"
+   ],
+   "vel_median": -0.004076662370119832,
+   "dev_max_median": 0.021850165157365486,
+   "dev_mean_median": 0.05551091430502603,
+   "held": 2.9228527955946992,
+   "held_ref": 2.8055912921079647
+  },
+  "u30 x0.8": {
+   "n": 28,
+   "head_worst": [
+    2.410907014001091,
+    0.0,
+    "helpful1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "side_to_side_sway",
+    "simple_nod"
+   ],
+   "head_near_mean": 0.7946192884059405,
+   "rod_worst": [
+    2.3195237835360816,
+    0.0,
+    "dance2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": -0.6031432429730162,
+   "H": [
+    6.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    3.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "reprimand1"
+   ],
+   "accepted_worse": [
+    "sleep +0.51"
+   ],
+   "vel_worst": [
+    -0.07425567087296603,
+    "reprimand1"
+   ],
+   "vel_median": 0.0019015541371474876,
+   "dev_max_median": -0.006300449884404591,
+   "dev_mean_median": -0.037889882360053424,
+   "held": 2.302823696140005,
+   "held_ref": 2.277106169068802
+  },
+  "u30 x0.9": {
+   "n": 28,
+   "head_worst": [
+    0.8335266699859183,
+    0.0,
+    "fear1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo"
+   ],
+   "head_near_mean": 0.2558366553558754,
+   "rod_worst": [
+    0.9451251683524973,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "dance2",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod"
+   ],
+   "rod_near_mean": -0.44009990935451554,
+   "H": [
+    5.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.012246239254733449,
+    "oops1"
+   ],
+   "vel_median": 0.0008868334567817548,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.333186115255581,
+   "held_ref": 2.277106169068802
+  },
+  "u30 x0.95": {
+   "n": 28,
+   "head_worst": [
+    0.5552684882451377,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1"
+   ],
+   "head_near_mean": 0.14744632513768569,
+   "rod_worst": [
+    0.666304278592385,
+    0.0,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "rod_near_mean": -0.9055196155877622,
+   "H": [
+    4.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.013528588670516983,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.522449124901292,
+   "held_ref": 2.277106169068802
+  },
+  "u30 x1.05": {
+   "n": 28,
+   "head_worst": [
+    0.6106421366337855,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "head_near_mean": 0.003623316374595308,
+   "rod_worst": [
+    1.7564142876072264,
+    0.0,
+    "dance2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dying1"
+   ],
+   "rod_near_mean": -0.4579785443448439,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [
+    "dance2",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.046419407095381726,
+    "fear1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 1.9584508695523213,
+   "held_ref": 2.277106169068802
+  },
+  "u30 x1.1": {
+   "n": 28,
+   "head_worst": [
+    1.520147122446839,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.6611128166415694,
+   "rod_worst": [
+    0.2937094050248188,
+    0.0,
+    "chicken_peck"
+   ],
+   "rod_sig": [],
+   "rod_near_mean": -0.5011842721792019,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    3.0
+   ],
+   "new_always": [],
+   "new_more": [],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.036988580527194226,
+    "oops1"
+   ],
+   "vel_median": -0.0038729536593520297,
+   "dev_max_median": 0.1356874099762937,
+   "dev_mean_median": 0.04934998874364735,
+   "held": 1.8882517513654262,
+   "held_ref": 2.277106169068802
+  },
+  "u30 x1.2": {
+   "n": 28,
+   "head_worst": [
+    1.7527739699344602,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "head_near_mean": -0.34719276634700247,
+   "rod_worst": [
+    0.5396021273061846,
+    0.0,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dying1"
+   ],
+   "rod_near_mean": -0.4694821802376949,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.05472955260162504,
+    "neck_recoil"
+   ],
+   "vel_median": -0.007221797394889762,
+   "dev_max_median": 0.10502592069916222,
+   "dev_mean_median": 0.07558488765739652,
+   "held": 2.2045557288274273,
+   "held_ref": 2.277106169068802
+  },
+  "jit x0.8": {
+   "n": 28,
+   "head_worst": [
+    5.173968575853393,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.8363654499431047,
+   "rod_worst": [
+    1.7162302819750828,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.2602551782390336,
+   "H": [
+    6.0,
+    1.0
+   ],
+   "R": [
+    3.0,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "reprimand1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "reprimand1"
+   ],
+   "accepted_worse": [
+    "sleep +0.40"
+   ],
+   "vel_worst": [
+    -0.05269292536254189,
+    "reprimand1"
+   ],
+   "vel_median": 0.002759830973212196,
+   "dev_max_median": -0.3223809569236499,
+   "dev_mean_median": -0.07104965060593824,
+   "held": 2.690461349215643,
+   "held_ref": 2.578041185624372
+  },
+  "jit x0.9": {
+   "n": 28,
+   "head_worst": [
+    3.488693553969438,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.46467629684392286,
+   "rod_worst": [
+    1.2571041101875018,
+    0.0,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.04452494444279081,
+   "H": [
+    5.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.04050599752372408,
+    "dying1"
+   ],
+   "vel_median": 0.0010454979490354122,
+   "dev_max_median": -0.11145659140494224,
+   "dev_mean_median": -0.03672205471679103,
+   "held": 2.567734291464463,
+   "held_ref": 2.578041185624372
+  },
+  "jit x0.95": {
+   "n": 28,
+   "head_worst": [
+    4.831604806897665,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.36859646580572614,
+   "rod_worst": [
+    1.2571041101875018,
+    0.0,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.06435659994867292,
+   "H": [
+    3.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.03325812600902023,
+    "reprimand1"
+   ],
+   "vel_median": 0.0011042559553625653,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.030885885124375345,
+   "held": 3.065578623064542,
+   "held_ref": 2.578041185624372
+  },
+  "jit x1.05": {
+   "n": 28,
+   "head_worst": [
+    2.887073983931785,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.05625597122431778,
+   "rod_worst": [
+    1.4600627481388333,
+    0.0,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.1589046356394444,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    1.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_more": [],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.020776032158184687,
+    "helpful1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.0002850658398443895,
+   "held": 2.2900640787383564,
+   "held_ref": 2.578041185624372
+  },
+  "jit x1.1": {
+   "n": 28,
+   "head_worst": [
+    2.306481254780202,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_near_mean": -0.14645587172381708,
+   "rod_worst": [
+    1.471107607923857,
+    0.0,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.3995671766941545,
+   "H": [
+    0.0,
+    1.0
+   ],
+   "R": [
+    3.0,
+    2.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.041680946662648766,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0003678497344630216,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.0,
+   "held": 2.345472102997352,
+   "held_ref": 2.578041185624372
+  },
+  "jit x1.2": {
+   "n": 28,
+   "head_worst": [
+    3.404787911363023,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.24775477338932664,
+   "rod_worst": [
+    2.206216853504352,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.8485816987721652,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    4.0,
+    2.0
+   ],
+   "new_always": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "new_more": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.050471545326715384,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0025551827801409965,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.029476305966436633,
+   "held": 2.6267619867190954,
+   "held_ref": 2.578041185624372
+  },
+  "alt x0.8": {
+   "n": 28,
+   "head_worst": [
+    3.258482945373827,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1"
+   ],
+   "head_near_mean": 0.7459225513860819,
+   "rod_worst": [
+    2.136927787764267,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": -0.05233390151255105,
+   "H": [
+    5.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "accepted_worse": [
+    "sleep +0.49"
+   ],
+   "vel_worst": [
+    -0.08935860012073149,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.005048463021501193,
+   "dev_max_median": -0.030174148663751232,
+   "dev_mean_median": -0.03827731880710135,
+   "held": 2.5534792889216296,
+   "held_ref": 2.738665141547169
+  },
+  "alt x0.9": {
+   "n": 28,
+   "head_worst": [
+    3.754661982140602,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.3709386057825186,
+   "rod_worst": [
+    0.9452898069546931,
+    0.0,
+    "neck_recoil"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": -0.0230719200112266,
+   "H": [
+    5.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    3.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.11415635435215077,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.006879152425226465,
+   "dev_max_median": -0.003993491280694705,
+   "dev_mean_median": -0.026890093398061407,
+   "held": 3.021546051892915,
+   "held_ref": 2.738665141547169
+  },
+  "alt x0.95": {
+   "n": 28,
+   "head_worst": [
+    2.8185483976764054,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand2"
+   ],
+   "head_near_mean": -0.052116471509104034,
+   "rod_worst": [
+    1.7007556403775386,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "rod_near_mean": -0.393352297258085,
+   "H": [
+    3.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    3.0
+   ],
+   "new_always": [
+    "dance2",
+    "dying1",
+    "helpful1"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.1542966921824802,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.003879804840583298,
+   "held": 3.2420530188954224,
+   "held_ref": 2.738665141547169
+  },
+  "alt x1.05": {
+   "n": 28,
+   "head_worst": [
+    1.5772063607398312,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand2",
+    "welcoming2"
+   ],
+   "head_near_mean": -0.30186816994351473,
+   "rod_worst": [
+    2.564588843346069,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "headbanger_combo",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.08411898086200902,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [],
+   "new_more": [],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.10993187639661983,
+    "headbanger_combo"
+   ],
+   "vel_median": -0.000276838230798937,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.0031165073854017497,
+   "held": 2.8594363241191827,
+   "held_ref": 2.738665141547169
+  },
+  "alt x1.1": {
+   "n": 28,
+   "head_worst": [
+    3.9312298850576637,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.1035474726717039,
+   "rod_worst": [
+    4.081967500659984,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "reprimand2"
+   ],
+   "rod_near_mean": -0.24033077630002822,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "new_more": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.05358640702726658,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.035101742858257096,
+   "held": 2.945095889310591,
+   "held_ref": 2.738665141547169
+  },
+  "alt 60 Hz": {
+   "n": 28,
+   "head_worst": [
+    4.323290229322185,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.028362144694588236,
+   "rod_worst": [
+    4.263690893095008,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.3640731975337149,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    3.0
+   ],
+   "new_always": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "new_more": [
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.06773868042526354,
+    "neck_recoil"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.021035219904585747,
+   "held": 2.5808409186143773,
+   "held_ref": 2.738665141547169
+  },
+  "u100 x0.8": {
+   "n": 28,
+   "head_worst": [
+    3.0077379951423424,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 0.7232150845292112,
+   "rod_worst": [
+    1.6567285849339477,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 0.6092557979447552,
+   "H": [
+    5.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +0.46"
+   ],
+   "vel_worst": [
+    -0.03671170163593873,
+    "reprimand1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.030533768486802525,
+   "held": 3.237141033871887,
+   "held_ref": 2.5433467526980333
+  },
+  "u100 x0.9": {
+   "n": 28,
+   "head_worst": [
+    1.5827819762413782,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.25929061009106813,
+   "rod_worst": [
+    0.5299914129879237,
+    0.0,
+    "yeah_nod"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "yeah_nod"
+   ],
+   "rod_near_mean": -0.13193489396255478,
+   "H": [
+    4.0,
+    0.0
+   ],
+   "R": [
+    1.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dying1",
+    "helpful1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.031186662380779218,
+    "yeah_nod"
+   ],
+   "vel_median": 0.00037818042453097167,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -0.016053423104750192,
+   "held": 3.02939494411584,
+   "held_ref": 2.5433467526980333
+  },
+  "u100 x0.95": {
+   "n": 28,
+   "head_worst": [
+    1.986445804788791,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dying1",
+    "oops1",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.09687027617425777,
+   "rod_worst": [
+    0.9115575574294628,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "headbanger_combo"
+   ],
+   "rod_near_mean": 0.15778211002267642,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.07441669656032235,
+    "headbanger_combo"
+   ],
+   "vel_median": 0.00017018717936134742,
+   "dev_max_median": -0.01287228267668683,
+   "dev_mean_median": -0.001994879983796581,
+   "held": 3.349516164808649,
+   "held_ref": 2.5433467526980333
+  },
+  "u100 x1.05": {
+   "n": 28,
+   "head_worst": [
+    1.9425052828894458,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "oops1",
+    "reprimand2"
+   ],
+   "head_near_mean": -0.06585940685035635,
+   "rod_worst": [
+    0.837545809379094,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dying1",
+    "headbanger_combo",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 0.07560155787639186,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    0.0,
+    1.0
+   ],
+   "new_always": [],
+   "new_more": [],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.0856840204398539,
+    "reprimand1"
+   ],
+   "vel_median": -0.00022945307012617322,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.01861895103380093,
+   "held": 3.0167536629125835,
+   "held_ref": 2.5433467526980333
+  },
+  "u100 x1.1": {
+   "n": 28,
+   "head_worst": [
+    2.828948980153874,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "oops1"
+   ],
+   "head_near_mean": -0.12040902619404527,
+   "rod_worst": [
+    1.4256711273589975,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.43262717442987114,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.08788975538437926,
+    "reprimand1"
+   ],
+   "vel_median": -0.0012926308470542214,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.008392380917906977,
+   "held": 3.065994478694772,
+   "held_ref": 2.5433467526980333
+  },
+  "u100 x1.2": {
+   "n": 28,
+   "head_worst": [
+    0.7689796506255409,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "oops1",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.20496274222974484,
+   "rod_worst": [
+    2.1329199121219844,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.5736584905968568,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    1.0,
+    1.0
+   ],
+   "new_always": [
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.08639812706969341,
+    "reprimand1"
+   ],
+   "vel_median": -0.0026556735966374867,
+   "dev_max_median": 0.025442620950564765,
+   "dev_mean_median": 0.05684382610558193,
+   "held": 3.504434472410809,
+   "held_ref": 2.5433467526980333
+  },
+  "alt x0.5": {
+   "n": 28,
+   "head_worst": [
+    5.974540150818881,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.6567636024128733,
+   "rod_worst": [
+    7.0430124402223235,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 2.248546479535367,
+   "H": [
+    7.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    3.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1"
+   ],
+   "accepted_worse": [
+    "sleep +1.07",
+    "toc-toc-toc +0.32"
+   ],
+   "vel_worst": [
+    -0.0753835094039822,
+    "cheerful1"
+   ],
+   "vel_median": 0.02966397201368831,
+   "dev_max_median": -0.2994369443189775,
+   "dev_mean_median": -0.06923760012198711,
+   "held": 0.4777391972323903,
+   "held_ref": 2.738665141547169
+  },
+  "alt 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    6.994764419729402,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.7377433457950977,
+   "rod_worst": [
+    5.80610333792707,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 1.8457359725627325,
+   "H": [
+    7.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    3.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "lonely1",
+    "reprimand1"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "helpful1",
+    "lonely1",
+    "reprimand1"
+   ],
+   "accepted_worse": [
+    "sleep +0.86",
+    "toc-toc-toc +0.30"
+   ],
+   "vel_worst": [
+    -0.05429866402810857,
+    "cheerful1"
+   ],
+   "vel_median": 0.019975172597971602,
+   "dev_max_median": -0.3406979295749393,
+   "dev_mean_median": -0.08095569555237761,
+   "held": 1.7094241398521646,
+   "held_ref": 2.738665141547169
+  },
+  "alt 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    3.0740179857246925,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "side_to_side_sway",
+    "welcoming2",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.17368971982092915,
+   "rod_worst": [
+    6.340366750020739,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.8530081700068526,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    3.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.20608520357022303,
+    "dying1"
+   ],
+   "vel_median": -0.028564205051547997,
+   "dev_max_median": 0.3218499383838842,
+   "dev_mean_median": 0.3686817485838449,
+   "held": 5.469433914525445,
+   "held_ref": 2.738665141547169
+  },
+  "u50 x0.5": {
+   "n": 28,
+   "head_worst": [
+    4.781157135870657,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.5040129280464922,
+   "rod_worst": [
+    7.466630201446077,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 3.222772704384394,
+   "H": [
+    7.0,
+    0.0
+   ],
+   "R": [
+    5.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +1.04",
+    "toc-toc-toc +0.36"
+   ],
+   "vel_worst": [
+    -0.040168830325196025,
+    "yes1"
+   ],
+   "vel_median": 0.009809222918766847,
+   "dev_max_median": -0.10558613038804743,
+   "dev_mean_median": -0.07001693364702835,
+   "held": 1.1180052702009327,
+   "held_ref": 2.511853148480751
+  },
+  "u50 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    4.613853564716237,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.4757328447230693,
+   "rod_worst": [
+    4.952720684007343,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 1.8629874348943756,
+   "H": [
+    9.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.84",
+    "toc-toc-toc +0.34"
+   ],
+   "vel_worst": [
+    -0.048249745980417424,
+    "yes1"
+   ],
+   "vel_median": 0.005608043119148254,
+   "dev_max_median": -0.07773353079001333,
+   "dev_mean_median": -0.08772598446373797,
+   "held": 2.218571122661757,
+   "held_ref": 2.511853148480751
+  },
+  "u50 x2": {
+   "n": 28,
+   "head_worst": [
+    1.7860821985509325,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dance2",
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.3700689136592188,
+   "rod_worst": [
+    6.195994005707627,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "rod_near_mean": 2.3981052232933604,
+   "H": [
+    2.0,
+    0.0
+   ],
+   "R": [
+    5.0,
+    1.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.14377034559608304,
+    "reprimand2"
+   ],
+   "vel_median": -0.00800089151755623,
+   "dev_max_median": 0.04749103728416637,
+   "dev_mean_median": 0.3149656797205377,
+   "held": 4.575110479042801,
+   "held_ref": 2.511853148480751
+  },
+  "u30 x0.5": {
+   "n": 28,
+   "head_worst": [
+    4.686534012775079,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "simple_nod",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.7270679606116952,
+   "rod_worst": [
+    8.123081794077773,
+    0.0,
+    "dying1"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 3.064547425532296,
+   "H": [
+    10.0,
+    0.0
+   ],
+   "R": [
+    5.0,
+    3.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +1.07",
+    "toc-toc-toc +0.34"
+   ],
+   "vel_worst": [
+    -0.07438565187441548,
+    "reprimand1"
+   ],
+   "vel_median": 0.012882071667591755,
+   "dev_max_median": -0.19923833554065107,
+   "dev_mean_median": -0.11827571765030617,
+   "held": 0.6711437069837914,
+   "held_ref": 2.2771061690688015
+  },
+  "u30 50 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.1033609662841124,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -1.136697758832446,
+   "rod_worst": [
+    2.9125457463774334,
+    0.0,
+    "dance2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "oops1",
+    "reprimand2"
+   ],
+   "rod_near_mean": 1.0546652612312253,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    6.0,
+    3.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.136151673431106,
+    "neck_recoil"
+   ],
+   "vel_median": -0.00924055287155695,
+   "dev_max_median": 0.4598532591431035,
+   "dev_mean_median": 0.3034511647316581,
+   "held": 2.7883067293579766,
+   "held_ref": 2.2771061690688015
+  },
+  "u30 x2": {
+   "n": 28,
+   "head_worst": [
+    1.6415192913738146,
+    0.0,
+    "neck_recoil"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -1.334114011349156,
+   "rod_worst": [
+    4.310442838653408,
+    0.0,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.8432672511047288,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    5.0,
+    3.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.20915692540645897,
+    "dying1"
+   ],
+   "vel_median": -0.010945119541749315,
+   "dev_max_median": 0.4896313344166949,
+   "dev_mean_median": 0.26363059636361874,
+   "held": 3.5618260110304756,
+   "held_ref": 2.2771061690688015
+  },
+  "u30 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    3.687688446754832,
+    0.0,
+    "reprimand2"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "reprimand2",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -1.260145545046965,
+   "rod_worst": [
+    6.2268429821118705,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "rod_near_mean": 1.4981534251982491,
+   "H": [
+    3.0,
+    0.0
+   ],
+   "R": [
+    5.0,
+    3.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.3231646390515835,
+    "yeah_nod"
+   ],
+   "vel_median": -0.037356598716906,
+   "dev_max_median": 1.0161479824487403,
+   "dev_mean_median": 0.9166252872496429,
+   "held": 5.879441165536242,
+   "held_ref": 2.2771061690688015
+  },
+  "u60 x0.5": {
+   "n": 28,
+   "head_worst": [
+    5.219953100596219,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.7577779591936638,
+   "rod_worst": [
+    7.385620610320774,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": 2.818782152874897,
+   "H": [
+    10.0,
+    1.0
+   ],
+   "R": [
+    4.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "reprimand2",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +1.03",
+    "toc-toc-toc +0.35"
+   ],
+   "vel_worst": [
+    -0.045059214895705524,
+    "reprimand1"
+   ],
+   "vel_median": 0.014477332034476487,
+   "dev_max_median": -0.1356068532186434,
+   "dev_mean_median": -0.07096939144075301,
+   "held": 1.4987518880267858,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 50 Hz": {
+   "n": 28,
+   "head_worst": [
+    2.3965020713260303,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "side_peekaboo"
+   ],
+   "head_near_mean": 0.521178799419961,
+   "rod_worst": [
+    0.7844290044444069,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2"
+   ],
+   "rod_near_mean": -0.03511543776380296,
+   "H": [
+    5.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "helpful1",
+    "reprimand2"
+   ],
+   "accepted_worse": [
+    "sleep +0.40"
+   ],
+   "vel_worst": [
+    -0.0265509002122003,
+    "reprimand1"
+   ],
+   "vel_median": 0.00038751463256225804,
+   "dev_max_median": -0.03299411532083063,
+   "dev_mean_median": -0.03267155694665139,
+   "held": 2.572310201993864,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.0742656125299925,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "dance2",
+    "headbanger_combo",
+    "neck_recoil"
+   ],
+   "head_near_mean": -0.3951390320138575,
+   "rod_worst": [
+    3.35116582721861,
+    0.0,
+    "dance2"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.575253727288406,
+   "H": [
+    2.0,
+    1.0
+   ],
+   "R": [
+    4.0,
+    1.0
+   ],
+   "new_always": [
+    "dance2",
+    "dying1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.17351949728561739,
+    "dying1"
+   ],
+   "vel_median": -0.007762498801269835,
+   "dev_max_median": 0.14281192355179745,
+   "dev_mean_median": 0.25610066660576747,
+   "held": 3.4814420830545694,
+   "held_ref": 2.8055912921079647
+  },
+  "u60 x2": {
+   "n": 28,
+   "head_worst": [
+    2.187273717898174,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "dance2",
+    "headbanger_combo",
+    "neck_recoil",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.5242734543113989,
+   "rod_worst": [
+    4.466933673399665,
+    0.0,
+    "reprimand2"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.6400307262427165,
+   "H": [
+    2.0,
+    1.0
+   ],
+   "R": [
+    4.0,
+    1.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.18118948965981857,
+    "dying1"
+   ],
+   "vel_median": -0.008829003821494597,
+   "dev_max_median": 0.11188746346376321,
+   "dev_mean_median": 0.41003535081204856,
+   "held": 5.18342288304077,
+   "held_ref": 2.8055912921079647
+  },
+  "jit x0.5": {
+   "n": 28,
+   "head_worst": [
+    5.975654478286256,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.714594904376965,
+   "rod_worst": [
+    8.279136918921669,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 3.62193250467634,
+   "H": [
+    9.0,
+    1.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.99",
+    "toc-toc-toc +0.34"
+   ],
+   "vel_worst": [
+    -0.035925260380178514,
+    "reprimand1"
+   ],
+   "vel_median": 0.018819387651073605,
+   "dev_max_median": -0.519936113904258,
+   "dev_mean_median": -0.14095641242008472,
+   "held": 0.7253605722543723,
+   "held_ref": 2.578041185624372
+  },
+  "jit 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    5.369080066539152,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.4017349166167115,
+   "rod_worst": [
+    5.906398580920898,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "reprimand2",
+    "side_to_side_sway",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 2.1374810431101685,
+   "H": [
+    9.0,
+    1.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "reprimand1",
+    "side_peekaboo"
+   ],
+   "accepted_worse": [
+    "sleep +0.72",
+    "toc-toc-toc +0.31"
+   ],
+   "vel_worst": [
+    -0.041481317619960656,
+    "reprimand1"
+   ],
+   "vel_median": 0.008675804489030214,
+   "dev_max_median": -0.45630116707294555,
+   "dev_mean_median": -0.10218962537559893,
+   "held": 1.893695760079088,
+   "held_ref": 2.578041185624372
+  },
+  "jit 50 Hz": {
+   "n": 28,
+   "head_worst": [
+    1.6895574639102549,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1"
+   ],
+   "head_near_mean": -0.05060927907022237,
+   "rod_worst": [
+    1.454536476374825,
+    0.0,
+    "chicken_peck"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.06453741921586245,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    2.0,
+    2.0
+   ],
+   "new_always": [],
+   "new_more": [],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.010274372492645067,
+    "helpful1"
+   ],
+   "vel_median": 0.0,
+   "dev_max_median": 0.0,
+   "dev_mean_median": -2.0617696924463136e-06,
+   "held": 2.5045943557871913,
+   "held_ref": 2.578041185624372
+  },
+  "jit 60 Hz": {
+   "n": 28,
+   "head_worst": [
+    2.775685871045077,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_near_mean": -0.24141614573839554,
+   "rod_worst": [
+    2.65149926340401,
+    0.0,
+    "headbanger_combo"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 1.0903812093625531,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "new_more": [
+    "dance2",
+    "dying1",
+    "headbanger_combo"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.05428994957694022,
+    "dying1"
+   ],
+   "vel_median": -0.003234242316721758,
+   "dev_max_median": 0.0,
+   "dev_mean_median": 0.033573308802600677,
+   "held": 2.53153716548633,
+   "held_ref": 2.578041185624372
+  },
+  "jit x2": {
+   "n": 28,
+   "head_worst": [
+    3.3462936405461328,
+    0.0,
+    "headbanger_combo"
+   ],
+   "head_sig": [
+    "dance2",
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "side_to_side_sway",
+    "welcoming2",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.22254170936722076,
+   "rod_worst": [
+    5.796192301045741,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "rod_near_mean": 1.5749348864135968,
+   "H": [
+    2.0,
+    1.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.19399864413909135,
+    "dying1"
+   ],
+   "vel_median": -0.010793603952603814,
+   "dev_max_median": 0.06189051519887271,
+   "dev_mean_median": 0.33131150073789795,
+   "held": 4.90610761319288,
+   "held_ref": 2.578041185624372
+  },
+  "jit 100 Hz": {
+   "n": 28,
+   "head_worst": [
+    2.6229563293368923,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "headbanger_combo",
+    "neck_recoil",
+    "side_to_side_sway",
+    "welcoming2",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.41804906438298994,
+   "rod_worst": [
+    5.362914221317036,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 2.590795635938574,
+   "H": [
+    1.0,
+    1.0
+   ],
+   "R": [
+    5.0,
+    2.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.1670236102290642,
+    "dying1"
+   ],
+   "vel_median": -0.01467763956616741,
+   "dev_max_median": 0.16100229867123844,
+   "dev_mean_median": 0.3850410162134268,
+   "held": 5.432094965236268,
+   "held_ref": 2.578041185624372
+  },
+  "u100 30 Hz": {
+   "n": 28,
+   "head_worst": [
+    8.606353044615549,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "side_to_side_sway",
+    "welcoming2"
+   ],
+   "head_near_mean": 2.669625472503824,
+   "rod_worst": [
+    9.824775269010964,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 5.072335015686089,
+   "H": [
+    11.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "headbanger_combo",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +1.26",
+    "toc-toc-toc +0.37"
+   ],
+   "vel_worst": [
+    -0.034912804945471776,
+    "reprimand1"
+   ],
+   "vel_median": 0.022001353647186195,
+   "dev_max_median": -0.48706235952205224,
+   "dev_mean_median": -0.2640079223653602,
+   "held": 0.5941953053274139,
+   "held_ref": 2.543346752698034
+  },
+  "u100 x0.5": {
+   "n": 28,
+   "head_worst": [
+    7.157396287968772,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.845922574327201,
+   "rod_worst": [
+    7.161804874297528,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 3.0966101672892057,
+   "H": [
+    8.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +1.01",
+    "toc-toc-toc +0.37"
+   ],
+   "vel_worst": [
+    -0.06107846256558502,
+    "yes1"
+   ],
+   "vel_median": 0.010583488428232701,
+   "dev_max_median": -0.21346732410862246,
+   "dev_mean_median": -0.08594247782325373,
+   "held": 1.555596768785563,
+   "held_ref": 2.543346752698034
+  },
+  "u100 60 Hz": {
+   "n": 28,
+   "head_worst": [
+    5.392209861582377,
+    0.0,
+    "dying1"
+   ],
+   "head_sig": [
+    "chicken_peck",
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "oops1",
+    "reprimand1",
+    "side_peekaboo",
+    "welcoming2"
+   ],
+   "head_near_mean": 1.2742814187596554,
+   "rod_worst": [
+    5.119219317172329,
+    0.0,
+    "dance3"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "reprimand2",
+    "side_to_side_sway",
+    "understanding2",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 2.114628910361118,
+   "H": [
+    8.0,
+    0.0
+   ],
+   "R": [
+    4.0,
+    1.0
+   ],
+   "new_always": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "curious1",
+    "dance2",
+    "dance3",
+    "dying1",
+    "fear1",
+    "helpful1",
+    "lonely1",
+    "side_peekaboo",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [
+    "sleep +0.80",
+    "toc-toc-toc +0.35"
+   ],
+   "vel_worst": [
+    -0.07127536419091929,
+    "yes1"
+   ],
+   "vel_median": 0.006232404097116784,
+   "dev_max_median": -0.10696323751335735,
+   "dev_mean_median": -0.09122084936777258,
+   "held": 2.0393370592837146,
+   "held_ref": 2.543346752698034
+  },
+  "u100 x2": {
+   "n": 28,
+   "head_worst": [
+    2.807482764039001,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "neck_recoil",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "head_near_mean": -0.1576446349586954,
+   "rod_worst": [
+    5.399166658739612,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "oops1",
+    "reprimand2",
+    "side_to_side_sway",
+    "yeah_nod"
+   ],
+   "rod_near_mean": 2.4627361308014786,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    5.0,
+    1.0
+   ],
+   "new_always": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "new_more": [
+    "dance2",
+    "dance3",
+    "dying1",
+    "side_to_side_sway"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.18475798411506994,
+    "chicken_peck"
+   ],
+   "vel_median": -0.015220717850382592,
+   "dev_max_median": 0.1321165429864134,
+   "dev_mean_median": 0.3398935835270434,
+   "held": 5.528820847892837,
+   "held_ref": 2.543346752698034
+  }
+ },
+ "daemon_cross": {
+  "u30": {
+   "n": 28,
+   "head_worst": [
+    3.4088051470564436,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "yeah_nod"
+   ],
+   "head_near_mean": 0.1697661465255779,
+   "rod_worst": [
+    6.2408877982851845,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "chicken_peck",
+    "dance2",
+    "dance3",
+    "dying1",
+    "headbanger_combo",
+    "reprimand1",
+    "side_to_side_sway"
+   ],
+   "rod_near_mean": 0.7548657796810144,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    1.0
+   ],
+   "new_always": [
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "new_more": [
+    "headbanger_combo",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.01322188386690093,
+    "curious1"
+   ],
+   "vel_median": 0.015113980595136745,
+   "dev_max_median": -0.24285975373247953,
+   "dev_mean_median": 0.01433367078548565,
+   "held": 2.277106169068802,
+   "held_ref": 2.511853148480751
+  },
+  "u60": {
+   "n": 28,
+   "head_worst": [
+    2.8503950253348833,
+    0.0,
+    "side_to_side_sway"
+   ],
+   "head_sig": [
+    "dying1",
+    "oops1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway",
+    "yes1"
+   ],
+   "head_near_mean": 0.2708892771160649,
+   "rod_worst": [
+    3.2135201926179633,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1",
+    "simple_nod",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.09958692392319254,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    1.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1"
+   ],
+   "new_more": [
+    "dying1"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.0658842555402489,
+    "dying1"
+   ],
+   "vel_median": -0.004146961099086854,
+   "dev_max_median": -0.040265788342486175,
+   "dev_mean_median": -0.026884024329749623,
+   "held": 2.8055912921079647,
+   "held_ref": 2.511853148480751
+  },
+  "u100": {
+   "n": 28,
+   "head_worst": [
+    1.6184928127311977,
+    0.0,
+    "oops1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "neck_recoil",
+    "oops1",
+    "reprimand2"
+   ],
+   "head_near_mean": 0.13479664263389973,
+   "rod_worst": [
+    5.342116617911078,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "reprimand1",
+    "understanding2"
+   ],
+   "rod_near_mean": -0.36502465819769314,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    1.0,
+    1.0
+   ],
+   "new_always": [
+    "reprimand2"
+   ],
+   "new_more": [
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.15739009160212092,
+    "neck_recoil"
+   ],
+   "vel_median": -0.0161604735525111,
+   "dev_max_median": 0.03599041985454332,
+   "dev_mean_median": -0.005573496850762643,
+   "held": 2.5433467526980333,
+   "held_ref": 2.511853148480751
+  },
+  "jit": {
+   "n": 28,
+   "head_worst": [
+    2.1471942319335446,
+    0.0,
+    "reprimand1"
+   ],
+   "head_sig": [
+    "dying1",
+    "reprimand1",
+    "reprimand2",
+    "side_to_side_sway"
+   ],
+   "head_near_mean": -0.006011828225008268,
+   "rod_worst": [
+    6.866613373046542,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "neck_recoil",
+    "reprimand1"
+   ],
+   "rod_near_mean": -0.11902690913093807,
+   "H": [
+    1.0,
+    0.0
+   ],
+   "R": [
+    2.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.031362329817076984,
+    "cheerful1"
+   ],
+   "vel_median": -0.0015974244477574562,
+   "dev_max_median": -0.0867251533520057,
+   "dev_mean_median": 0.0008633561867158121,
+   "held": 2.578041185624372,
+   "held_ref": 2.511853148480751
+  },
+  "alt": {
+   "n": 28,
+   "head_worst": [
+    1.4851823484820827,
+    0.0,
+    "reprimand1"
+   ],
+   "head_sig": [
+    "headbanger_combo",
+    "reprimand1"
+   ],
+   "head_near_mean": 0.015490386895444075,
+   "rod_worst": [
+    7.903486689145566,
+    0.0,
+    "reprimand1"
+   ],
+   "rod_sig": [
+    "dying1",
+    "reprimand1",
+    "understanding2"
+   ],
+   "rod_near_mean": 0.0015650519248058587,
+   "H": [
+    0.0,
+    0.0
+   ],
+   "R": [
+    3.0,
+    1.0
+   ],
+   "new_always": [
+    "dying1",
+    "reprimand2"
+   ],
+   "new_more": [
+    "dying1",
+    "reprimand2"
+   ],
+   "accepted_worse": [],
+   "vel_worst": [
+    -0.40521327767104226,
+    "yeah_nod"
+   ],
+   "vel_median": -0.04943583403008578,
+   "dev_max_median": -0.08374709720949332,
+   "dev_mean_median": 4.610297008181504e-17,
+   "held": 2.738665141547169,
+   "held_ref": 2.511853148480751
+  }
+ },
+ "complete": {
+  "core": {
+   "runs": 5880,
+   "jobs": 168,
+   "duplicates": 0,
+   "missing": [],
+   "incomplete": [],
+   "split_moves": {},
+   "machines": {
+    "mac": [
+     "dying1",
+     "fear1",
+     "headbanger_combo",
+     "toc-toc-toc",
+     "understanding2"
+    ],
+    "linux-x86_64": [
+     "curious1",
+     "dance3",
+     "helpful1",
+     "laughing2",
+     "lonely1",
+     "neck_recoil",
+     "no1",
+     "simple_nod"
+    ],
+    "linux-aarch64": [
+     "cheerful1",
+     "chicken_peck",
+     "dance2",
+     "mini-deep-sleep",
+     "oops1",
+     "reprimand1",
+     "reprimand2",
+     "side_peekaboo",
+     "side_to_side_sway",
+     "sleep",
+     "thoughtful2",
+     "waiting",
+     "welcoming2",
+     "yeah_nod",
+     "yes1"
+    ]
+   }
+  },
+  "extra": {
+   "runs": 3360,
+   "jobs": 168,
+   "duplicates": 0,
+   "missing": [],
+   "incomplete": [],
+   "split_moves": {},
+   "machines": {
+    "mac": [
+     "dying1",
+     "fear1",
+     "headbanger_combo",
+     "toc-toc-toc",
+     "understanding2"
+    ],
+    "linux-x86_64": [
+     "curious1",
+     "dance3",
+     "helpful1",
+     "laughing2",
+     "lonely1",
+     "neck_recoil",
+     "no1",
+     "simple_nod"
+    ],
+    "linux-aarch64": [
+     "cheerful1",
+     "chicken_peck",
+     "dance2",
+     "mini-deep-sleep",
+     "oops1",
+     "reprimand1",
+     "reprimand2",
+     "side_peekaboo",
+     "side_to_side_sway",
+     "sleep",
+     "thoughtful2",
+     "waiting",
+     "welcoming2",
+     "yeah_nod",
+     "yes1"
+    ]
+   }
+  }
+ }
+}
