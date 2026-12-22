@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-22
+
+- integration.md and the prompt: when a protected copy is trusted (#14).
+
 ## 2026-12-18
 
 - CI builds and installs the package from the sdist (`smoke-sdist`), required by both publish jobs (#13).

@@ -35,7 +35,8 @@ while changing its motion as little as possible. Reference: https://github.com/c
    call per move can take tens of seconds on the robot. Warm the cache in a background thread at startup,
    and play the original move while its copy is not ready; the live filter still applies. While a protected
    copy plays, pass its targets to the live filter with protected=True (the copy is already filtered; it must
-   not be filtered twice); the filter continues from its last pose afterwards.
+   not be filtered twice); the filter continues from its last pose afterwards. protected=True is not checked:
+   use it only for an unmodified copy made with the live filter's filter, geometry and settings.
 5. Tests: add a test that runs safeshell.check(...) on every emotion and dance the app can play. Expect
    verdict "OK" or "near the margin" for the protected copies, and print the moves whose original hits the
    model. Skip the test when the emotions library cannot be downloaded.

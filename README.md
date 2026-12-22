@@ -126,8 +126,8 @@ except safeshell.NoSafeOutput:
     pass                                      # nothing checked to send this tick: keep the previous command
 ```
 
-A protected copy is not filtered twice: `play(traj, mini, safe_filter=f)` passes its frames to the live filter as
-already protected, and the filter continues from the last one.
+A protected copy is not filtered twice: when it matches the live filter and is unchanged, `play(traj, mini,
+safe_filter=f)` passes its frames as already protected, and the filter continues from the last one.
 
 **3. Verify.**
 

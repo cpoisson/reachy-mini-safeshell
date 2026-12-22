@@ -4,6 +4,9 @@
 
 The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in one distribution.
 
+- `play` trusts a protected copy only when it matches `safe_filter` (filter, geometry and build, settings, package
+  version) and is unchanged since `protect`; otherwise it filters every frame and warns (#14).
+
 - One distribution, `reachy-mini-safeshell`, with the Rust extension (`reachy_mini_safeshell._native`, abi3 wheels
   for Linux x86_64/aarch64, macOS arm64, Windows x86_64). The `reachy-mini-safeshell-native` distribution and the
   `[native]` and `[coal]` extras are gone; numpy is the only scientific dependency (scipy and coal are no longer

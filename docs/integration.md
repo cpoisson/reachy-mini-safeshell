@@ -38,6 +38,11 @@ replace the move an app evaluates in its own control loop.
 * A protected copy (`protect`) was filtered with the whole move known. Pass its frames with `protected=True`, or
   play it with `play(traj, mini, safe_filter=f)`, which does it: they are not filtered a second time, and the next
   live target continues from the last one.
+* `play` trusts a protected copy only if it was made with the same filter, geometry and build, settings and
+  package version as `safe_filter`, and its timing, head poses and body yaw are unchanged. Otherwise it filters
+  every frame and logs one warning saying what differs. A v2 filter given another `config=` matches only copies made
+  with the same file in `SAFESHELL_V2_CONFIG`; a v1 filter with a custom `margin_mm` matches none. `step(..., protected=True)` checks nothing: pass it only
+  for an unmodified copy made to match the live filter.
 * `f.last` holds the tick's class (`ordinary`, `shaped`, `projected`, `bisected`, `held`, `allowed`, `fallback`),
   the slack in mm and the flags. Log it while testing.
 

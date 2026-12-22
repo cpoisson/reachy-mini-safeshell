@@ -77,7 +77,26 @@ def _content_hash(tr: Trajectory) -> str:
         h.update(np.ascontiguousarray(np.asarray(a, float)).tobytes())
     h.update(json.dumps([None if a is None else [float(x) for x in a] for a in tr.antennas]).encode())
     h.update(tr.name.encode())
+    if tr.missing is not None:
+        h.update(b"missing" + np.asarray(tr.missing, bool).tobytes())
     return h.hexdigest()
+
+
+def _output_hash(tr: Trajectory) -> str:
+    """Hash of what ``play`` sends from a trajectory and when: timing, head poses, body yaw, skipped frames."""
+    h = hashlib.sha256()
+    for a in (tr.t, tr.head, tr.body_yaw, [] if tr.missing is None else tr.missing):
+        a = np.ascontiguousarray(a, float)
+        h.update(str(a.shape).encode())
+        h.update(a.tobytes())
+    return h.hexdigest()
+
+
+def _reachy_mini() -> str | None:
+    """The installed reachy_mini version: the filters read its kinematics, URDF and rim mesh."""
+    from .geometry import _reachy_version
+
+    return _reachy_version()
 
 
 def _profile(geometry):
@@ -94,7 +113,7 @@ def _rm() -> str:
 
 
 # ------------------------------------------------------------------------------------------- protect
-def _v2_settings_hash() -> str:
+def _v2_settings_hash(config: str | None = None) -> str:
     """Hash of filter v2's effective settings (the parameter file in use and the tracking models it names), so a
     cached result is not reused after a tuning change (#30)."""
     import os
@@ -102,17 +121,24 @@ def _v2_settings_hash() -> str:
     from ._ext import native
 
     h = hashlib.sha256()
-    path = os.environ.get("SAFESHELL_V2_CONFIG")
+    path = config or os.environ.get("SAFESHELL_V2_CONFIG")
     text = Path(path).read_text() if path else native.shipped_config()
     h.update(text.encode())
     h.update(native.shipped_tracking_model().encode())
     if path:
         for k, v in json.loads(text).items():
             if k.startswith("track_model") and isinstance(v, str):
-                p = Path(path).parent / v
-                if p.is_file():
+                # the crate's lookup order: beside the parameter file, then the current directory
+                p = next((c for c in (Path(path).parent / v, Path(v)) if c.is_file()), None)
+                if p is not None:
                     h.update(p.read_bytes())
     return ":" + h.hexdigest()[:16]
+
+
+def _v1_margin(geometry: str) -> float:
+    from .check import DEFAULT_MARGIN
+
+    return DEFAULT_MARGIN.get(geometry, 5.0)
 
 
 def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = True) -> Trajectory:  # noqa: A002
@@ -137,8 +163,10 @@ def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = 
     tr = load(move)
     prof = _profile(geometry)
     pin = prof.sha256
-    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{_v2_settings_hash() if filter == 'v2' else ''}|{geometry}|"
-                         f"{pin}|{_version()}".encode()).hexdigest()[:32]
+    settings = _v2_settings_hash() if filter == "v2" else f"margin_mm={_v1_margin(geometry)}"
+    # "meta2": entries cached before meta recorded the settings and output hash are made again
+    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta2"
+                         .encode()).hexdigest()[:32]
     path = None
     if cache:
         import re
@@ -156,9 +184,7 @@ def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = 
         f = native.FilterV2(prof.native(), _rm(), overrides=json.dumps({"rate_hz": rate}))
         r = f.run(heads, [float(x) for x in tr.body_yaw], tr.name)
     else:
-        from .check import DEFAULT_MARGIN
-
-        cfg = dict(margin_mm=DEFAULT_MARGIN.get(geometry, 5.0), allow_tags=list(native.KNOWN_SAFE_RETRACT))
+        cfg = dict(margin_mm=_v1_margin(geometry), allow_tags=list(native.KNOWN_SAFE_RETRACT))
         f = native.Filter(prof.native(), _rm(), json.dumps(cfg))
         r = f.run_move(heads, [float(x) for x in tr.body_yaw], [float(x) for x in tr.t], tr.name)
     head = np.asarray(r["pose"])
@@ -166,6 +192,8 @@ def protect(move, *, filter: str = "v2", geometry: str = "rim60", cache: bool = 
     modified = int(np.sum(r["modified"]))
     out = Trajectory(tr.name, tr.source, np.array(tr.t, float), head, by, list(tr.antennas), tr.missing)
     out.meta = dict(protected=True, filter=filter, geometry=geometry, geometry_sha256=pin, package_version=_version(),
+                    reachy_mini_version=_reachy_mini(), tag=out.name,
+                    settings=settings, output_sha256=_output_hash(out),
                     frames=len(tr), frames_modified=modified, key=key)
     if path is not None:
         _save_npz(path, out)
@@ -183,7 +211,8 @@ def _save_npz(path: Path, tr: Trajectory) -> None:
     try:
         with os.fdopen(fd, "wb") as fh:
             np.savez_compressed(fh, t=tr.t, head=tr.head, body_yaw=tr.body_yaw, antennas=ant,
-                                meta=json.dumps(dict(getattr(tr, "meta", {}), name=tr.name, source=tr.source)))
+                                meta=json.dumps(dict(getattr(tr, "meta", {}), name=tr.name, source=tr.source)),
+                                **({} if tr.missing is None else {"missing": np.asarray(tr.missing, bool)}))
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
@@ -194,7 +223,8 @@ def _load_npz(path: Path) -> Trajectory:
     z = np.load(path, allow_pickle=False)
     meta = json.loads(str(z["meta"]))
     ant = [None if np.isnan(a[0]) else a.tolist() for a in z["antennas"]]
-    tr = Trajectory(meta.pop("name"), meta.pop("source"), z["t"], z["head"], z["body_yaw"], ant)
+    tr = Trajectory(meta.pop("name"), meta.pop("source"), z["t"], z["head"], z["body_yaw"], ant,
+                    z["missing"] if "missing" in z.files else None)
     tr.meta = dict(meta, cached=True)
     return tr
 
@@ -279,20 +309,31 @@ class SafePoseFilter:
             raise ValueError("filter v2 is calibrated for geometry='rim60' only; use filter='v1' for other profiles")
         self.geometry, self.filter, self.mode = geometry, filter, mode
         prof = _profile(geometry)
+        self._geometry_sha256 = prof.sha256
         if filter == "v2":
+            self._settings = _v2_settings_hash(config)
             self._f = native.FilterV2(prof.native(), _rm(), config, causal=True,
                                       overrides=json.dumps(dict(rate_hz=rate_hz, max_queries=max_queries, mode=mode)))
             self.margin_mm = self._f.head_target_mm
         else:
-            from .check import DEFAULT_MARGIN
-
-            self.margin_mm = DEFAULT_MARGIN.get(geometry, 5.0) if margin_mm is None else float(margin_mm)
+            self.margin_mm = _v1_margin(geometry) if margin_mm is None else float(margin_mm)
+            self._settings = f"margin_mm={self.margin_mm}"
             self._f = native.Filter(prof.native(), _rm(), json.dumps(dict(
                 margin_mm=self.margin_mm, rate_hz=rate_hz, max_queries=max_queries, mode=mode,
                 allow_tags=list(native.KNOWN_SAFE_RETRACT))))
         self.backend = "native"
         self._after_protected: tuple | None = None
         self.last: dict = {}
+
+    def _why_not_protected(self, tr: Trajectory) -> str | None:
+        """Why ``tr`` is not the protected copy this filter would trust, or None when it is."""
+        current = dict(filter=self.filter, geometry=self.geometry, geometry_sha256=self._geometry_sha256,
+                       package_version=_version(), reachy_mini_version=_reachy_mini(), tag=tr.name,
+                       settings=self._settings, output_sha256=_output_hash(tr))
+        differs = [k for k, v in current.items() if tr.meta.get(k) != v]
+        if not self._geometry_sha256 and "geometry_sha256" not in differs:
+            differs.append("geometry_sha256")  # a profile registered without a hash cannot be compared
+        return f"{', '.join(differs)} not matching" if differs else None
 
     @property
     def latched(self) -> bool:
@@ -327,8 +368,8 @@ class SafePoseFilter:
     def step(self, head_pose, body_yaw: float = 0.0, tag: str | None = None, *, protected: bool = False):
         """Safe (head pose 4x4, body yaw) to send for this target. ``tag``: the move's name (retract moves are
         allowed down to the shell gently). ``protected``: the target comes from a protected copy (``protect``):
-        it passes as is, and the next unprotected target continues from it. Raises NoSafeOutput (enforce) when
-        there is nothing checked to send."""
+        it passes as is, unchecked (the caller vouches for it; ``play`` verifies the copy first), and the next
+        unprotected target continues from it. Raises NoSafeOutput (enforce) when there is nothing checked to send."""
         pose = np.ascontiguousarray(head_pose, float)
         if protected:
             self._after_protected = (pose, float(body_yaw))
@@ -355,9 +396,11 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
 
     ``safe_filter``: a SafePoseFilter the frames go through (tagged with the move's name). A protected copy
     (``protect``) is not filtered twice: its frames pass the filter as ``protected`` targets, and the filter
-    continues from the last one afterwards. ``mini``: a connected ``ReachyMini``; if None, one is opened (and closed)
-    with the default settings. The approach to the first frame is the SDK's interpolation and is not filtered:
-    start from a neutral pose.
+    continues from the last one afterwards. That holds only for a copy made with this filter's kind, geometry
+    (and build), settings and package version, and unchanged since; any other is filtered like a live move, with
+    a warning. ``mini``: a connected ``ReachyMini``; if None, one is opened (and closed)
+    with the default settings. The pose approached first goes through the filter like any frame (no approach when
+    it has nothing checked), but the SDK's interpolation to it is not filtered: start from a neutral pose.
     """
     if mini is None:
         from reachy_mini import ReachyMini
@@ -365,14 +408,35 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
         with ReachyMini() as m:
             return play(traj, m, goto_start_s=goto_start_s, antennas=antennas, safe_filter=safe_filter)
     tr = load(traj)
-    protected = bool(getattr(tr, "meta", {}).get("protected"))
+    # play what was verified: a copy, so that a later edit of a shared Trajectory is not sent
+    tr = Trajectory(tr.name, tr.source, np.array(tr.t, float), np.array(tr.head, float),
+                    np.array(tr.body_yaw, float), list(tr.antennas),
+                    None if tr.missing is None else np.array(tr.missing, bool), dict(tr.meta))
+    protected = False
+    if safe_filter is not None and tr.meta.get("protected"):
+        why = safe_filter._why_not_protected(tr)
+        protected = why is None
+        if why:
+            log.warning("safeshell: %s: protected copy not trusted (%s): every frame goes "
+                        "through the filter", tr.name, why)
 
     def ant(k):
         a = tr.antennas[k] if antennas and k < len(tr.antennas) else None
         return None if a is None else [float(a[0]), float(a[1])]
 
-    if goto_start_s > 0:
-        mini.goto_target(head=tr.head[0], antennas=ant(0), duration=goto_start_s, body_yaw=float(tr.body_yaw[0]))
+    def target(k):
+        """What to send for frame k, or None when the filter has nothing checked."""
+        head, by = tr.head[k], float(tr.body_yaw[k])
+        if safe_filter is None:
+            return head, by
+        try:
+            return safe_filter.step(head, by, tr.name, protected=protected)
+        except NoSafeOutput:
+            return None
+
+    first = next((k for k in range(len(tr)) if tr.missing is None or not tr.missing[k]), None)
+    if goto_start_s > 0 and first is not None and (start := target(first)) is not None:
+        mini.goto_target(head=start[0], antennas=ant(first), duration=goto_start_s, body_yaw=start[1])
     t0 = time.monotonic()
     for k in range(len(tr)):
         if tr.missing is not None and tr.missing[k]:
@@ -380,13 +444,9 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
         wait = t0 + float(tr.t[k]) - time.monotonic()
         if wait > 0:
             time.sleep(wait)
-        head, by = tr.head[k], float(tr.body_yaw[k])
-        if safe_filter is not None:
-            try:
-                head, by = safe_filter.step(head, by, tr.name, protected=protected)
-            except NoSafeOutput:
-                continue  # keep the previous command
-        mini.set_target(head=head, antennas=ant(k), body_yaw=by)
+        if (out := target(k)) is None:
+            continue  # keep the previous command
+        mini.set_target(head=out[0], antennas=ant(k), body_yaw=out[1])
     return None
 
 
