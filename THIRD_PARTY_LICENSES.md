@@ -3121,7 +3121,7 @@ limitations under the License.
 ### Apache License 2.0
 
 Used by:
-- safeshell 0.1.0-alpha.1 (https://github.com/cpoisson/reachy-mini-safeshell)
+- safeshell 0.1.0-alpha.2 (https://github.com/cpoisson/reachy-mini-safeshell)
 - allocator-api2 0.2.22 (https://github.com/zakarumych/allocator-api2)
 - android_system_properties 0.1.7 (https://github.com/nical/android_system_properties)
 - anyhow 1.0.105 (https://github.com/dtolnay/anyhow)

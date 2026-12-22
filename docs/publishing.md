@@ -1,9 +1,9 @@
 # Publishing
 
 One distribution, `reachy-mini-safeshell` (abi3 wheels with the Rust extension, and an sdist), published by
-`.github/workflows/wheels.yml` through PyPI trusted publishing (OIDC, no token). The first publish is the
-pre-release **0.1.0a1**. Publishing runs only on a manual run of the workflow on a version tag (`v*`) whose commit
-is on `main`; pushes and pull requests never publish.
+`.github/workflows/wheels.yml` through PyPI trusted publishing (OIDC, no token). The first PyPI
+release is the pre-release **0.1.0a2**; 0.1.0a1 went to TestPyPI only. Publishing runs only on a manual run of the
+workflow on a version tag (`v*`) whose commit is on `main`; pushes and pull requests never publish.
 
 ## Register the trusted publisher first
 
@@ -25,7 +25,7 @@ register it.
 
 1. Set the version in `pyproject.toml`, `Cargo.toml` (workspace) and `reachy_mini_safeshell/_core/__init__.py`,
    update `CHANGELOG.md`, merge to `main`.
-2. Tag the merge commit (`git tag v0.1.0a1 && git push origin v0.1.0a1`).
+2. Tag the merge commit (`git tag v0.1.0a2 && git push origin v0.1.0a2`).
 3. **TestPyPI:** Actions → wheels → Run workflow, on the tag, with `publish-testpypi` ticked.
 4. **PyPI:** off by default. It runs only with `publish-pypi` ticked and the repository variable
    `PYPI_PUBLISH_ENABLED` set to `true`.
@@ -40,7 +40,7 @@ the version pinned, so that no same-named package from the other index is taken)
 
 ```sh
 pip install --index-url https://pypi.org/simple/ --extra-index-url https://test.pypi.org/simple/ \
-    "reachy-mini-safeshell==0.1.0a1"
+    "reachy-mini-safeshell==0.1.0a2"
 ```
 
 While only pre-releases exist, `pip install reachy-mini-safeshell` installs the pre-release (pip takes a
