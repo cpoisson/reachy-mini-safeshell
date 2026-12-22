@@ -3,7 +3,7 @@ members = ["crates/safeshell", "crates/safeshell-py"]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/cpoisson/reachy-mini-safeshell"

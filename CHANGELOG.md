@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0a1 (unreleased)
+## 0.1.0a2 (unreleased)
 
-The first publish, a pre-release. Rust-first (#3): the runtime is Rust only, in one distribution.
+The first PyPI release, a pre-release (0.1.0a1 went to TestPyPI only). Rust-first (#3): the runtime is Rust only, in one distribution.
 
 - The filters are named by what they do, as in the study (#26): Predictive clearance (`filter="predictive"`, the
   default) and Target clearance (`filter="target"`); daemon factories `make_predictive_filter` and
