@@ -64,7 +64,13 @@ pub struct V2Config {
     pub bisect_iters: usize,
     pub seg_step_mm: f64,
     pub seg_max_samples: usize,
-    pub allow_tags: Vec<String>,
+    /// slow contact (#44): a request whose head gap closes at slow_mm_s or less, measured over slow_window_s, on
+    /// every sample below slow_band_mm (entry into the band included), may rest on the shell (gentle-approach rule
+    /// g6 instead of the margins). Measured on the robot: the gentle moves close at 16-18 mm/s, the first one that
+    /// hits at 30-37 mm/s
+    pub slow_mm_s: f64,
+    pub slow_band_mm: f64,
+    pub slow_window_s: f64,
     pub g6_ref_mm: f64,
     pub g6_rate_per_s: f64,
     pub g6_creep_mm_s: f64,
@@ -148,7 +154,9 @@ impl Default for V2Config {
             bisect_iters: 6,
             seg_step_mm: 0.5,
             seg_max_samples: 32,
-            allow_tags: crate::KNOWN_SAFE_RETRACT.iter().map(|s| s.to_string()).collect(),
+            slow_mm_s: 20.0,
+            slow_band_mm: 6.0,
+            slow_window_s: 0.06,
             g6_ref_mm: 5.0,
             g6_rate_per_s: 4.0,
             g6_creep_mm_s: 3.0,
@@ -308,7 +316,8 @@ impl V2Config {
     }
 
     /// Applies the keys of a JSON object (a parameter file, or overrides). Keys starting with "_" are comments;
-    /// `head_bias_mm` (the static regional bias of #30, replaced by the speed rule) is accepted and ignored.
+    /// `head_bias_mm` (the static regional bias of #30, replaced by the speed rule) and `allow_tags` (the list of move
+    /// names let down to the shell, replaced by the slow-contact rule, #44) are accepted and ignored.
     pub fn apply_json(&mut self, text: &str, base: Option<&Path>) -> Result<(), String> {
         let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
         let m = v.as_object().ok_or("a JSON object expected")?;
@@ -318,7 +327,7 @@ impl V2Config {
     pub fn apply(&mut self, m: &Map<String, Value>, base: Option<&Path>) -> Result<(), String> {
         for (k, v) in m {
             let k = k.as_str();
-            if k.starts_with('_') || k == "head_bias_mm" {
+            if k.starts_with('_') || k == "head_bias_mm" || k == "allow_tags" {
                 continue;
             }
             match k {
@@ -354,7 +363,9 @@ impl V2Config {
                 "bisect_iters" => self.bisect_iters = uint(v, k)?,
                 "seg_step_mm" => self.seg_step_mm = f(v, k)?,
                 "seg_max_samples" => self.seg_max_samples = uint(v, k)?,
-                "allow_tags" => self.allow_tags = serde_json::from_value(v.clone()).map_err(|_| format!("{k}: a list of names expected"))?,
+                "slow_mm_s" => self.slow_mm_s = f(v, k)?,
+                "slow_band_mm" => self.slow_band_mm = f(v, k)?,
+                "slow_window_s" => self.slow_window_s = f(v, k)?,
                 "g6_ref_mm" => self.g6_ref_mm = f(v, k)?,
                 "g6_rate_per_s" => self.g6_rate_per_s = f(v, k)?,
                 "g6_creep_mm_s" => self.g6_creep_mm_s = f(v, k)?,
@@ -405,6 +416,9 @@ impl V2Config {
     pub fn validate(&self) -> Result<(), String> {
         if !(self.rate_hz >= 1.0) || self.proj_iters > 64 || self.bisect_iters > 32 || self.seg_max_samples > 4096 || self.shape_smooth_ticks > 50 {
             return Err("rate_hz >= 1, proj_iters <= 64, bisect_iters <= 32, seg_max_samples <= 4096, shape_smooth_ticks <= 50".into());
+        }
+        if !(self.slow_window_s > 0.0) || !(self.slow_mm_s >= 0.0) || self.slow_band_mm.is_nan() {
+            return Err("slow_window_s > 0, slow_mm_s >= 0, slow_band_mm a number".into());
         }
         let tau_ok = self.head_tau_s.iter().all(|x| x.1 >= 0.0) && self.head_cap_mm.iter().all(|x| x.1 >= 0.0);
         if !tau_ok {

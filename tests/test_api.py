@@ -153,25 +153,20 @@ def test_latch_is_cleared_only_by_unlatch_and_logged(caplog):
     f.step(np.eye(4), 0.0)
 
 
-def test_retract_move_reaches_its_end_pose_with_its_tag():
-    """Pollen's sleep motion, tagged: followed down to the shell gently (G6), not held up by the margins."""
+def test_a_name_lets_no_move_down_to_the_shell(cache):
+    """#44: Pollen's sleep motion (min-jerk over 2 s, 27 mm/s near the shell) is not a slow contact: held at the
+    margin, whatever its tag."""
     from reachy_mini_safeshell._core.moves import sdk_sleep_trajectory
 
     tr = sdk_sleep_trajectory()
     end = tr.head[-1]
     assert safeshell.Envelope("pollen-fine").clearance(end).signed_mm < 3.0  # the end pose is inside the margin
-
-    def run(tag, extra):
+    for tag in ("sleep", None):
         f = safeshell.SafePoseFilter()
-        out = None
-        for H, by in zip(list(tr.head) + [end] * extra, list(tr.body_yaw) + [0.0] * extra):
+        for H, by in zip(list(tr.head) + [end] * 100, list(tr.body_yaw) + [0.0] * 100):
             out, _ = f.step(H, by, tag)
-        return pose_delta(out, end)
-
-    dl, da = run("sleep", 400)
-    assert dl < 1e-4 and da < 1e-3, (dl, da)
-    dl, _ = run(None, 100)  # untagged: held at the margin, short of the end pose
-    assert dl > 1e-3
+        assert pose_delta(out, end)[0] > 1e-3 and "allowed" not in f.last["flags"]
+    assert safeshell.check(safeshell.protect(tr, cache=False)).min_clearance_mm >= 0.0
 
 
 def test_play_filters_live_moves_and_bypasses_protected_copies(cache):
@@ -372,28 +367,58 @@ OUT_OF_REACH = pose_from_xyzrpy(0.0, 0.0, 0.08, 0.0, 0.0, 0.0)
 def test_protect_corrects_a_first_pose_it_cannot_accept(cache, filter_, case):
     tr = _held(DYING1_LOWEST)  # its shaped first pose is clear but past a joint limit
     if case == "first out of reach":
-        tr.head[0] = OUT_OF_REACH
-    assert safeshell.check(tr).plain_verdict == "hits the model"
+        tr.head[0] = OUT_OF_REACH  # then into the shell in one tick: a fast approach
+    v0 = safeshell.check(tr)
+    assert v0.plain_verdict == "hits the model"
     out = safeshell.protect(tr, filter=filter_, cache=False)
     v = safeshell.check(out)
+    if filter_ == "predictive" and case == "held":
+        # never approaches the shell: a slow contact (#44), it rests where it is asked, no deeper
+        assert abs(v.min_clearance_mm - v0.min_clearance_mm) < 0.1 and safeshell.check(out, allow_retract=True).ok
+        return
     assert out.meta["protected"] and v.plain_verdict != "hits the model" and v.min_clearance_mm >= 0.0, v.min_clearance_mm
 
 
-@pytest.mark.parametrize("filter_", ["predictive", "target"])
-def test_a_retract_name_rests_no_deeper_than_pollens_retract_moves(cache, filter_):
-    from reachy_mini_safeshell._core.check import RETRACT_ALLOWANCE
-    from reachy_mini_safeshell._core.moves import Trajectory, sdk_sleep_trajectory
+def _renamed(name, new="any-name", dz_mm=0.0):
+    from reachy_mini_safeshell._core.moves import Trajectory
 
-    sleep = sdk_sleep_trajectory()  # Pollen's: rests on the shell, within the allowance
-    out = safeshell.protect(sleep, filter=filter_, cache=False)
-    low = safeshell.check(out, allow_retract=True).min_clearance_mm
-    assert RETRACT_ALLOWANCE["pollen-fine"] <= low < 0.0
-    deep = sleep.head.copy()
-    deep[:, 2, 3] -= 0.015  # 15 mm lower: deeper than any of Pollen's retract poses
-    custom = Trajectory("sleep", "sdk", sleep.t, deep, sleep.body_yaw)
-    assert safeshell.check(custom).min_clearance_mm < RETRACT_ALLOWANCE["pollen-fine"]
-    out = safeshell.protect(custom, filter=filter_, cache=False)
-    assert safeshell.check(out).min_clearance_mm >= 0.0  # filtered like any move
+    tr = safeshell.load(name)
+    head = tr.head.copy()
+    head[:, 2, 3] += dz_mm * 1e-3
+    return Trajectory(new, tr.source, tr.t, head, tr.body_yaw, tr.antennas)
+
+
+BASELINE = json.load(open(os.path.join(ROOT, "tests", "data", "slow_contact_baseline.json")))["moves"]
+
+
+@pytest.mark.parametrize("name", ["waiting", "mini-deep-sleep", "toc-toc-toc"])
+def test_resting_moves_are_protected_as_with_their_names(cache, name):
+    """#44: Pollen's resting moves are slow contacts under any name: the copy is the one main made with the name list,
+    first frame included."""
+    _dataset()
+    out = safeshell.protect(_renamed(name), cache=False)
+    want = np.asarray(BASELINE[name]["protect"]["xyz"])
+    dev = np.linalg.norm(out.head[:, :3, 3] * 1e3 - want, axis=1)
+    assert dev.max() < 0.05 and dev[0] < 0.05, dev.max()
+    assert safeshell.check(out).plain_verdict == "hits the model" and safeshell.check(out, allow_retract=True).ok
+
+
+@pytest.mark.parametrize("name", ["lonely1", "side_peekaboo", "headbanger_combo", "fear1"])
+def test_moves_that_are_not_slow_are_protected_as_before(cache, name):
+    _dataset()
+    out = safeshell.protect(name, cache=False)
+    dev = np.linalg.norm(out.head[:, :3, 3] * 1e3 - np.asarray(BASELINE[name]["protect"]["xyz"]), axis=1)
+    assert dev.max() < 0.05, dev.max()
+
+
+def test_a_slow_contact_rests_as_deep_as_asked_and_target_clearance_keeps_its_margin(cache):
+    """No depth limit for a slow contact (motor control bounds a static press); the copy is no deeper than the move."""
+    _dataset()
+    deep = _renamed("waiting", dz_mm=-5.0)  # 5 mm lower, at the same speeds
+    low = safeshell.check(deep).min_clearance_mm
+    out = safeshell.protect(deep, cache=False)
+    assert abs(safeshell.check(out).min_clearance_mm - low) < 0.1 and low < -8.0
+    assert safeshell.check(safeshell.protect(_renamed("waiting"), filter="target", cache=False)).min_clearance_mm >= 0.0
 
 
 @pytest.mark.parametrize("frame", [0, 20])
@@ -415,8 +440,8 @@ def test_a_copy_that_still_hits_raises_and_is_not_cached(cache, monkeypatch):
         def __init__(self, *a, **kw):
             pass
 
-        def run(self, heads, body_yaws, tag):
-            return dict(pose=heads, body_yaw=body_yaws, modified=[False] * len(heads))
+        def run(self, heads, body_yaws, tag=None):
+            return dict(pose=heads, body_yaw=body_yaws, modified=[False] * len(heads), flags=[[]] * len(heads))
 
     monkeypatch.setattr(native, "FilterV2", Passthrough)
     with pytest.raises(safeshell.NoSafeCopy, match="nothing returned or cached"):

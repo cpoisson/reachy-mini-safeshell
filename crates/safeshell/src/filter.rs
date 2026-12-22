@@ -104,8 +104,6 @@ pub struct Config {
     /// narrow-phase (GJK/EPA) calls allowed per tick for the candidate search, checked before each clearance
     /// query (a tick makes at most max_queries + 2 x pieces calls); None = unbounded
     pub max_queries: Option<u64>,
-    /// requests tagged with one of these are known-safe (reference `move_allowlist`)
-    pub allow_tags: Vec<String>,
 }
 
 impl Config {
@@ -144,7 +142,8 @@ impl Config {
                 "deadline_s" => self.deadline_s = if v.is_null() { None } else { Some(f(v, k)?) },
                 "latch_after" => self.latch_after = u(v, k)? as u32,
                 "max_queries" => self.max_queries = if v.is_null() { None } else { Some(u(v, k)?) },
-                "allow_tags" => self.allow_tags = serde_json::from_value(v.clone()).map_err(|_| format!("{k}: a list of names expected"))?,
+                // the list of move names let down to the shell (0.1.0a1): no name is exempt any more (#44)
+                "allow_tags" => {}
                 _ => return Err(format!("unknown config key {k}")),
             }
         }
@@ -181,7 +180,6 @@ impl Default for Config {
             latch_after: 3,
             // bounds the worst tick (Mac: ~0.5 ms pollen-coarse, ~1.7 ms with 60 pieces); None = Python semantics
             max_queries: Some(256),
-            allow_tags: vec![],
         }
     }
 }
@@ -404,7 +402,7 @@ impl Filter {
 
     /// A whole move at its own rate, one step per present frame, seeded on the first request (a move starts where
     /// the robot is), or on the farthest acceptable pose toward it when it is out of reach, beyond the joint limits
-    /// or inside the margin (see `clear_seed`; a retract tag keeps the request). None for missing frames.
+    /// or inside the margin (see `clear_seed`). None for missing frames.
     pub fn run_move(&mut self, heads: &[M4], body_yaws: &[f64], t: &[f64], missing: Option<&[bool]>, tag: Option<&str>) -> Vec<Option<TickOut>> {
         let n = heads.len();
         let ok = |k: usize| missing.is_none_or(|m| !m[k]);
@@ -419,9 +417,7 @@ impl Filter {
         let b0 = body_yaws[first];
         let (p0, _, _) = self.reachable_request(&heads[first], b0);
         self.reset(&p0, b0);
-        if !tag.is_some_and(|t| self.cfg.allow_tags.iter().any(|a| a == t)) {
-            self.clear_seed(b0);
-        }
+        self.clear_seed(b0);
         (0..n).map(|k| ok(k).then(|| self.step(&heads[k], body_yaws[k], t[k], tag, None))).collect()
     }
 
@@ -851,12 +847,10 @@ impl Filter {
             self.last_request = Some((pose, body_yaw));
         }
         let r = self.eval(&pose, body_yaw)?;
-        let mut allowed = tag.is_some_and(|t| self.cfg.allow_tags.iter().any(|a| a == t));
-        if !allowed {
-            if let Some(f) = allow_fn {
-                let ctx = AllowCtx { pose: &pose, body_yaw, tag, clearance_mm: r.c.signed_mm, slack_mm: r.s };
-                allowed = f(&ctx).map_err(Abort::Error)?;
-            }
+        let mut allowed = false;
+        if let Some(f) = allow_fn {
+            let ctx = AllowCtx { pose: &pose, body_yaw, tag, clearance_mm: r.c.signed_mm, slack_mm: r.s };
+            allowed = f(&ctx).map_err(Abort::Error)?;
         }
         let floor = if prev.slack >= 0.0 { 0.0 } else { prev.slack };
         let releasing = self.dev_t.iter().chain(self.dev_w.iter()).any(|x| *x != 0.0);
@@ -973,7 +967,7 @@ impl Filter {
             let tol = self.cfg.limit_tol_rad;
             if self.state.is_some_and(|st| !self.kin.within_limits(&st.joints, tol)) {
                 self.state = None;
-            } else if !tag.is_some_and(|t| self.cfg.allow_tags.iter().any(|a| a == t)) {
+            } else {
                 self.clear_seed(body_yaw); // inside the margin: the farthest pose toward it outside (#21)
             }
             if self.state.is_none() {

@@ -22,14 +22,8 @@ import numpy as np
 from ._ext import native
 from .moves import DT, Trajectory
 
-KNOWN_SAFE_RETRACT = tuple(native.KNOWN_SAFE_RETRACT)
-
 SCHEMA = "reachy-collision-trajectory/1"
 DEFAULT_MARGIN = {"pollen-fine": 2.0, "pollen-coarse": 5.0}
-# How far into the shell a known-safe retract pose may read and still count as OK (mm). The retract poses
-# read -4.8 to -6.2 mm with the fine blocks (which sit 1 to 5 mm inside the real opening) and -4.5 to -5.9 mm with
-# the coarse blocks and head.
-RETRACT_ALLOWANCE = {"pollen-fine": -6.5, "pollen-coarse": -6.0}
 # Face-tracking anchors: (x, y, z in mm; roll, pitch, yaw in degrees), as in gestures_eval.py.
 ANCHORS = {"neutral": (0, 0, 0, 0, 0, 0), "face-down-left": (0, 0, 0, 0, 10, 20),
            "face-down-right": (0, 0, 0, 0, 10, -20)}
@@ -135,15 +129,28 @@ class Scenario:
     note: str = ""
 
 
+def slow_contact(traj: Trajectory, clearance) -> bool:
+    """Whether the move rests on the shell slowly (#44): its head comes within 3 mm of the shell and never
+    approaches it faster than 20 mm/s once within 6 mm (Predictive clearance's rule, on the frames sent)."""
+    gone = np.zeros(len(traj), bool) if traj.missing is None else np.asarray(traj.missing, bool)
+    dt = np.diff(np.asarray(traj.t, float))
+    rate = 1.0 / float(np.median(dt)) if len(dt) else 50.0
+    return bool(native.slow_contact([float(x) for x in np.asarray(clearance, float)[~gone]], rate))
+
+
 def check(traj: Trajectory, geometry="pollen-fine", margin=None, anchor=None, wobble=False, allow_retract=False,
           tools=None) -> dict:
     margin = DEFAULT_MARGIN[geometry] if margin is None else margin
     ck, names = tools or checker(geometry)
-    retract = allow_retract and traj.name in KNOWN_SAFE_RETRACT
-    floor = RETRACT_ALLOWANCE[geometry] if retract else 0.0
-    thr = margin  # a retract move still lists its ranges below the margin; only its verdict is relaxed
+    thr = margin  # a slow contact still lists its ranges below the margin; only its verdict is relaxed
     by = [float(x) for x in traj.body_yaw]
     gone = np.zeros(len(traj), bool) if traj.missing is None else np.asarray(traj.missing, bool)  # not sent
+    heads = np.ascontiguousarray(traj.head, float)
+    retract = False
+    if allow_retract:
+        cl = np.asarray(ck.resolve(heads, by)[0], float)
+        retract = bool(np.isfinite(cl[~gone]).all()) and slow_contact(traj, cl)  # a non-finite pose is never OK
+    floor = -np.inf if retract else 0.0  # no depth limit for a slow contact
 
     def scen(label, simulated, poses, wob=False):
         poses = np.ascontiguousarray(poses, float)
@@ -161,11 +168,10 @@ def check(traj: Trajectory, geometry="pollen-fine", margin=None, anchor=None, wo
         s.retract_allowed = retract
         if retract and s.verdict == "near the margin":
             s.verdict = "OK"
-            s.note = "retract pose, allowed (known-safe, gentle approach advised)"
+            s.note = "slow contact, allowed (approaches the shell at 20 mm/s or less)"
         s.ranges = ranges(traj.t, cl, pc, np.asarray(pose), thr)
         return s
 
-    heads = np.ascontiguousarray(traj.head, float)
     scens = [scen("plain move", False, heads)]
     if anchor and anchor != "neutral":
         scens.append(scen(f"simulated: anchor {anchor}", True, native.compose_offset(heads, list(ANCHORS[anchor]))))
@@ -175,8 +181,7 @@ def check(traj: Trajectory, geometry="pollen-fine", margin=None, anchor=None, wo
     order = ["OK", "near the margin", "hits the model"]
     worst = max((s.verdict for s in scens), key=order.index)
     return dict(move=traj.name, source=traj.source, geometry=geometry, margin_mm=margin, frames=len(traj),
-                duration_s=float(traj.t[-1]), retract_allowed=retract, retract_allowance_mm=floor if retract else None,
-                scenarios=scens, verdict=worst, t=traj.t)
+                duration_s=float(traj.t[-1]), retract_allowed=retract, scenarios=scens, verdict=worst, t=traj.t)
 
 
 def format_report(r: dict) -> str:
@@ -220,10 +225,10 @@ def propose_fix(traj: Trajectory, geometry="pollen-fine", margin=None, allow_ret
     above the margin (or the filter's own clearance, when the move starts inside the margin), has finite IK within
     the joint limits, and no step exceeds the filter's speed rule: no faster than the original move or the filter
     output at the same tick, except the filter's release floor. Frames that fail go back to the filter output until
-    the whole stretch passes."""
+    the whole stretch passes. ``allow_retract`` is not used: Target clearance keeps its margin on every move."""
     margin = DEFAULT_MARGIN[geometry] if margin is None else margin
     ck, _ = tools or checker(geometry)
-    cfg = dict(margin_mm=margin, allow_tags=list(KNOWN_SAFE_RETRACT) if allow_retract else [])
+    cfg = dict(margin_mm=margin)
     S, SB, info = ck.propose_fix(np.ascontiguousarray(traj.head, float), [float(x) for x in traj.body_yaw],
                                  [float(x) for x in traj.t], float(margin), traj.name, json.dumps(cfg), smooth_window)
     touched = info.pop("touched")
@@ -311,8 +316,8 @@ def main(argv=None) -> int:
     ap.add_argument("--wobble", action="store_true", help="also simulate worst-case speech wobble: all six axes at "
                     "full amplitude (6.75/5.6/3.4 mm, 3.4/6.8/11.3 deg), tried at the 64 corners of that box; an upper "
                     "bound, not a typical wobble")
-    ap.add_argument("--allow-retract", action="store_true", help="treat Pollen's retract moves (mini-deep-sleep, "
-                    "sleep, waiting, toc-toc-toc) as known-safe: reading up to the allowance inside the shell is OK")
+    ap.add_argument("--allow-retract", action="store_true", help="accept a slow contact: a move whose head never "
+                    "approaches the shell faster than 20 mm/s once within 6 mm may rest on it, at any depth")
     ap.add_argument("--json", action="store_true", help="print JSON instead of the text report")
     ap.add_argument("--propose-fix", metavar="OUT.json", help="write a corrected move in the emotions-dataset format")
     ap.add_argument("--all-library", action="store_true", help="scan every emotion and dance, print a sorted table")

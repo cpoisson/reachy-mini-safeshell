@@ -479,7 +479,7 @@ struct PyFilter {
 
 #[pymethods]
 impl PyFilter {
-    /// config: JSON object (margin_mm, rate_hz, mode 'enforce'|'log', deadline_s, max_queries, allow_tags, ...).
+    /// config: JSON object (margin_mm, rate_hz, mode 'enforce'|'log', deadline_s, max_queries, ...).
     #[new]
     #[pyo3(signature = (geometry, reachy_mini, config=None))]
     fn new(geometry: &Geometry, reachy_mini: &str, config: Option<&str>) -> PyResult<Self> {
@@ -771,6 +771,17 @@ fn check_config(config: Option<&str>, causal: bool, overrides: Option<&str>) -> 
     v2_config(config, causal, overrides).map(|_| ())
 }
 
+/// Slow contact (#44): whether a move's head gaps [mm, one per tick at rate_hz] come within the target margin and
+/// close slowly enough near the shell (`slow_mm_s` over `slow_window_s`, below `slow_band_mm`) to rest on it.
+#[pyfunction]
+#[pyo3(signature = (gaps, rate_hz, config=None))]
+fn slow_contact(gaps: Vec<f64>, rate_hz: f64, config: Option<&str>) -> PyResult<bool> {
+    let mut c = v2_config(config, false, None)?;
+    c.rate_hz = rate_hz;
+    c.validate().map_err(verr)?;
+    Ok(safeshell::v2::slow_contact(&c, &gaps))
+}
+
 /// Step responses (n, 6, 6) of a tracking model (JSON text; None: the shipped one) on a tick grid of dt [s].
 #[pyfunction]
 #[pyo3(signature = (model, dt, n))]
@@ -800,10 +811,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(shipped_tracking_model, m)?)?;
     m.add_function(wrap_pyfunction!(check_config, m)?)?;
     m.add_function(wrap_pyfunction!(step_responses, m)?)?;
+    m.add_function(wrap_pyfunction!(slow_contact, m)?)?;
     m.add_function(wrap_pyfunction!(lip_table, m)?)?;
     m.add_function(wrap_pyfunction!(profile_spec, m)?)?;
     m.add_function(wrap_pyfunction!(compose_offset, m)?)?;
-    m.add("KNOWN_SAFE_RETRACT", safeshell::KNOWN_SAFE_RETRACT.to_vec())?;
     m.add("FLAGS", flag::NAMES.iter().map(|x| x.1).collect::<Vec<_>>())?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())

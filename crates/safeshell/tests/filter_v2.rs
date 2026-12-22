@@ -264,16 +264,50 @@ fn log_mode_passes_the_request_and_budget_holds_are_checked() {
 
 #[test]
 fn full_mode_corrects_a_first_pose_it_cannot_accept() {
-    // #21: dying1's lowest pose held; its shaped first pose is clear but past a joint limit. The copy used to seed on
-    // the request, inside the shell, and keep it.
+    // #21: dying1's lowest pose, reached from out of reach in one tick (a fast entry); its shaped first pose is clear
+    // but past a joint limit. The copy used to seed on the request, inside the shell, and keep it.
     let Some((a, p)) = fixtures() else { return };
     let mut f = FilterV2::build(&a, &p, V2Config::shipped().unwrap()).unwrap();
     let held = pose(-10.131, -3.512, -9.469, 30.0, 22.5, 45.0);
-    assert!(f.core.distance_body(&held) < 0.0, "the request must hit the model");
+    let depth = f.core.distance_body(&held);
+    assert!(depth < 0.0, "the request must hit the model");
     let far = pose(0.0, 0.0, 80.0, 0.0, 0.0, 0.0); // out of reach
-    for (name, m) in [("held", vec![held; 50]), ("first out of reach", [vec![far], vec![held; 49]].concat())] {
-        let (ticks, _) = f.run(&m, &vec![0.0; m.len()], None).unwrap();
+    let m = [vec![far], vec![held; 49]].concat();
+    let (ticks, _) = f.run(&m, &vec![0.0; m.len()], None).unwrap();
+    let low = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
+    assert!(low >= f.cfg.head_target_mm - 0.05, "target clearance {low}");
+    assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED == 0));
+    // the same pose held from the start never approaches the shell: a slow contact (#44), it rests where it is asked
+    let (ticks, _) = f.run(&vec![held; 50], &[0.0; 50], None).unwrap();
+    assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED != 0 && (t.target_head - depth).abs() < 1e-6));
+}
+
+/// Straight down into the shell from 20 mm below neutral to 40 mm (head gap about +9 to -2 mm), in `seconds`, then held
+/// 1 s, at 50 Hz.
+fn descent(seconds: f64) -> Vec<M4> {
+    let n = (seconds * 50.0).round() as usize;
+    let z = |i: usize| -20.0 - 20.0 * i as f64 / n as f64;
+    (0..=n).map(|i| pose(0.0, 0.0, z(i), 0.0, 0.0, 0.0)).chain(std::iter::repeat_n(pose(0.0, 0.0, -40.0, 0.0, 0.0, 0.0), 50)).collect()
+}
+
+#[test]
+fn a_slow_descent_rests_on_the_shell_the_same_one_fast_is_held_back() {
+    // #44: about 6 mm/s of head gap near the shell (2 s) is a slow contact, whatever the move's name; about 60 mm/s
+    // (0.2 s) is not
+    let Some((a, p)) = fixtures() else { return };
+    let mut f = FilterV2::build(&a, &p, V2Config::shipped().unwrap()).unwrap();
+    let end = f.core.distance_body(&pose(0.0, 0.0, -40.0, 0.0, 0.0, 0.0));
+    assert!(end < 0.0);
+    for tag in [None, Some("any-name")] {
+        let m = descent(2.0);
+        let (ticks, _) = f.run(&m, &vec![0.0; m.len()], tag).unwrap();
+        assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED != 0));
         let low = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
-        assert!(low >= f.cfg.head_target_mm - 0.05, "{name}: target clearance {low}");
+        assert!((low - end).abs() < 0.05, "rests where asked: {low} vs {end}");
+        let m = descent(0.2);
+        let (ticks, _) = f.run(&m, &vec![0.0; m.len()], tag).unwrap();
+        assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED == 0));
+        let low = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
+        assert!(low >= f.cfg.head_target_mm - 0.05, "held at the margins: {low}");
     }
 }
