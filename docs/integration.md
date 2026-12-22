@@ -21,7 +21,7 @@ replace the move an app evaluates in its own control loop.
 
 | Filter | `filter=` | What it checks |
 |---|---|---|
-| **Predictive clearance** (default) | `"predictive"` | The head and rod motion predicted by a tracking model of the motors. Needs `pollen-fine` |
+| **Predictive clearance** (default) | `"predictive"` | The commanded head poses, plus the head and rod motion predicted by a tracking model of the motors. Needs `pollen-fine` |
 | **Target clearance** | `"target"` | The commanded head poses only, on any geometry profile |
 
 Predictive clearance runs in two modes: **whole move known** (`protect`), with look-ahead, and **live** (`guard`,

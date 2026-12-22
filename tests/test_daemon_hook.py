@@ -25,6 +25,10 @@ def _run(f, t0=100.0):
 
 
 def test_factories():
+    from reachy_mini_safeshell import daemon_hook as public  # the path given to --pose-filter
+
+    assert public.make_predictive_filter is public.make_filter_v2_causal is make_predictive_filter
+    assert public.make_target_filter is public.make_filter is make_target_filter
     assert FACTORIES == {"predictive": make_predictive_filter, "target": make_target_filter,
                          "v2-causal": make_predictive_filter, "v1": make_target_filter}
     assert make_filter is make_target_filter and make_filter_v2_causal is make_predictive_filter

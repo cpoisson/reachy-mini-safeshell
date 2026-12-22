@@ -116,7 +116,7 @@ def report(s: dict, overrides: dict, n_moves: int, full: bool = False) -> str:
         lines.append(f"  {c:10s} {v['n']:6d} ticks  {v['p50']:7.0f} / {v['p99']:7.0f} / {v['max']:7.0f}")
     a, w, q, g = s["all"], s["wall"], s["queries"], s["stage1"]
     lines.append(f"  {'all':10s} {a['n']:6d} ticks  {a['p50']:7.0f} / {a['p99']:7.0f} / {a['max']:7.0f}")
-    lines.append(f"with the Python call{' (full: the move / ticks, shaping included)' if full else ''}: "
+    lines.append(f"with the Python call{' (whole move: its time / ticks, shaping included)' if full else ''}: "
                  f"{w['p50']:.0f} / {w['p99']:.0f} / {w['max']:.0f} us")
     if full:
         lines.append(f"shaping (whole move, before the gate): {s.get('shaping_s', 0):.2f} s in all")

@@ -109,6 +109,8 @@ def test_check_and_protect(cache):
     assert target.meta["filter"] == "target" and target.meta["geometry"] == "pollen-coarse"
     with pytest.raises(ValueError):
         safeshell.protect("dying1", geometry="pollen-coarse")  # predictive needs pollen-fine
+    with pytest.raises(ValueError, match="pollen-fine"):
+        safeshell.protect("dying1", filter="v2", geometry="pollen-coarse")
     d = safeshell.to_dataset(tr)
     assert len(d["set_target_data"]) == len(tr)
 

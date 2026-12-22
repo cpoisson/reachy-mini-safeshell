@@ -261,7 +261,7 @@ struct PyFilterV2 {
 #[pymethods]
 impl PyFilterV2 {
     /// geometry: a Geometry (`pollen-fine`); reachy_mini: the reachy_mini package directory; config: a parameter file (None:
-    /// SAFESHELL_V2_CONFIG or the shipped one); causal: the causal mode's settings; overrides: JSON object of keys.
+    /// SAFESHELL_V2_CONFIG or the shipped one); causal: the live settings; overrides: JSON object of keys.
     #[new]
     #[pyo3(signature = (geometry, reachy_mini, config=None, causal=false, overrides=None))]
     fn new(py: Python<'_>, geometry: &Geometry, reachy_mini: &str, config: Option<&str>, causal: bool, overrides: Option<&str>) -> PyResult<Self> {
@@ -271,7 +271,7 @@ impl PyFilterV2 {
         Ok(PyFilterV2 { f: py.allow_threads(|| FilterV2::build(&a, p, cfg)).map_err(verr)? })
     }
 
-    /// Full v2 (look-ahead) on a whole move: dict of per-tick arrays, plus "shaping_s" (shaping time).
+    /// Whole move known (look-ahead): dict of per-tick arrays, plus "shaping_s" (shaping time).
     #[pyo3(signature = (heads, body_yaws, tag=None))]
     fn run<'py>(&mut self, py: Python<'py>, heads: PyReadonlyArrayDyn<f64>, body_yaws: Vec<f64>, tag: Option<String>) -> PyResult<Bound<'py, PyDict>> {
         let hs = m4s(&heads)?;
@@ -287,7 +287,7 @@ impl PyFilterV2 {
         Ok(d)
     }
 
-    /// Causal v2, one tick: (pose 4x4, body_yaw, tick_class, slack_mm, flags).
+    /// Live, one tick: (pose 4x4, body_yaw, tick_class, slack_mm, flags).
     #[pyo3(signature = (pose, body_yaw, now, tag=None))]
     fn step<'py>(&mut self, py: Python<'py>, pose: PyReadonlyArrayDyn<f64>, body_yaw: f64, now: f64, tag: Option<String>) -> PyResult<StepOut<'py>> {
         let m = m4_in(&pose)?;
