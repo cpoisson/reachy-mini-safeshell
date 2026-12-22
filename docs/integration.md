@@ -6,8 +6,8 @@ Start with [installation](../README.md#install). This guide covers how to check,
 
 | How the app moves the head | Use | Why |
 |---|---|---|
-| Plays library moves or its own recorded or dataset moves | `protect(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Filter v2 sees the whole move, predicts the motors' lag and overshoot, and checks the Stewart rods. The result is cached |
-| Builds targets live (tracking, generated motion, teleoperation, sliders) | `guard(robot, rate_hz).set_target(...)` instead of `robot.set_target` | One call per tick. Filter v2, causal: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
+| Plays library moves or its own recorded or dataset moves | `protect(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Predictive clearance, whole move known: predicts the motors' lag and overshoot, and checks the head and the Stewart rods. The result is cached |
+| Builds targets live (tracking, generated motion, teleoperation, sliders) | `guard(robot, rate_hz).set_target(...)` instead of `robot.set_target` | One call per tick. Predictive clearance, live: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
 | Ships moves to other people | `check(move)` in tests or CI, `protect` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
 | Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `protect` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
 
@@ -16,6 +16,18 @@ replace the move an app evaluates in its own control loop.
 
 `load(move)` accepts a library name (`emo:NAME`, `dance:NAME` or a bare name), an emotions-dataset JSON file, a
 `reachy-collision-trajectory/1` file, a `Trajectory`, or a reachy_mini `Move`.
+
+### The two filters
+
+| Filter | `filter=` | What it checks |
+|---|---|---|
+| **Predictive clearance** (default) | `"predictive"` | The head and rod motion predicted by a tracking model of the motors. Needs `pollen-fine` |
+| **Target clearance** | `"target"` | The commanded head poses only, on any geometry profile |
+
+Predictive clearance runs in two modes: **whole move known** (`protect`), with look-ahead, and **live** (`guard`,
+`SafePoseFilter`, the daemon hook), one tick at a time. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
+uses the same names; its older records and the code say v2 ("full" and "causal" modes) and v1, and `filter="v2"` and
+`filter="v1"` still work.
 
 ## Add it to an existing app
 
@@ -58,7 +70,7 @@ if sent is not None:
   head pose and body yaw; a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.
 * `SafePoseFilter(rate_hz=...).step(pose, body_yaw, tag)` is the filter underneath, for other loops: it raises
   `NoSafeOutput` when it has nothing checked to send; `reset(measured_pose, body_yaw)` after unfiltered motion; a
-  latch holds until `unlatch(measured_pose, body_yaw)`; `filter="v1"` is the targets-only filter on any profile;
+  latch holds until `unlatch(measured_pose, body_yaw)`; `filter="target"` selects Target clearance;
   `protected=True` (or `play(traj, mini, safe_filter=f)`) passes a protected copy's frames without filtering them
   twice; `f.last` holds the tick's class and slack.
 * `play` skips the filter only for a protected copy made with the same filter, geometry, settings and versions as
@@ -80,7 +92,7 @@ safeshell-check dying1     # hits the model, exit 1
 | Variable | Effect |
 |---|---|
 | `REACHY_SAFESHELL_CACHE` | Cache directory (default: the platform's user cache, `reachy-mini-safeshell`). Everything in it can be deleted |
-| `SAFESHELL_V2_CONFIG` | Another filter v2 parameter file (default: the shipped `reachy_mini_safeshell/data/filter_v2_config.json`) |
+| `SAFESHELL_V2_CONFIG` | Another parameter file for Predictive clearance (default: the shipped `reachy_mini_safeshell/data/filter_v2_config.json`) |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
 
 ## Limits
@@ -91,7 +103,7 @@ safeshell-check dying1     # hits the model, exit 1
 * `protect` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
   shell or hold; they never speed the move up.
 * The margins (3 mm on targets, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
-  blocks with filter v1) and the tracking model come from runs on one robot. See the study for the evidence.
+  blocks with Target clearance) and the tracking model come from runs on one robot. See the study for the evidence.
 * An app filter only sees the targets your app sends through it. The daemon can add offsets later, and joint-space commands bypass this path entirely.
 
 See the [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) for measurements and the proposed daemon integration.

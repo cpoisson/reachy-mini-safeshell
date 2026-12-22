@@ -1,14 +1,14 @@
-//! Filter v2: head/shell and Stewart rods, on the PREDICTED measured pose (the study's
+//! Predictive clearance (v2): head/shell and Stewart rods, on the PREDICTED measured pose (the study's
 //! `reachy_collision/filter_v2.py` is the reference; docs/filter_v2.md there).
 //!
 //! One core, two modes:
 //!
-//! * **full** (`FilterV2::run`): the whole requested move is known (a recorded move). Same steps and the same
+//! * **whole move known**, the full mode (`FilterV2::run`): a recorded move. Same steps and the same
 //!   arithmetic as the reference: effective request, look-ahead shaping (targets, then the predicted measured
 //!   poses of the shaped sequence, 3 rounds, the head envelope smoothed over `shape_smooth_ticks`), per-tick gate
 //!   on the predicted poses (head with the per-region approach-speed rule, rods with their own rule each),
 //!   projection, bisection, hold, G6 for retract poses.
-//! * **causal** (`FilterV2::step`): one call per daemon tick, live targets only. The tracking model runs on the
+//! * **live**, the causal mode (`FilterV2::step`): one call per daemon tick, live targets only. The tracking model runs on the
 //!   history of the outputs already sent, the request is extrapolated over the horizon instead of read ahead,
 //!   and the shaping corrections are kept per tick (a correction found for a future tick is added to that tick's
 //!   entry, so repeated detections play the role of the full mode's rounds). The gate is the full mode's gate,
@@ -1082,7 +1082,7 @@ fn piece_azimuths(v: &[[f64; 3]]) -> Option<(f64, f64, f64)> {
 }
 
 impl FilterV2 {
-    /// Filter v2 on a geometry profile (`pollen-fine` in the package) and Pollen's data.
+    /// Predictive clearance on a geometry profile (`pollen-fine` in the package) and Pollen's data.
     pub fn build(assets: &Assets, profile: &Profile, cfg: V2Config) -> Result<FilterV2, String> {
         cfg.validate()?;
         let core = profile.core()?;

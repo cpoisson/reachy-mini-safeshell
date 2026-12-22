@@ -6,7 +6,7 @@ For contributors. Create and activate a Python 3.12+ virtual environment, with a
 
 | Path | What it is |
 |---|---|
-| `crates/safeshell/` | The product: the Rust library (geometry, kinematics, tracking model, filters v1 and v2, checker, daemon-hook logic), usable without Python. `data/` holds the shipped parameter file and tracking model |
+| `crates/safeshell/` | The product: the Rust library (geometry, kinematics, tracking model, Predictive and Target clearance, checker, daemon-hook logic), usable without Python. `data/` holds the shipped parameter file and tracking model |
 | `crates/safeshell-py/` | The PyO3 bindings: the extension module `reachy_mini_safeshell._native` (abi3, Python >= 3.12) |
 | `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `protect`, `guard`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) |
 | `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |

@@ -1,6 +1,6 @@
 [package]
 name = "safeshell"
-description = "Keeps Reachy Mini's head and Stewart rods off its body shell: geometry, kinematics, tracking model, filter v2 and the move checker, in Rust with no Python. Community project, not affiliated with or endorsed by Pollen Robotics."
+description = "Keeps Reachy Mini's head and Stewart rods off its body shell: geometry, kinematics, tracking model, clearance filters and the move checker, in Rust with no Python. Community project, not affiliated with or endorsed by Pollen Robotics."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

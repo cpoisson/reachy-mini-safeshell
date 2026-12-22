@@ -252,7 +252,7 @@ fn abort(e: safeshell::v2::Abort) -> PyErr {
 
 type StepOut<'py> = (Bound<'py, PyArray2<f64>>, f64, &'static str, f64, Vec<&'static str>);
 
-/// Filter v2: `run` (full mode, a whole known move) and `step` (causal mode, one call per tick).
+/// Predictive clearance: `run` (whole move known) and `step` (live, one call per tick).
 #[pyclass(name = "FilterV2", module = "reachy_mini_safeshell._native")]
 struct PyFilterV2 {
     f: FilterV2,
@@ -471,7 +471,7 @@ fn v1_config(config: Option<&str>) -> PyResult<Config> {
     Ok(c)
 }
 
-/// Filter v1 (targets only, any geometry profile): one `step` per tick, or `run_move` on a whole move.
+/// Target clearance (commanded poses only, any geometry profile): one `step` per tick, or `run_move` on a whole move.
 #[pyclass(name = "Filter", module = "reachy_mini_safeshell._native")]
 struct PyFilter {
     f: Filter,
@@ -624,7 +624,7 @@ impl PyChecker {
         Ok((PyArray1::from_vec(py, w), p))
     }
 
-    /// Proposed fix: filter v1 (`config`: its JSON settings) then smoothing. (poses, body yaws, info dict).
+    /// Proposed fix: Target clearance (`config`: its JSON settings) then smoothing. (poses, body yaws, info dict).
     #[pyo3(signature = (heads, body_yaws, t, margin, tag=None, config=None, window=7))]
     #[allow(clippy::too_many_arguments)]
     fn propose_fix<'py>(&mut self, py: Python<'py>, heads: PyReadonlyArrayDyn<f64>, body_yaws: Vec<f64>, t: Vec<f64>, margin: f64, tag: Option<String>, config: Option<&str>, window: usize) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyArray1<f64>>, Bound<'py, PyDict>)> {
@@ -648,7 +648,7 @@ impl PyChecker {
 }
 
 // ------------------------------------------------------------------------------------------ daemon hook
-/// Filter v2 (causal) as the daemon's pose filter, unpipelined or pipelined on a worker thread.
+/// Predictive clearance (live) as the daemon's pose filter, unpipelined or pipelined on a worker thread.
 #[pyclass(name = "HookV2", module = "reachy_mini_safeshell._native")]
 struct PyHookV2 {
     h: HookV2,

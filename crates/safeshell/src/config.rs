@@ -1,4 +1,4 @@
-//! Filter v2's parameters: the shared parameter file (`data/filter_v2_config.json`, shipped in this crate and in
+//! Predictive clearance's parameters: the shared parameter file (`data/filter_v2_config.json`, shipped in this crate and in
 //! the Python package) and the tracking model (`data/tracking_model.json`), plus the values that are not tuned
 //! per robot (the filter's arithmetic, the causal mode's budget).
 
@@ -22,7 +22,7 @@ pub enum Extrap {
     Accel,
 }
 
-/// Filter v2's settings. `V2Config::shipped()` (or `from_env()`) reads the parameter file; `default()` alone has
+/// Predictive clearance's settings. `V2Config::shipped()` (or `from_env()`) reads the parameter file; `default()` alone has
 /// the same values, without the file.
 #[derive(Clone, Debug)]
 pub struct V2Config {

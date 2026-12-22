@@ -1,17 +1,17 @@
-"""Timing bench of filter v2 (Rust), offline: the causal mode (the daemon hook's per-tick call) or the full mode.
+"""Timing bench of Predictive clearance (Rust), offline: live (the daemon hook's per-tick call) or whole move known.
 
 Feeds recorded moves tick by tick to ``reachy_mini_safeshell._native.FilterV2.step`` in one process and reports the
 cost per tick by tick class (p50 / p99 / max), the GJK/EPA queries per tick, and the cascade's stage-1 figures
 (share of head requests settled without narrow phase), and the rod stage 1 (share of rod values settled without
 the exact rod search). Nothing is sent anywhere: no robot motion, no daemon
-call, no network (the moves come from the local Hugging Face cache; set HF_HUB_OFFLINE=1). ``--full``: the full mode on each whole move (per-tick gate cost; the
-shaping time of the move is reported apart).
+call, no network (the moves come from the local Hugging Face cache; set HF_HUB_OFFLINE=1). ``--full``: whole move
+known, on each move (per-tick gate cost; the shaping time of the move is reported apart).
 
     python -m reachy_mini_safeshell.bench                         # labelled + typical moves
     python -m reachy_mini_safeshell.bench --library               # every emotion and dance
-    python -m reachy_mini_safeshell.bench --set cascade=False     # a causal config override (repeatable)
+    python -m reachy_mini_safeshell.bench --set cascade=False     # a config override (repeatable)
     python -m reachy_mini_safeshell.bench --json bench.json       # per-move figures for later comparison
-    python -m reachy_mini_safeshell.bench --full                  # the full mode
+    python -m reachy_mini_safeshell.bench --full                  # whole move known
 
 Run it on an idle machine (on the robot: daemon backend stopped), single process: the figures are per-tick
 latencies, contention distorts them.
@@ -38,7 +38,7 @@ TYPICAL = ["yes1", "no1", "curious1", "cheerful1", "welcoming2", "laughing2", "u
 
 def run_move(name: str, overrides: dict, full: bool = False) -> dict:
     """One move through a fresh filter: per tick (class, cost in Rust [s], wall time of the call [s], queries), and
-    the cascade counters. Causal mode (one call per tick), or with ``full`` the full mode on the whole move."""
+    the cascade counters. Live (one call per tick), or with ``full`` whole move known."""
     from ._cache import reachy_mini_dir
     from ._ext import native
     from .geometry import get_profile
@@ -107,7 +107,7 @@ def summarize(rows: list[dict]) -> dict:
 
 
 def report(s: dict, overrides: dict, n_moves: int, full: bool = False) -> str:
-    lines = [f"safeshell filter v2 (Rust), {'full' if full else 'causal'} mode, {n_moves} moves, overrides "
+    lines = [f"safeshell Predictive clearance (Rust), {'whole move known' if full else 'live'}, {n_moves} moves, overrides "
              f"{overrides or 'none'}",
              f"host: {platform.machine()} {platform.system()} {platform.release()}, "
              f"Python {platform.python_version()}, {os.cpu_count()} CPUs",
@@ -135,9 +135,9 @@ def main(argv=None) -> int:
     ap.add_argument("--moves", nargs="*", help="move names (default: labelled + typical)")
     ap.add_argument("--library", action="store_true", help="every emotion and dance")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                    help="causal config override, e.g. max_queries=300 or cascade=False")
+                    help="config override, e.g. max_queries=300 or cascade=False")
     ap.add_argument("--json", help="write the summary and per-move figures to this file")
-    ap.add_argument("--full", action="store_true", help="the full mode (a whole known move) instead of the causal one")
+    ap.add_argument("--full", action="store_true", help="whole move known, instead of live")
     a = ap.parse_args(argv)
     overrides = {k: ast.literal_eval(v) for k, v in (s.split("=", 1) for s in a.set)}
     if a.library:

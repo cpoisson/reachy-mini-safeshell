@@ -1,4 +1,4 @@
-"""Public API of the package: protect, check, SafePoseFilter (filter v2 causal), play, to_dataset, the geometry
+"""Public API of the package: protect, check, SafePoseFilter (Predictive clearance, live), play, to_dataset, the geometry
 setup, and the shipped data. Everything runs in the Rust extension; these tests go through the bindings."""
 
 import json
@@ -101,21 +101,21 @@ def test_check_and_protect(cache):
     v = safeshell.check("dying1")
     assert v.verdict == "hits the model" and not v.ok and v.ranges
     tr = safeshell.protect("dying1")
-    assert tr.meta["filter"] == "v2" and tr.meta["geometry"] == "pollen-fine" and tr.meta["frames_modified"] > 0
+    assert tr.meta["filter"] == "predictive" and tr.meta["geometry"] == "pollen-fine" and tr.meta["frames_modified"] > 0
     assert safeshell.check(tr).plain_verdict != "hits the model"
     again = safeshell.protect("dying1")
     assert again.meta["cached"] and np.allclose(again.head, tr.head)
-    v1 = safeshell.protect("dying1", filter="v1", geometry="pollen-coarse")
-    assert v1.meta["filter"] == "v1" and v1.meta["geometry"] == "pollen-coarse"
+    target = safeshell.protect("dying1", filter="target", geometry="pollen-coarse")
+    assert target.meta["filter"] == "target" and target.meta["geometry"] == "pollen-coarse"
     with pytest.raises(ValueError):
-        safeshell.protect("dying1", geometry="pollen-coarse")  # v2 needs pollen-fine
+        safeshell.protect("dying1", geometry="pollen-coarse")  # predictive needs pollen-fine
     d = safeshell.to_dataset(tr)
     assert len(d["set_target_data"]) == len(tr)
 
 
-def test_safe_pose_filter_is_v2_causal_and_never_passes_an_unchecked_target():
+def test_safe_pose_filter_is_predictive_and_never_passes_an_unchecked_target():
     f = safeshell.SafePoseFilter()
-    assert f.filter == "v2" and f.backend == "native" and f.margin_mm == 3.0
+    assert f.filter == "predictive" and f.backend == "native" and f.margin_mm == 3.0
     pose, by = f.step(np.eye(4), 0.0)
     assert np.allclose(pose, np.eye(4), atol=1e-9) and f.last["cls"] == "ordinary"
     bad = pose_from_xyzrpy(0.0, 0.0, -0.045, 0.0, 0.0, 0.6)  # well inside the shell
@@ -211,13 +211,24 @@ def _short_copy(**kwargs):
 def test_play_trusts_a_matching_protected_copy(cache, caplog):
     for _ in range(2):  # made, then read back from the cache
         assert _play_protected(_short_copy(), caplog) == (5, [])
-    assert _play_protected(_short_copy(filter="v1"), caplog, filter="v1") == (5, [])
+    assert _play_protected(_short_copy(filter="target"), caplog, filter="target") == (5, [])
+
+
+@pytest.mark.parametrize("name, alias", [("predictive", "v2"), ("target", "v1")])
+def test_older_filter_names_are_aliases(cache, caplog, name, alias):
+    a, b = _short_copy(filter=name), _short_copy(filter=alias)
+    assert b.meta["cached"] and a.meta["filter"] == b.meta["filter"] == name and a.meta["key"] == b.meta["key"]
+    assert np.array_equal(a.head, b.head) and np.array_equal(a.body_yaw, b.body_yaw)
+    assert safeshell.SafePoseFilter(filter=alias).filter == name
+    assert _play_protected(a, caplog, filter=alias) == (5, [])
+    with pytest.raises(ValueError, match="predictive"):
+        safeshell.SafePoseFilter(filter="v3")
 
 
 @pytest.mark.parametrize("made, played, differs", [
-    (dict(filter="v1"), {}, "filter"),
-    (dict(filter="v1", geometry="pollen-coarse"), {}, "geometry"),
-    (dict(filter="v1"), dict(filter="v1", margin_mm=10.0), "settings"),
+    (dict(filter="target"), {}, "filter"),
+    (dict(filter="target", geometry="pollen-coarse"), {}, "geometry"),
+    (dict(filter="target"), dict(filter="target", margin_mm=10.0), "settings"),
 ])
 def test_play_filters_a_copy_made_for_another_filter(cache, caplog, made, played, differs):
     bypassed, warnings = _play_protected(_short_copy(**made), caplog, **played)

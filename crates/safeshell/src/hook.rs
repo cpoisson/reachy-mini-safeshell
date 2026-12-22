@@ -1,4 +1,4 @@
-//! Filter v2 (causal) as the reachy_mini daemon's pose filter: the per-call logic of the hook, unpipelined or
+//! Predictive clearance (live) as the reachy_mini daemon's pose filter: the per-call logic of the hook, unpipelined or
 //! pipelined on a worker thread.
 //!
 //! The daemon calls the filter from its control loop on every tick where it runs IK, with the final head pose
@@ -78,7 +78,7 @@ fn no_safe(t: &TickV2) -> bool {
 }
 
 impl HookV2 {
-    /// `filter`: a causal filter v2 (its mode, enforce or log, is the hook's).
+    /// `filter`: Predictive clearance with its live settings (its mode, enforce or log, is the hook's).
     pub fn new(filter: FilterV2, pipeline: bool) -> HookV2 {
         let enforce = filter.cfg.enforce;
         let filter = Arc::new(Mutex::new(filter));
@@ -144,7 +144,7 @@ impl HookV2 {
             // no accepted output to hold (failed or unreachable seed, or a failure right after a reset): never pass
             // the request on; the daemon's hook turns this into an error and keeps the previous joints
             let why = t.error.clone().unwrap_or_else(|| flag::names(t.flags).join(", "));
-            return Err(format!("safeshell v2: no safe output ({why})"));
+            return Err(format!("safeshell Predictive clearance: no safe output ({why})"));
         }
         self.calls += 1;
         if !self.enforce && self.worker.is_some() {
@@ -184,14 +184,14 @@ impl HookV2 {
             None => (None, false),
             Some(Ok(t)) => (Some(t), false),
             Some(Err(TryRecvError::Empty)) => (None, true),
-            Some(Err(TryRecvError::Disconnected)) => return Err("safeshell v2: the pipeline's worker stopped".into()),
+            Some(Err(TryRecvError::Disconnected)) => return Err("safeshell Predictive clearance: the pipeline's worker stopped".into()),
         };
         if late {
             self.late += 1; // this tick's request is not filtered: the worker is still on the previous one
         } else {
             let (tx, rx) = channel();
             let job = Job { pose: *pose, body_yaw, now, reply: tx };
-            self.worker.as_ref().and_then(|w| w.jobs.as_ref()).map(|j| j.send(job)).transpose().map_err(|_| "safeshell v2: the pipeline's worker stopped".to_string())?;
+            self.worker.as_ref().and_then(|w| w.jobs.as_ref()).map(|j| j.send(job)).transpose().map_err(|_| "safeshell Predictive clearance: the pipeline's worker stopped".to_string())?;
             self.pending = Some(Mutex::new(rx));
         }
         match ready {
@@ -206,7 +206,7 @@ impl HookV2 {
                 match self.held.clone() {
                     Some(h) => self.emit(h, pose, body_yaw, late),
                     None if !self.enforce => Ok(HookOut { pose: *pose, body_yaw, tick: None, late }),
-                    None => Err("safeshell v2: no safe output yet (pipelined, nothing accepted to hold)".into()),
+                    None => Err("safeshell Predictive clearance: no safe output yet (pipelined, nothing accepted to hold)".into()),
                 }
             }
         }
