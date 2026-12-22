@@ -138,6 +138,7 @@ def schedule(kind: str, name: str, seed: int) -> tuple[np.ndarray, float]:
 
 # ------------------------------------------------------------------------------------------- guard runs
 CLOCK = [0.0]
+GRID_HZ = [None]  # --grid: diagnostic internal grid of the elapsed filter (None: the shipped 50 Hz)
 T0 = 1000.0  # the fake monotonic clock at the move's start
 
 
@@ -168,6 +169,11 @@ def run_guard(name: str, times: np.ndarray, rate: float | None, member: int = 0)
     api.time = SimpleNamespace(monotonic=lambda: CLOCK[0])
     heads, yaws = R.requests(name, times, member)
     g = safeshell.guard(Robot(heads[0], yaws[0]), rate)
+    if rate is None and GRID_HZ[0]:
+        # diagnostic only (--grid): the elapsed filter on another internal grid than the shipped 50 Hz
+        native, geo, rm = R._env()
+        g._f._f = native.FilterV2(geo, rm, None, causal=True, overrides=json.dumps(
+            dict(elapsed=True, rate_hz=GRID_HZ[0], max_queries=600, mode="enforce")))
     f = g._f._f
     out, req, cls, flags, cost = [], [], [], [], []
     prev = world_to_body(heads[0], yaws[0])
@@ -271,8 +277,14 @@ def job(args) -> list[dict]:
     return rows
 
 
+def _init(grid):
+    GRID_HZ[0] = grid
+
+
 def cmd_grid(a, scheds, moves, tag):
     os.makedirs(RES, exist_ok=True)
+    if a.grid:
+        tag = f"{tag}_grid{a.grid:g}"
     out = os.path.join(RES, f"{tag}.{a.machine}.jsonl")
     done = set()
     if os.path.exists(out):
@@ -282,7 +294,7 @@ def cmd_grid(a, scheds, moves, tag):
     jobs.sort(key=lambda j: -R.move(j[0]).duration)
     print(f"{len(jobs)} jobs ({len(done)} done) -> {out}, commit {commit}", flush=True)
     t0 = time.time()
-    with ProcessPoolExecutor(a.jobs) as ex, open(out, "a") as fh:
+    with ProcessPoolExecutor(a.jobs, initializer=_init, initargs=(a.grid,)) as ex, open(out, "a") as fh:
         futs = {ex.submit(job, j): j for j in jobs}
         for i, fu in enumerate(as_completed(futs)):
             for r in fu.result():
@@ -365,6 +377,7 @@ def main(argv=None):
         g.add_argument("--jobs", type=int, default=os.cpu_count())
         g.add_argument("--machine", default="mac")
         g.add_argument("--commit")
+        g.add_argument("--grid", type=float, help="diagnostic: the elapsed filter's internal grid [Hz] (default 50)")
     b = sub.add_parser("bitcheck")
     b.add_argument("--dump")
     b.add_argument("--compare", nargs=2)

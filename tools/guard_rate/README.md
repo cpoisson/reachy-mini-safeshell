@@ -214,3 +214,30 @@ already written.
   are shares, not certainties.
 - Rate switching (option 1's `set_rate`), option 2 and option 3 were not implemented here; their behaviour is
   inferred from these fixed-rate runs.
+
+## Option 2 prototype: the gate (`elapsed_experiment.py`, `results/elapsed/`)
+
+`guard(robot, rate_hz=None)` runs the causal filter on the time elapsed between calls (`elapsed` in the filter's
+settings; the prediction and shaping grid stays 50 Hz). Its gate, fixed before the runs, compares it through `guard`
+itself (fake robot, fake clock) with the fixed-rate filter given the correct rate on the same call times, with this
+directory's scorer. The detailed tables are in `results/elapsed/summary.md`.
+
+**Result: it fails.** Every output step stays within the limits in real speed, and the fixed-rate path is bit for bit
+unchanged. But the elapsed runs make new contacts that the control does not, many of them in all four 1 nm members:
+for example side_to_side_sway on the rods at u100 (4 realisations in 5) and dying1's head on the full alternating
+loop. The mean rod loss near the shell is 0.33 mm (main) and 0.43 mm (wide) at u100, and 0.30 mm on u30 (wide).
+They also resolve many of the control's contacts (52 against 30 new in the main test). On a 100 Hz internal grid (a
+diagnostic, `--grid 100`) the new contacts move rather than vanish: headbanger_combo's head at u30 in every
+realisation. At uniform 50 Hz the elapsed path matches the fixed filter to round-off.
+
+```sh
+python tools/guard_rate/elapsed_experiment.py main         # results/elapsed/main.<machine>.jsonl (7 moves, 10 schedules)
+python tools/guard_rate/elapsed_experiment.py wide         # results/elapsed/wide.<machine>.jsonl (28 moves, 6 schedules)
+python tools/guard_rate/elapsed_experiment.py main --grid 100   # the diagnostic
+python tools/guard_rate/elapsed_experiment.py bitcheck --dump new.npz   # and with SS33_NATIVE=<old build>, --compare
+python tools/guard_rate/elapsed_experiment.py timing --label elapsed    # quiet machine; also --label fixed, today
+gzip -9 tools/guard_rate/results/elapsed/*.jsonl
+python tools/guard_rate/elapsed_report.py                  # results/elapsed/summary.md
+```
+
+The grid ran on two Linux machines (aarch64, x86_64), split by move; the timings ran on the Mac.
