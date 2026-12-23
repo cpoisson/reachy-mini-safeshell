@@ -5,7 +5,7 @@ from the study repository are in `docs/development.md`.
 
 - Check before handing over: `ruff check .` and `HF_HUB_OFFLINE=1 python -m pytest -q`, with the native
   extension built (`cd native && maturin develop --release`) when you touch `native/` or the filters.
-- CI is paid by the minute while this repository is private. Run the checks above on your machine, keep the pull
+- Keep CI light. Run the checks above on your machine, keep the pull
   request a draft while you work, and push once, not after each fix. `wheels.yml` (all platforms) runs by hand only,
   before a release: do not start it without the owner's word.
 - Never commit a mesh, a built shell model, a token, an IP address or a personal path. The distributions must

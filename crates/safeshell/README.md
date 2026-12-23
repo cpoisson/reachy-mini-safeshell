@@ -28,7 +28,7 @@ let out = f.step(&request, body_yaw, now, Some("move name"));
 Pollen's kinematics crate (`reachy_mini_rust_kinematics`) is a dependency; it depends on PyO3, so building this
 crate needs a Python interpreter even though it calls no Python code.
 
-The Rust filters have been tested offline. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) has the Python reference's robot trials, Python/Rust parity results and proposed daemon integration.
+The Rust filters have been tested offline. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet) has the Python reference's robot trials, Python/Rust parity results and proposed daemon integration.
 
 Tests: `cargo test -p safeshell --release`, with `SAFESHELL_TEST_REACHY_MINI` (a `reachy_mini` package
 directory); see the repository's `docs/development.md`.

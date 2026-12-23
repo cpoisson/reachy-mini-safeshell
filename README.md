@@ -49,6 +49,6 @@ SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after y
 
 A move may rest its head on the shell if it gets there slowly: once within 6 mm of the shell, the head never moves toward it faster than 20 mm/s. Pollen's `waiting` and `mini-deep-sleep` do that. A faster move is kept clear. SafeShell judges speed, not force: it does not limit how hard a slow move presses on the shell. See [slow contact](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#slow-contact).
 
-[App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
+[App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet)
 
 Community project, not affiliated with or endorsed by Pollen Robotics. Code: [Apache-2.0](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/LICENSE). SafeShell reads Pollen's meshes from the installed `reachy_mini` and ships none.

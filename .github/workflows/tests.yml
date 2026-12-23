@@ -1,6 +1,6 @@
 # Lint, the Rust tests (cargo) and the Python tests (pytest, on the built extension), in one job.
 # On a pull request marked ready: Linux, Python 3.12. By hand, or called by wheels.yml: Python 3.12 and 3.13.
-# Each minute is paid for while the repository is private: a draft, a docs change and a merge run nothing.
+# A draft, a docs change and a merge run nothing.
 name: tests
 
 on:
