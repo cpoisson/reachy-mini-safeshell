@@ -18,7 +18,7 @@ Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. For pre-release builds
 import reachy_mini_safeshell as ss
 
 print(ss.check("dying1").report)       # Check a library move (first run downloads the library).
-traj = ss.adjust("dying1")           # Correct the move without changing its timing.
+traj = ss.adjust("dying1")            # Correct the move without changing its timing.
 ss.to_dataset(traj, "dying1-safe.json")  # Export, or use ss.play(traj, mini).
 
 safe = ss.guard(mini)                 # Live targets: create once, before the control loop,
