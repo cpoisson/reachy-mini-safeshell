@@ -155,7 +155,7 @@ def test_latch_is_cleared_only_by_unlatch_and_logged(caplog):
 
 def test_a_name_lets_no_move_down_to_the_shell(cache):
     """#44: Pollen's sleep motion (min-jerk over 2 s, 27 mm/s near the shell) is not a slow contact: held at the
-    margin, whatever its tag."""
+    margin, whatever its tag. Live, the head left there settles onto the shell after 2 s."""
     from reachy_mini_safeshell._core.moves import sdk_sleep_trajectory
 
     tr = sdk_sleep_trajectory()
@@ -163,9 +163,12 @@ def test_a_name_lets_no_move_down_to_the_shell(cache):
     assert safeshell.Envelope("pollen-fine").clearance(end).signed_mm < 3.0  # the end pose is inside the margin
     for tag in ("sleep", None):
         f = safeshell.SafePoseFilter()
-        for H, by in zip(list(tr.head) + [end] * 100, list(tr.body_yaw) + [0.0] * 100):
+        for H, by in zip(list(tr.head) + [end] * 50, list(tr.body_yaw) + [0.0] * 50):
             out, _ = f.step(H, by, tag)
         assert pose_delta(out, end)[0] > 1e-3 and "allowed" not in f.last["flags"]
+        for _ in range(250):
+            out, _ = f.step(end, 0.0, tag)
+        assert pose_delta(out, end)[0] < 1e-4 and "allowed" in f.last["flags"]
     assert safeshell.check(safeshell.protect(tr, cache=False)).min_clearance_mm >= 0.0
 
 

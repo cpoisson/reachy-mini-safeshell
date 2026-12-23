@@ -175,8 +175,8 @@ def test_pauses_are_not_counted_in_the_loop_rate(clock, caplog):
 @pytest.mark.parametrize("name", ["waiting", "mini-deep-sleep", "toc-toc-toc"])
 def test_resting_moves_through_the_guard_as_with_their_names(name, clock):
     """#44: the robot measured at the move's start, Pollen's resting moves rest on the shell live as main sent them with
-    their names as tags. Measured elsewhere, the jump to the start is a fast approach: held at the margins while the
-    request stays within 6 mm of the shell."""
+    their names as tags. Measured elsewhere, the jump to the start is a fast approach: held at the margins for
+    2 s, then let down gently (a resting move played right after another one)."""
     import json
 
     try:
@@ -196,4 +196,5 @@ def test_resting_moves_through_the_guard_as_with_their_names(name, clock):
         if rests:
             assert dev.max() < 0.05 and "allowed" in g._f.last["flags"], dev.max()
         else:
-            assert "allowed" not in g._f.last["flags"] and min(gaps) >= 3.0 - 0.05, min(gaps)
+            assert min(gaps[:95]) >= 3.0 - 0.05, min(gaps[:95])
+            assert dev[250:].max() < 0.5 and "allowed" in g._f.last["flags"], dev[250:].max()  # at rest after 5 s

@@ -71,6 +71,10 @@ pub struct V2Config {
     pub slow_mm_s: f64,
     pub slow_band_mm: f64,
     pub slow_window_s: f64,
+    /// live: a fast approach keeps the margins until the request leaves the band, or has not closed faster than
+    /// slow_mm_s for this long (it stopped, or a slow move took over). 1 s let lonely1 and four other library moves
+    /// back down to the shell; 2 s changes none
+    pub slow_rearm_s: f64,
     pub g6_ref_mm: f64,
     pub g6_rate_per_s: f64,
     pub g6_creep_mm_s: f64,
@@ -157,6 +161,7 @@ impl Default for V2Config {
             slow_mm_s: 20.0,
             slow_band_mm: 6.0,
             slow_window_s: 0.06,
+            slow_rearm_s: 2.0,
             g6_ref_mm: 5.0,
             g6_rate_per_s: 4.0,
             g6_creep_mm_s: 3.0,
@@ -365,6 +370,7 @@ impl V2Config {
                 "seg_max_samples" => self.seg_max_samples = uint(v, k)?,
                 "slow_mm_s" => self.slow_mm_s = f(v, k)?,
                 "slow_band_mm" => self.slow_band_mm = f(v, k)?,
+                "slow_rearm_s" => self.slow_rearm_s = f(v, k)?,
                 "slow_window_s" => self.slow_window_s = f(v, k)?,
                 "g6_ref_mm" => self.g6_ref_mm = f(v, k)?,
                 "g6_rate_per_s" => self.g6_rate_per_s = f(v, k)?,
@@ -417,8 +423,8 @@ impl V2Config {
         if !(self.rate_hz >= 1.0) || self.proj_iters > 64 || self.bisect_iters > 32 || self.seg_max_samples > 4096 || self.shape_smooth_ticks > 50 {
             return Err("rate_hz >= 1, proj_iters <= 64, bisect_iters <= 32, seg_max_samples <= 4096, shape_smooth_ticks <= 50".into());
         }
-        if !(self.slow_window_s > 0.0) || !(self.slow_mm_s >= 0.0) || self.slow_band_mm.is_nan() {
-            return Err("slow_window_s > 0, slow_mm_s >= 0, slow_band_mm a number".into());
+        if !(self.slow_window_s > 0.0) || !(self.slow_rearm_s >= 0.0) || !(self.slow_mm_s >= 0.0) || self.slow_band_mm.is_nan() {
+            return Err("slow_window_s > 0, slow_rearm_s >= 0, slow_mm_s >= 0, slow_band_mm a number".into());
         }
         let tau_ok = self.head_tau_s.iter().all(|x| x.1 >= 0.0) && self.head_cap_mm.iter().all(|x| x.1 >= 0.0);
         if !tau_ok {

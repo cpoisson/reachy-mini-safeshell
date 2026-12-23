@@ -681,6 +681,7 @@ pub struct CausalState {
     /// gap of `last_h` at `last_by`
     gaps: Vec<f64>,
     fast: bool,
+    calm: usize, // ticks since the last fast window
     near: bool,
     req_gap: Option<f64>,
 }
@@ -3223,8 +3224,8 @@ impl FilterV2 {
     /// gentle-approach rule: once the request has come within the target margin, until it leaves the band, as the
     /// whole-move rule asks the move to come within it (a fast move's turning point just inside the band, fear1's at
     /// 5.4 mm, keeps its margins). A window that ends in the band and closes faster than `slow_mm_s` latches until
-    /// the request leaves the band (or a reset): a fast approach keeps its margins through a reversal, a dwell or a
-    /// deep park. Never allowed before a whole window of gaps (no history: the first tick after a reset without a
+    /// the request leaves the band, has stayed slow for `slow_rearm_s`, or a reset: a fast approach keeps its margins
+    /// through a reversal, and a head left low, or a slow move that follows, then settles gently. Never allowed before a whole window of gaps (no history: the first tick after a reset without a
     /// measured seed, or after a gap in the calls).
     fn slow_tick(&mut self, gap: f64) -> bool {
         let n = slow_ticks(&self.cfg);
@@ -3248,6 +3249,12 @@ impl FilterV2 {
         // (13 - 6) / 0.06 s, far above slow_mm_s, so the bound cannot hide a fast approach
         if closing_speed(g, g.len() - 1, n, dt).is_some_and(|v| !(v <= slow)) {
             self.cs.fast = true;
+            self.cs.calm = 0;
+        } else {
+            self.cs.calm += 1;
+            if self.cs.calm as f64 * dt >= self.cfg.slow_rearm_s {
+                self.cs.fast = false;
+            }
         }
         !self.cs.fast && self.cs.near && g.len() > n && self.cs.prev.is_some()
     }

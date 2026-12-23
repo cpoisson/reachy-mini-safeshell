@@ -27,7 +27,9 @@ Since 0.1.0a1:
   - `protect` judges the whole move: `waiting`, `mini-deep-sleep` and `toc-toc-toc` give the copies their names
     gave, under any name; `wake-mini-up` now rests on the shell too; Pollen's `goto_sleep` motion (27 mm/s) and
     every other library move are filtered as before. A slow move's copy is never deeper than the move.
-  - Live, a fast approach keeps the margins until the head is 6 mm off the shell again. The speed needs 60 ms of
+  - Live, a fast approach keeps the margins until the head is 6 mm off the shell again, or its target has been slow
+    for 2 s (`slow_rearm_s`): `waiting` right after another move settles within 4 s, and so does the end of
+    `goto_sleep`. The speed needs 60 ms of
     targets or a measured pose: `guard` rests `waiting` on the shell when the head starts near its first pose, and
     `play` starts it at the margins and lets it settle.
   - `check(allow_retract=True)` accepts a slow move at any depth. Target clearance lets no move down any more.

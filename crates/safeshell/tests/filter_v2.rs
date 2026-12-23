@@ -343,11 +343,17 @@ fn live_a_slow_descent_rests_on_the_shell_the_same_one_fast_is_held_back() {
         let first = t.iter().position(allowed).expect("allowed");
         assert!(t[first].request_head < f.cfg.head_target_mm && t[first..].iter().all(allowed));
         assert!((t.last().unwrap().target_head - end).abs() < 0.05, "rests where asked: {}", t.last().unwrap().target_head);
-        // fast, then parked deep for 2 s: latched throughout
-        let m = [descent(0.2), still(-40.0, 2.0)].concat();
+        // fast, then parked deep: at the margins for slow_rearm_s, then down gently
+        let m = [descent(0.2), still(-40.0, 5.0)].concat();
         let t = live(&mut f, &m, true, tag);
-        assert!(!t.iter().any(allowed));
-        let low = t.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
+        let first = t.iter().position(allowed).expect("settles");
+        let parked = (first - descent(0.2).len()) as f64 * 0.02 + 1.0; // descent holds 1 s
+        assert!((parked - f.cfg.slow_rearm_s).abs() < 0.1, "{parked}");
+        assert!((t.last().unwrap().target_head - end).abs() < 0.05, "rests where asked: {}", t.last().unwrap().target_head);
+        for w in t[first - 1..].windows(2) {
+            assert!(w[0].target_head - w[1].target_head <= f.cfg.slow_mm_s * 0.02 + 0.05, "gently");
+        }
+        let low = t[..first].iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
         assert!(low >= f.cfg.head_target_mm - 0.05, "held at the margins: {low}");
     }
 }
@@ -355,8 +361,8 @@ fn live_a_slow_descent_rests_on_the_shell_the_same_one_fast_is_held_back() {
 #[test]
 fn live_a_fast_approach_stays_latched_until_the_request_leaves_the_band() {
     let Some(mut f) = causal("{}") else { return };
-    // fast in, back up slowly to about 4 mm (still within 6), down again slowly: still the fast approach's margins
-    let m = [still(-20.0, 0.02), line(-20.0, -40.0, 0.2), line(-40.0, -30.0, 1.0), line(-30.0, -40.0, 1.0), still(-40.0, 0.5)].concat();
+    // fast in, back up to about 4 mm (still within 6), down again slowly: still the fast approach's margins
+    let m = [still(-20.0, 0.02), line(-20.0, -40.0, 0.2), line(-40.0, -30.0, 0.5), line(-30.0, -40.0, 1.0), still(-40.0, 0.2)].concat();
     let t = live(&mut f, &m, true, None);
     assert!(!t.iter().any(allowed));
     // out of the band (z -15: about 12 mm), then down slowly: a new approach, allowed
