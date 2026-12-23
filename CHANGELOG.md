@@ -7,7 +7,7 @@
 - The code uses the filters' names, Predictive clearance and Target clearance, instead of v2 and v1 (#65). The public
   `filter=` names (`"predictive"`, `"target"`) do not change.
   - The setting `SAFESHELL_V2_CONFIG` is now `SAFESHELL_PREDICTIVE_CONFIG`. The older name is still read when the new
-    one is not set.
+    one is not set or is empty.
   - The shipped parameter file `data/filter_v2_config.json` is now `data/predictive_config.json`.
   - Daemon hook: `DaemonPoseFilterV2` is now `DaemonPredictiveFilter` and `DaemonPoseFilter` is now
     `DaemonTargetFilter`. The older names stay as aliases, as do `make_filter_v2_causal`, `make_filter` and the

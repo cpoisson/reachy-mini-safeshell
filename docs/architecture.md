@@ -190,7 +190,8 @@ tests the straight motion from the last output to the candidate (`segment_ok`, `
    angle and `r` is the largest distance from the head origin to a head point.
 2. The clearance cannot decrease faster than the head points move. Thus `(clearance at start + clearance at end −
    displacement) / 2` is a lower bound for all the motion. If this bound is sufficient, the motion is clear.
-3. If not, test poses along the motion at steps of 0.5 mm (maximum 32 poses).
+3. If not, test poses along the motion. Predictive clearance uses steps of 0.5 mm (maximum 32 poses). Target
+   clearance uses steps of 0.25 mm or less, near its floor (maximum 64 poses).
 
 ### Over time: predicted poses and approach speed
 
@@ -205,8 +206,8 @@ less than 15 mm from the shell. The requirement is:
 required clearance = static(region) + min(cap(region), tau(region) × max(v − 25 mm/s, 0)) + 0.3 mm
 ```
 
-The region is the 45° sector around the body axis that contains the head witness point. The values of each region
-are in `data/predictive_config.json`. The collision study calibrated them on the robot. Each rod has a similar rule,
+The region is the 45° sector around the body axis that contains the head witness point. Within 7.5° of a sector
+border, the values change linearly to the values of the next sector. The values of each region are in `data/predictive_config.json`. The collision study calibrated them on the robot. Each rod has a similar rule,
 with its own values.
 
 ### What the model does not see
@@ -240,13 +241,15 @@ This is the simpler filter. Its gate tests the **commanded** pose only:
 - The joints must be in their limits.
 - The straight segment from the last output to the candidate must also be clear.
 
-`TargetFilter::search` tries these candidates, in this sequence:
+`TargetFilter::search` tries these candidates, in this sequence. Some steps apply only in some conditions, for
+example when the request is in the margin or when the filter releases a correction:
 
-1. the request;
-2. a projection of the request out of the margin, along the contact normal;
-3. a bisection between the last output and the request;
-4. a step toward the request, with a rate limit;
-5. an "escape": a straight motion out from the shell.
+1. a release: the last correction, made smaller at the release rate;
+2. the request;
+3. a projection of the request out of the margin, along the contact normal, then a bisection toward it;
+4. a bisection between the last output and the request;
+5. a step toward the request, with a rate limit;
+6. an "escape": a straight motion out from the shell.
 
 This filter can use all the geometry profiles. The proposed fix of `check` and `adjust(filter="target")` use it.
 
@@ -268,6 +271,9 @@ The **slack** of a candidate is the smallest of the three terms (`gate_slack`). 
 more. If the last output was already in the margins, the gate also accepts a slack that is not worse than before
 (`Floor`). Thus the filter can always move the head out. An unknown prediction has a slack of −∞. The gate never
 accepts it.
+
+In full mode, the gate uses one floor for the three terms. In causal mode, each term has its own floor. Thus, in
+causal mode, a rod that is already in its margin cannot let the head go into the head margin.
 
 The same core has two modes.
 
@@ -299,8 +305,9 @@ The class of the output tells you which step gave it: `ordinary`, `shaped`, `pro
 The live filter must never send a pose that it did not test. `PredictiveFilter::step` and `TargetFilter::step` do these steps
 around the tick:
 
-- They save the state. They run `step_inner` in `catch_unwind`. They monitor the **budget** (`max_queries`,
-  default 600) and the optional **deadline**.
+- They save the state. They run `step_inner` in `catch_unwind`. They monitor the **budget** (`max_queries`)
+  and the optional **deadline**. The budget is 600 queries for Predictive clearance. For Target clearance, the Rust
+  default is 256; `SafePoseFilter` sets it to 600.
 - If an error, a panic or a deadline overrun occurs, they restore the state. In enforce mode, they **hold** the last
   accepted output. In log mode, they send the request without change.
 - After `latch_after` failures in sequence, the filter **latches**. It holds until the caller calls `unlatch`.
@@ -319,8 +326,9 @@ the shell, it must never close at more than 20 mm/s. If the request obeys the ru
 These ticks have the flag `allowed`.
 
 Full mode applies the rule one time, to the full move (`slow_contact`). Causal mode applies it on each tick, from
-the recent gaps of the request (`slow_tick`). In causal mode, a fast approach locks the margins until the request
-goes out of the 6 mm band.
+the recent gaps of the request (`slow_tick`). In causal mode, a fast approach locks the margins. The lock stops when one of these
+conditions occurs: the request goes out of the 6 mm band, the request stays slow for 2 s (`slow_rearm_s`), or a
+reset.
 
 ### Parameters: `config.rs`, `data/`
 
@@ -358,7 +366,8 @@ only. It does not use the tracking model. `safeshell-check` is the CLI of the sa
    geometry, the package version and the `reachy_mini` version. If the user cache directory (`_core/_cache.py`)
    contains a `.npz` file with this key, `adjust` returns it.
 3. If not, `adjust` runs `PredictiveFilter::run` on the full move. For Target clearance, it runs `TargetFilter::run_move`.
-4. The checker tests the result again. If the copy still goes into the model, `adjust` raises `NoSafeCopy`.
+4. The checker tests the result again. If the copy still goes into the model, `adjust` raises `NoSafeCopy`. For a
+   slow contact, the copy can go as deep as the move itself, plus 0.1 mm, but not deeper.
 5. `adjust` writes `meta` into the copy: the filter, the geometry hash, the versions and a hash of the data to send.
    Then it saves the copy.
 
@@ -388,8 +397,10 @@ The app sees only its own targets. The daemon adds face tracking and speech wobb
 filter in the daemon, immediately before the IK, so that the filter sees the final pose. The hook needs a
 `--pose-filter` option. The Pollen daemon does not have this option yet. The collision study proposes it.
 
-`hook::PredictiveHook` monitors the gaps between calls. After a gap (the daemon did not run the IK), it starts the filter
-again. It can also run **pipelined**: the filter runs on a worker thread, one tick after the control loop. If a tick
+`hook::PredictiveHook` monitors the gaps between calls. A gap is a time of more than 0.1 s with no call: the daemon
+did not run the IK. After a gap, if the daemon gives the measured head pose, the hook starts the filter again from
+this pose. If not, the filter continues from its last accepted output, because the motors kept the last joints. It
+only starts the history of the requests again. It can also run **pipelined**: the filter runs on a worker thread, one tick after the control loop. If a tick
 is slow, the hook holds the last output and does not delay the loop. The Python side reads the `SAFESHELL_*`
 settings and writes the log summaries only.
 

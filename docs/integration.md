@@ -124,7 +124,7 @@ safeshell-check dying1     # hits the model, exit 1
 | Variable | Effect |
 |---|---|
 | `REACHY_SAFESHELL_CACHE` | Cache directory (default: the platform's user cache, `reachy-mini-safeshell`). Everything in it can be deleted |
-| `SAFESHELL_PREDICTIVE_CONFIG` | Another parameter file for Predictive clearance (default: the shipped `reachy_mini_safeshell/data/predictive_config.json`). The older name `SAFESHELL_V2_CONFIG` still works when this one is not set |
+| `SAFESHELL_PREDICTIVE_CONFIG` | Another parameter file for Predictive clearance (default: the shipped `reachy_mini_safeshell/data/predictive_config.json`). The older name `SAFESHELL_V2_CONFIG` still works when this one is not set or is empty |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
 
 ## Limits
