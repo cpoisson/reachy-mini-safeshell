@@ -19,6 +19,12 @@
     and `hook::PredictiveHook`; `Filter`, `Config` and `TickOut` are now `TargetFilter`, `TargetConfig` and
     `TargetTick`. No aliases.
 
+**Fixed**
+
+- With the shipped settings, Predictive clearance always uses the built-in tracking model. Before, a file named
+  `tracking_model.json` in the current directory replaced it, and `adjust` could reuse a copy made with the other
+  model (#70).
+
 ## 0.1.0a3 (2026-12-23)
 
 The first release on PyPI, a pre-release. SafeShell keeps Reachy Mini's head and Stewart rods off its body shell:

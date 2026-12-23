@@ -96,6 +96,25 @@ def test_config_env_older_name(tmp_path, monkeypatch):
     assert _predictive_settings_hash() == _predictive_settings_hash(new) != _predictive_settings_hash(old)
 
 
+def test_shipped_settings_ignore_a_tracking_model_in_the_current_directory(tmp_path, monkeypatch):
+    """The shipped settings use the built-in tracking model, whatever the current directory holds (#70); a parameter
+    file still reads the model beside it."""
+    from reachy_mini_safeshell._core._ext import native
+
+    monkeypatch.delenv("SAFESHELL_PREDICTIVE_CONFIG", raising=False)
+    monkeypatch.delenv("SAFESHELL_V2_CONFIG", raising=False)
+    (tmp_path / "tracking_model.json").write_text("not a tracking model")
+    monkeypatch.chdir(tmp_path)
+    native.check_config()
+    beside = tmp_path / "beside"
+    beside.mkdir()
+    (beside / "tracking_model.json").write_text("not a tracking model")
+    config = beside / "config.json"
+    config.write_text(native.shipped_config())
+    with pytest.raises(ValueError, match="tracking_model.json"):
+        native.check_config(str(config))
+
+
 def test_check_stays_callable_after_importing_the_cli_module():
     import reachy_mini_safeshell.check  # noqa: F401
 
