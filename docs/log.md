@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- architecture.md: how the code works, in Simplified Technical English (ASD-STE100) where possible.
 - Links to the collision study say it is not public yet; this repository is (#57).
 - publishing.md: install the TestPyPI build in two steps, so that no dependency comes from TestPyPI (#4).
 - `protect` is now `adjust` (README, integration.md, development.md); version 0.1.0a3, publishing.md (#53).
