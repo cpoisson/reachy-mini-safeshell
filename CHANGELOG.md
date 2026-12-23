@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0a2 (unreleased)
+## 0.1.0a2 (2026-12-23)
 
 The first release on PyPI, a pre-release. SafeShell keeps Reachy Mini's head and Stewart rods off its body shell:
 `check` a move, `protect` it, or send live targets through `guard`. Tried on one robot, where slight touches remain on
