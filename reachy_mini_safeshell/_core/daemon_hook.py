@@ -7,8 +7,9 @@ Needs the ``--pose-filter`` hook proposed in the collision study::
 
 Two factories (``FACTORIES``): "predictive" (``make_predictive_filter``: Predictive clearance, live, with the
 tracking model and the rods) and "target" (``make_target_filter``: Target clearance, commanded poses only). The older
-names (``make_filter_v2_causal``, ``make_filter``, "v2-causal", "v1") are aliases. Both are the Rust filters; the
-per-call logic of Predictive clearance (gaps, pipelining, holds) is ``safeshell::hook`` in Rust, this module only logs.
+names (``make_filter_v2_causal``, ``make_filter``, "v2-causal", "v1", and the classes ``DaemonPoseFilterV2`` and
+``DaemonPoseFilter`` for ``DaemonPredictiveFilter`` and ``DaemonTargetFilter``) are aliases. Both are the Rust
+filters; the per-call logic of Predictive clearance (gaps, pipelining, holds) is ``safeshell::hook`` in Rust, this module only logs.
 
 The daemon calls the filter from its control-loop thread on every tick where it runs IK, with the final head pose
 (target + tracking + speech offsets) and the requested body yaw. In "log" mode the daemon discards the output; in
@@ -22,7 +23,8 @@ outside the margins. A latch (repeated failures) holds until ``unlatch()``, whic
 
 Settings (environment, read once when the daemon starts the backend):
 
-* Predictive clearance: ``SAFESHELL_V2_CONFIG`` (parameter file, default: the shipped one), ``SAFESHELL_MAX_QUERIES`` (GJK calls per
+* Predictive clearance: ``SAFESHELL_PREDICTIVE_CONFIG`` (parameter file, default: the shipped one; the older name
+  ``SAFESHELL_V2_CONFIG`` is read when it is unset), ``SAFESHELL_MAX_QUERIES`` (GJK calls per
   tick, default 600), ``SAFESHELL_DEADLINE_MS`` (default off), ``SAFESHELL_EXTRAPOLATE`` (velocity | accel | hold),
   ``SAFESHELL_PIPELINE`` (1: pipelined, one tick behind on a worker thread);
 * Target clearance: ``SAFESHELL_PROFILE`` (``pollen-coarse`` default, or ``pollen-fine``), ``SAFESHELL_MARGIN_MM`` (default 5),
@@ -108,7 +110,7 @@ class _Summary:
                     *np.percentile(cost, [50, 99]), cost.max())
 
 
-class DaemonPoseFilter(_Summary):
+class DaemonTargetFilter(_Summary):
     """Target clearance: callable ``(head_pose, body_yaw, now, measured=None) -> (head_pose, body_yaw)``."""
 
     def __init__(self, mode: str = "log", profile: str = "pollen-coarse", margin_mm: float = 5.0,
@@ -121,7 +123,7 @@ class DaemonPoseFilter(_Summary):
 
         self.mode, self.profile, self.margin_mm = mode, profile, margin_mm
         cfg = dict(margin_mm=margin_mm, mode=mode, rate_hz=50.0, max_queries=max_queries)
-        self.native = _native().Filter(get_profile(profile).native(), _rm(), json.dumps(cfg))
+        self.native = _native().TargetFilter(get_profile(profile).native(), _rm(), json.dumps(cfg))
         self.reseeds = 0
         self._last_now: float | None = None
         self._init_summary(history, summary_s)
@@ -155,20 +157,20 @@ class DaemonPoseFilter(_Summary):
         return np.asarray(out_pose), float(out_by)
 
 
-def make_target_filter(mode: str = "log") -> DaemonPoseFilter:
+def make_target_filter(mode: str = "log") -> DaemonTargetFilter:
     """Factory for ``--pose-filter reachy_mini_safeshell.daemon_hook:make_target_filter`` (settings from the environment)."""
-    f = DaemonPoseFilter(mode=mode,
-                         profile=os.environ.get("SAFESHELL_PROFILE", "pollen-coarse"),
-                         margin_mm=float(os.environ.get("SAFESHELL_MARGIN_MM", "5")),
-                         max_queries=int(os.environ.get("SAFESHELL_MAX_QUERIES", "256")),
-                         summary_s=float(os.environ.get("SAFESHELL_SUMMARY_S", "5")))
+    f = DaemonTargetFilter(mode=mode,
+                           profile=os.environ.get("SAFESHELL_PROFILE", "pollen-coarse"),
+                           margin_mm=float(os.environ.get("SAFESHELL_MARGIN_MM", "5")),
+                           max_queries=int(os.environ.get("SAFESHELL_MAX_QUERIES", "256")),
+                           summary_s=float(os.environ.get("SAFESHELL_SUMMARY_S", "5")))
     logger.info("pose filter ready: %r", f)
     return f
 
 
-class DaemonPoseFilterV2(_Summary):
+class DaemonPredictiveFilter(_Summary):
     """Predictive clearance, live (pollen-fine, tracking model, rods), same callable interface; the per-call logic,
-    including the pipelined mode, is ``safeshell::hook::HookV2`` in Rust (see the module docstring)."""
+    including the pipelined mode, is ``safeshell::hook::PredictiveHook`` in Rust (see the module docstring)."""
 
     def __init__(self, mode: str = "log", max_queries: int | None = 600, deadline_ms: float | None = None,
                  extrapolate: str = "velocity", config_path: str | None = None, history: int = 30_000,
@@ -179,7 +181,7 @@ class DaemonPoseFilterV2(_Summary):
 
         over = dict(mode=mode, max_queries=max_queries, rate_hz=50.0, extrapolate=extrapolate,
                     deadline_s=None if deadline_ms is None else deadline_ms * 1e-3)
-        self.native = _native().HookV2(get_profile("pollen-fine").native(), _rm(), config_path, json.dumps(over), pipeline)
+        self.native = _native().PredictiveHook(get_profile("pollen-fine").native(), _rm(), config_path, json.dumps(over), pipeline)
         self.mode, self.profile, self.pipeline = mode, "pollen-fine", bool(pipeline)
         self.margin_mm = self.native.head_target_mm
         self._init_summary(history, summary_s)
@@ -222,21 +224,25 @@ class DaemonPoseFilterV2(_Summary):
         self.drain()
 
 
-def make_predictive_filter(mode: str = "log") -> DaemonPoseFilterV2:
+def make_predictive_filter(mode: str = "log") -> DaemonPredictiveFilter:
     """Factory for ``--pose-filter reachy_mini_safeshell.daemon_hook:make_predictive_filter`` (environment settings)."""
     q = os.environ.get("SAFESHELL_MAX_QUERIES", "600")
     d = os.environ.get("SAFESHELL_DEADLINE_MS")
-    f = DaemonPoseFilterV2(mode=mode, max_queries=None if q.lower() == "none" else int(q),
-                           pipeline=os.environ.get("SAFESHELL_PIPELINE", "0").lower() in ("1", "true", "yes", "on"),
-                           deadline_ms=float(d) if d else None,
-                           extrapolate=os.environ.get("SAFESHELL_EXTRAPOLATE", "velocity"),
-                           config_path=os.environ.get("SAFESHELL_V2_CONFIG"),
-                           summary_s=float(os.environ.get("SAFESHELL_SUMMARY_S", "5")))
+    from .api import _predictive_config_env
+
+    f = DaemonPredictiveFilter(mode=mode, max_queries=None if q.lower() == "none" else int(q),
+                               pipeline=os.environ.get("SAFESHELL_PIPELINE", "0").lower() in ("1", "true", "yes", "on"),
+                               deadline_ms=float(d) if d else None,
+                               extrapolate=os.environ.get("SAFESHELL_EXTRAPOLATE", "velocity"),
+                               config_path=_predictive_config_env(),
+                               summary_s=float(os.environ.get("SAFESHELL_SUMMARY_S", "5")))
     logger.info("pose filter ready: %r", f)
     return f
 
 
 # the older names, kept as aliases
+DaemonPoseFilter = DaemonTargetFilter
+DaemonPoseFilterV2 = DaemonPredictiveFilter
 make_filter = make_target_filter
 make_filter_v2_causal = make_predictive_filter
 

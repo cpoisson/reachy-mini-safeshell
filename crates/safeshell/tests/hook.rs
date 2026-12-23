@@ -1,16 +1,16 @@
 //! The daemon hook's per-call logic: gaps, measured reseeds, latch, pipelining.
 mod common;
 use common::*;
-use safeshell::config::V2Config;
-use safeshell::filter::flag;
-use safeshell::hook::HookV2;
-use safeshell::v2::FilterV2;
+use safeshell::config::PredictiveConfig;
+use safeshell::hook::PredictiveHook;
+use safeshell::predictive::PredictiveFilter;
+use safeshell::target::flag;
 
-fn hook(pipeline: bool, json: &str) -> Option<HookV2> {
+fn hook(pipeline: bool, json: &str) -> Option<PredictiveHook> {
     let (a, p) = fixtures()?;
-    let mut c = V2Config::shipped().unwrap().causal();
+    let mut c = PredictiveConfig::shipped().unwrap().causal();
     c.apply_json(json, None).unwrap();
-    Some(HookV2::new(FilterV2::build(&a, &p, c).unwrap(), pipeline))
+    Some(PredictiveHook::new(PredictiveFilter::build(&a, &p, c).unwrap(), pipeline))
 }
 
 #[test]

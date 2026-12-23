@@ -7,8 +7,8 @@ import time
 import numpy as np
 import pytest
 
-from reachy_mini_safeshell._core.daemon_hook import (FACTORIES, DaemonPoseFilter, DaemonPoseFilterV2, make_filter,
-                                                     make_filter_v2_causal, make_predictive_filter,
+from reachy_mini_safeshell._core.daemon_hook import (FACTORIES, DaemonPredictiveFilter, DaemonTargetFilter,
+                                                     make_filter, make_filter_v2_causal, make_predictive_filter,
                                                      make_target_filter)
 from reachy_mini_safeshell._core.frames import pose_delta, pose_from_xyzrpy
 
@@ -33,13 +33,21 @@ def test_factories():
                          "v2-causal": make_predictive_filter, "v1": make_target_filter}
     assert make_filter is make_target_filter and make_filter_v2_causal is make_predictive_filter
     with pytest.raises(ValueError):
-        DaemonPoseFilter(mode="enforce", profile="no-such-profile")
+        DaemonTargetFilter(mode="enforce", profile="no-such-profile")
     with pytest.raises(ValueError):
-        DaemonPoseFilterV2(mode="off")
+        DaemonPredictiveFilter(mode="off")
 
 
-def test_v1_enforce_keeps_margin():
-    f = DaemonPoseFilter(mode="enforce", summary_s=0)
+def test_older_class_names_are_aliases():
+    from reachy_mini_safeshell import daemon_hook as public
+
+    assert public.DaemonPoseFilterV2 is public.DaemonPredictiveFilter is DaemonPredictiveFilter
+    assert public.DaemonPoseFilter is public.DaemonTargetFilter is DaemonTargetFilter
+    assert {"DaemonPoseFilter", "DaemonPoseFilterV2", "DaemonPredictiveFilter", "DaemonTargetFilter"} <= set(public.__all__)
+
+
+def test_target_enforce_keeps_margin():
+    f = DaemonTargetFilter(mode="enforce", summary_s=0)
     out = _run(f)
     ticks = list(f.ticks)
     assert min(k.request_clearance_mm for k in ticks) < 0
@@ -47,8 +55,8 @@ def test_v1_enforce_keeps_margin():
     assert np.allclose(out[-1][0], ticks[-1].pose_out)
 
 
-def test_v1_gap_carries_on_and_reseeds_only_from_a_measured_pose():
-    f = DaemonPoseFilter(mode="enforce", summary_s=0)
+def test_target_gap_carries_on_and_reseeds_only_from_a_measured_pose():
+    f = DaemonTargetFilter(mode="enforce", summary_s=0)
     p = pose_from_xyzrpy(0, 0, 0, 0, 0, 0)
     f(p, 0.0, 1.0)
     f(p, 0.0, 1.02)
@@ -59,17 +67,17 @@ def test_v1_gap_carries_on_and_reseeds_only_from_a_measured_pose():
     assert f.reseeds == 1
 
 
-def test_v1_seed_failure_gives_no_output_in_enforce():
-    f = DaemonPoseFilter(mode="enforce", summary_s=0)
+def test_target_seed_failure_gives_no_output_in_enforce():
+    f = DaemonTargetFilter(mode="enforce", summary_s=0)
     with pytest.raises(RuntimeError, match="no safe output"):
         f(pose_from_xyzrpy(0, 0, 0.12, 0, 0, 0), 0.0, 1.0)  # out of reach: no checked seed
-    g = DaemonPoseFilter(mode="log", summary_s=0)
+    g = DaemonTargetFilter(mode="log", summary_s=0)
     far = pose_from_xyzrpy(0, 0, 0.12, 0, 0, 0)
     assert np.allclose(g(far, 0.0, 1.0)[0], far)
 
 
-def test_v2_causal_enforce_keeps_margin_and_settles():
-    f = DaemonPoseFilterV2(mode="enforce", summary_s=0)
+def test_predictive_enforce_keeps_margin_and_settles():
+    f = DaemonPredictiveFilter(mode="enforce", summary_s=0)
     out = _run(f)
     ticks = list(f.ticks)
     assert min(k.request_clearance_mm for k in ticks) < 0  # the request penetrates
@@ -80,15 +88,15 @@ def test_v2_causal_enforce_keeps_margin_and_settles():
     assert np.allclose(res[-1][0], p) and list(f.ticks)[-1].cost_s < 2e-4
 
 
-def test_v2_causal_log_passes_the_request():
+def test_predictive_log_passes_the_request():
     f = make_predictive_filter("log")
     out = _run(f)
     assert f.calls == 60
     assert np.allclose(out[-1][0], list(_sweep())[-1])
 
 
-def test_v2_gap_without_measured_pose_carries_on():
-    f = DaemonPoseFilterV2(mode="enforce", summary_s=0)
+def test_predictive_gap_without_measured_pose_carries_on():
+    f = DaemonPredictiveFilter(mode="enforce", summary_s=0)
     out = _run(f)
     last = out[-1][0]
     far = pose_from_xyzrpy(0.0, 0.0, 0.015, 0.0, np.radians(-25), 0.0)
@@ -99,20 +107,20 @@ def test_v2_gap_without_measured_pose_carries_on():
     assert f.reseeds == 1 and pose_delta(measured, q)[0] < 0.002
 
 
-def test_v2_enforce_never_passes_an_unchecked_request():
+def test_predictive_enforce_never_passes_an_unchecked_request():
     p = next(iter(_sweep()))
-    f = DaemonPoseFilterV2(mode="enforce", deadline_ms=1e-6, summary_s=0)
+    f = DaemonPredictiveFilter(mode="enforce", deadline_ms=1e-6, summary_s=0)
     with pytest.raises(RuntimeError, match="no safe output"):
         f(p, 0.0, 100.0)
-    g = DaemonPoseFilterV2(mode="log", deadline_ms=1e-6, summary_s=0)
+    g = DaemonPredictiveFilter(mode="log", deadline_ms=1e-6, summary_s=0)
     np.testing.assert_allclose(g(p, 0.0, 100.0)[0], p)
 
 
-def test_v2_latch_survives_gaps_and_unlatch_logs(caplog):
-    f = DaemonPoseFilterV2(mode="enforce", deadline_ms=None, summary_s=0)
+def test_predictive_latch_survives_gaps_and_unlatch_logs(caplog):
+    f = DaemonPredictiveFilter(mode="enforce", deadline_ms=None, summary_s=0)
     p = pose_from_xyzrpy(0, 0, 0, 0, 0, 0)
     q0, _ = f(p, 0.0, 1.0)
-    f2 = DaemonPoseFilterV2(mode="enforce", deadline_ms=1e-6, summary_s=0)
+    f2 = DaemonPredictiveFilter(mode="enforce", deadline_ms=1e-6, summary_s=0)
     with pytest.raises(RuntimeError):
         f2(p, 0.0, 1.0)
     with caplog.at_level(logging.WARNING):
@@ -121,9 +129,9 @@ def test_v2_latch_survives_gaps_and_unlatch_logs(caplog):
     f(p, 0.0, 5.0)
 
 
-def test_v2_pipelined_same_outputs_one_tick_later():
-    a = DaemonPoseFilterV2(mode="enforce", summary_s=0)
-    b = DaemonPoseFilterV2(mode="enforce", summary_s=0, pipeline=True)
+def test_predictive_pipelined_same_outputs_one_tick_later():
+    a = DaemonPredictiveFilter(mode="enforce", summary_s=0)
+    b = DaemonPredictiveFilter(mode="enforce", summary_s=0, pipeline=True)
     ra, rb = [], []
     for k, p in enumerate(_sweep()):
         ra.append(a(p, 0.0, 100.0 + 0.02 * k)[0])
@@ -136,7 +144,7 @@ def test_v2_pipelined_same_outputs_one_tick_later():
     b.close()
 
 
-def test_v2_pipeline_env(monkeypatch):
+def test_predictive_pipeline_env(monkeypatch):
     monkeypatch.setenv("SAFESHELL_PIPELINE", "1")
     f = make_predictive_filter("enforce")
     assert f.pipeline and "pipelined" in repr(f)

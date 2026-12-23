@@ -12,16 +12,16 @@ head and Stewart rods off its body shell. Usable from Rust with no Python code; 
 | `core` | Signed head/shell clearance (parry3d GJK/EPA) with exact per-piece lower bounds (the cascade) |
 | `tracking` | The tracking model: the coupled 9-parameter model of the head on its six servos (or the per-motor lag model) |
 | `config` | Predictive clearance's parameters: the shared parameter file and the tracking model, shipped in `data/` |
-| `v2` | Predictive clearance: whole move known (`FilterV2::run`) and live (`FilterV2::step`, bounded work, fail-safe, deadline, latch) |
-| `filter` | Target clearance (commanded poses only, any profile) |
+| `predictive` | Predictive clearance: whole move known (`PredictiveFilter::run`) and live (`PredictiveFilter::step`, bounded work, fail-safe, deadline, latch) |
+| `target` | Target clearance (commanded poses only, any profile; `TargetFilter`) |
 | `check` | The move checker's geometry and its proposed fix |
 | `hook` | The daemon hook's per-call logic, unpipelined or pipelined on a worker thread |
 
 ```rust
-use safeshell::{assets::Assets, config::V2Config, v2::FilterV2};
+use safeshell::{assets::Assets, config::PredictiveConfig, predictive::PredictiveFilter};
 let assets = Assets::new("/path/to/site-packages/reachy_mini")?;
 let profile = assets.pollen_fine()?;       // the meshes shipped with reachy_mini
-let mut f = FilterV2::build(&assets, &profile, V2Config::from_env()?.causal())?;
+let mut f = PredictiveFilter::build(&assets, &profile, PredictiveConfig::from_env()?.causal())?;
 let out = f.step(&request, body_yaw, now, Some("move name"));
 ```
 

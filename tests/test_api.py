@@ -59,7 +59,7 @@ def test_shipped_data_is_the_crates():
     from importlib import resources
 
     data = resources.files("reachy_mini_safeshell").joinpath("data")
-    assert data.joinpath("filter_v2_config.json").read_text() == native.shipped_config()
+    assert data.joinpath("predictive_config.json").read_text() == native.shipped_config()
     assert data.joinpath("tracking_model.json").read_text() == native.shipped_tracking_model()
     assert "coupled" in json.loads(native.shipped_tracking_model())
     native.check_config()
@@ -67,14 +67,33 @@ def test_shipped_data_is_the_crates():
         native.check_config(overrides=json.dumps({"no_such_key": 1}))
 
 
-def test_config_env(tmp_path, monkeypatch):
+def _config_file(path, head_target_mm):
     cfg = json.loads(native.shipped_config())
-    cfg["head_target_mm"] = 4.5
+    cfg["head_target_mm"] = head_target_mm
     cfg["track_model"] = cfg["track_model_rods"] = "tracking_model.json"  # resolved next to the file, else shipped
-    p = tmp_path / "v2.json"
-    p.write_text(json.dumps(cfg))
-    monkeypatch.setenv("SAFESHELL_V2_CONFIG", str(p))
+    path.write_text(json.dumps(cfg))
+    return str(path)
+
+
+def test_config_env(tmp_path, monkeypatch):
+    monkeypatch.delenv("SAFESHELL_V2_CONFIG", raising=False)
+    monkeypatch.setenv("SAFESHELL_PREDICTIVE_CONFIG", _config_file(tmp_path / "new.json", 4.5))
     assert safeshell.SafePoseFilter().margin_mm == 4.5
+
+
+def test_config_env_older_name(tmp_path, monkeypatch):
+    """SAFESHELL_V2_CONFIG, the older name, is read when SAFESHELL_PREDICTIVE_CONFIG is unset; the new name wins."""
+    from reachy_mini_safeshell._core.api import _predictive_settings_hash
+
+    old = _config_file(tmp_path / "old.json", 4.5)
+    monkeypatch.delenv("SAFESHELL_PREDICTIVE_CONFIG", raising=False)
+    monkeypatch.setenv("SAFESHELL_V2_CONFIG", old)
+    assert safeshell.SafePoseFilter().margin_mm == 4.5
+    assert _predictive_settings_hash() == _predictive_settings_hash(old)
+    new = _config_file(tmp_path / "new.json", 3.5)
+    monkeypatch.setenv("SAFESHELL_PREDICTIVE_CONFIG", new)
+    assert safeshell.SafePoseFilter().margin_mm == 3.5
+    assert _predictive_settings_hash() == _predictive_settings_hash(new) != _predictive_settings_hash(old)
 
 
 def test_check_stays_callable_after_importing_the_cli_module():
@@ -110,7 +129,7 @@ def test_check_and_adjust(cache):
     with pytest.raises(ValueError):
         safeshell.adjust("dying1", geometry="pollen-coarse")  # predictive needs pollen-fine
     with pytest.raises(ValueError, match="pollen-fine"):
-        safeshell.adjust("dying1", filter="v2", geometry="pollen-coarse")
+        safeshell.adjust("dying1", filter="predictive", geometry="pollen-coarse")
     d = safeshell.to_dataset(tr)
     assert len(d["set_target_data"]) == len(tr)
 
@@ -126,8 +145,8 @@ def test_safe_pose_filter_is_predictive_and_never_passes_an_unchecked_target():
     # a seed inside the margins gives no output (enforce): NoSafeOutput, nothing to send
     with pytest.raises(safeshell.NoSafeOutput):
         h = safeshell.SafePoseFilter()
-        h._f = native.FilterV2(geometry.get_profile("pollen-fine").native(), str(geometry.reachy_mini_dir()), causal=True,
-                               overrides=json.dumps({"proj_iters": 0}))
+        h._f = native.PredictiveFilter(geometry.get_profile("pollen-fine").native(), str(geometry.reachy_mini_dir()),
+                                       causal=True, overrides=json.dumps({"proj_iters": 0}))
         h.step(pose_from_xyzrpy(0.0, 0.0, -0.02, 0.0, np.radians(40), 0.0), 0.0)
     # log mode: the target passes, the filter reports
     lg = safeshell.SafePoseFilter(mode="log")
@@ -250,11 +269,11 @@ def test_play_filters_a_copy_made_for_another_filter(cache, caplog, made, played
     assert bypassed == 0 and len(warnings) == 1 and differs in warnings[0]
 
 
-def test_play_filters_a_copy_made_with_other_v2_settings(cache, caplog, tmp_path):
+def test_play_filters_a_copy_made_with_other_predictive_settings(cache, caplog, tmp_path):
     from importlib import resources
 
     data = resources.files("reachy_mini_safeshell") / "data"
-    cfg = json.loads((data / "filter_v2_config.json").read_text())
+    cfg = json.loads((data / "predictive_config.json").read_text())
     for k, v in cfg.items():
         if k.startswith("track_model") and isinstance(v, str):
             (tmp_path / v).write_text((data / v).read_text())
@@ -462,7 +481,7 @@ def test_a_copy_that_still_hits_raises_and_is_not_cached(cache, monkeypatch):
         def run(self, heads, body_yaws, tag=None):
             return dict(pose=heads, body_yaw=body_yaws, modified=[False] * len(heads), flags=[[]] * len(heads))
 
-    monkeypatch.setattr(native, "FilterV2", Passthrough)
+    monkeypatch.setattr(native, "PredictiveFilter", Passthrough)
     with pytest.raises(safeshell.NoSafeCopy, match="nothing returned or cached"):
         safeshell.adjust(_held(DYING1_LOWEST))
     assert not list(cache.rglob("*.npz"))

@@ -1,7 +1,7 @@
-//! Target clearance (v1: targets only, any geometry profile; the study's `reachy_collision/filter.py`, ticket B2a, is the
+//! Target clearance (targets only, any geometry profile; the study's `reachy_collision/filter.py`, ticket B2a, is the
 //! reference).
 //!
-//! One call per tick: `Filter::step(request, body_yaw, now)` returns the pose to send. The state (last
+//! One call per tick: `TargetFilter::step(request, body_yaw, now)` returns the pose to send. The state (last
 //! accepted output, deviation being released, latch) lives here. The semantics are the reference ones,
 //! candidate by candidate (the study's docs/filter_b2a.md). Differences:
 //!
@@ -78,7 +78,7 @@ pub mod flag {
 
 /// Target clearance's settings (the reference FilterConfig, minus its Python hooks).
 #[derive(Clone, Debug)]
-pub struct Config {
+pub struct TargetConfig {
     pub margin_mm: f64,
     /// fixed tick rate for the per-tick limits; <= 0: use the interval between `now` values
     pub rate_hz: f64,
@@ -106,7 +106,7 @@ pub struct Config {
     pub max_queries: Option<u64>,
 }
 
-impl Config {
+impl TargetConfig {
     /// Applies the keys of a JSON object (the reference FilterConfig's field names; `mode`: "enforce" | "log").
     pub fn apply(&mut self, m: &serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
         let f = |v: &serde_json::Value, k: &str| v.as_f64().ok_or_else(|| format!("{k}: a number expected"));
@@ -154,9 +154,9 @@ impl Config {
     }
 }
 
-impl Default for Config {
+impl Default for TargetConfig {
     fn default() -> Self {
-        Config {
+        TargetConfig {
             margin_mm: 5.0,
             rate_hz: 50.0,
             max_speed_mm_s: 500.0,
@@ -326,7 +326,7 @@ enum Abort {
 
 /// Everything about one tick (the PyO3 `step` returns the first five; `last` exposes the rest).
 #[derive(Clone, Debug)]
-pub struct TickOut {
+pub struct TargetTick {
     pub pose: M4,
     pub body_yaw: f64,
     pub body_yaw_resolved: f64,
@@ -367,10 +367,10 @@ type Acc = (St, f64, bool);
 
 pub const REJECTIONS: [&str; 5] = ["non-finite", "joint limits", "fk", "slack", "segment"];
 
-pub struct Filter {
+pub struct TargetFilter {
     pub core: Core,
     pub kin: Kin,
-    pub cfg: Config,
+    pub cfg: TargetConfig,
     head_r_mm: f64,
     pub state: Option<St>,
     dev_t: V3,
@@ -391,19 +391,19 @@ pub struct Filter {
     queries0: u64,
     budget_queries0: u64,
     budget_hit: bool,
-    pub last: Option<TickOut>,
+    pub last: Option<TargetTick>,
 }
 
-impl Filter {
+impl TargetFilter {
     /// Target clearance on a geometry profile and Pollen's kinematics.
-    pub fn build(assets: &crate::assets::Assets, profile: &crate::assets::Profile, cfg: Config) -> Result<Filter, String> {
-        Ok(Filter::new(profile.core()?, assets.kinematics()?, cfg, profile.head_radius_mm))
+    pub fn build(assets: &crate::assets::Assets, profile: &crate::assets::Profile, cfg: TargetConfig) -> Result<TargetFilter, String> {
+        Ok(TargetFilter::new(profile.core()?, assets.kinematics()?, cfg, profile.head_radius_mm))
     }
 
     /// A whole move at its own rate, one step per present frame, seeded on the first request (a move starts where
     /// the robot is), or on the farthest acceptable pose toward it when it is out of reach, beyond the joint limits
     /// or inside the margin (see `clear_seed`). None for missing frames.
-    pub fn run_move(&mut self, heads: &[M4], body_yaws: &[f64], t: &[f64], missing: Option<&[bool]>, tag: Option<&str>) -> Vec<Option<TickOut>> {
+    pub fn run_move(&mut self, heads: &[M4], body_yaws: &[f64], t: &[f64], missing: Option<&[bool]>, tag: Option<&str>) -> Vec<Option<TargetTick>> {
         let n = heads.len();
         let ok = |k: usize| missing.is_none_or(|m| !m[k]);
         let mut d: Vec<f64> = t.windows(2).map(|w| w[1] - w[0]).collect();
@@ -421,9 +421,9 @@ impl Filter {
         (0..n).map(|k| ok(k).then(|| self.step(&heads[k], body_yaws[k], t[k], tag, None))).collect()
     }
 
-    pub fn new(core: Core, kin: KinParams, cfg: Config, head_radius_mm: f64) -> Self {
+    pub fn new(core: Core, kin: KinParams, cfg: TargetConfig, head_radius_mm: f64) -> Self {
         let dt = if cfg.rate_hz > 0.0 { 1.0 / cfg.rate_hz } else { 0.0 };
-        Filter {
+        TargetFilter {
             core,
             kin: Kin::new(kin),
             cfg,
@@ -831,7 +831,7 @@ impl Filter {
         Ok(acc.map(|a| (a, cls)))
     }
 
-    fn step_inner(&mut self, pose: &M4, body_yaw: f64, tag: Option<&str>, allow_fn: Option<AllowFn>) -> Result<TickOut, Abort> {
+    fn step_inner(&mut self, pose: &M4, body_yaw: f64, tag: Option<&str>, allow_fn: Option<AllowFn>) -> Result<TargetTick, Abort> {
         let prev = self.state.ok_or_else(|| Abort::Error("no state".into()))?;
         // effective request: joint-saturated, or the previous request when the IK has no solution
         self.check()?;
@@ -893,7 +893,7 @@ impl Filter {
             | if clamped { flag::LIMIT_CLAMPED } else { 0 }
             | if unreachable { flag::UNREACHABLE } else { 0 }
             | if allowed { flag::ALLOWED } else { 0 };
-        Ok(TickOut {
+        Ok(TargetTick {
             pose: cand.pose,
             body_yaw: cand.body_yaw,
             body_yaw_resolved: cand.by_res,
@@ -913,9 +913,9 @@ impl Filter {
         })
     }
 
-    fn hold(&self, flags: u32, err: Option<String>) -> TickOut {
+    fn hold(&self, flags: u32, err: Option<String>) -> TargetTick {
         let st = self.state.expect("hold without state");
-        TickOut {
+        TargetTick {
             pose: st.pose,
             body_yaw: st.body_yaw,
             body_yaw_resolved: st.by_res,
@@ -936,7 +936,7 @@ impl Filter {
     }
 
     /// One tick. `now` is the caller's clock [s]; it sets the tick interval only when `rate_hz <= 0`.
-    pub fn step(&mut self, request: &M4, body_yaw: f64, now: f64, tag: Option<&str>, allow_fn: Option<AllowFn>) -> TickOut {
+    pub fn step(&mut self, request: &M4, body_yaw: f64, now: f64, tag: Option<&str>, allow_fn: Option<AllowFn>) -> TargetTick {
         self.t0 = Instant::now();
         self.queries0 = self.core.calls;
         if self.cfg.rate_hz > 0.0 {
@@ -957,7 +957,7 @@ impl Filter {
         out
     }
 
-    fn step_outer(&mut self, request: &M4, body_yaw: f64, tag: Option<&str>, allow_fn: Option<AllowFn>) -> TickOut {
+    fn step_outer(&mut self, request: &M4, body_yaw: f64, tag: Option<&str>, allow_fn: Option<AllowFn>) -> TargetTick {
         let fin = finite4(request);
         let pose = if fin { orthonormalize(request) } else { *request };
         if self.state.is_none() {
@@ -1035,8 +1035,8 @@ impl Filter {
         self.hold(fail.0, Some(fail.1))
     }
 
-    fn passthrough(&self, pose: &M4, body_yaw: f64, flags: u32, err: Option<String>) -> TickOut {
-        TickOut {
+    fn passthrough(&self, pose: &M4, body_yaw: f64, flags: u32, err: Option<String>) -> TargetTick {
+        TargetTick {
             pose: *pose,
             body_yaw,
             body_yaw_resolved: body_yaw,

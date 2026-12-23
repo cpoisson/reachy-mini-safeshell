@@ -1,14 +1,14 @@
-//! Predictive clearance (v2): head/shell and Stewart rods, on the PREDICTED measured pose (the study's
+//! Predictive clearance: head/shell and Stewart rods, on the PREDICTED measured pose (the study's
 //! `reachy_collision/filter_v2.py` is the reference; docs/filter_v2.md there).
 //!
 //! One core, two modes:
 //!
-//! * **whole move known**, the full mode (`FilterV2::run`): a recorded move. Same steps and the same
+//! * **whole move known**, the full mode (`PredictiveFilter::run`): a recorded move. Same steps and the same
 //!   arithmetic as the reference: effective request, look-ahead shaping (targets, then the predicted measured
 //!   poses of the shaped sequence, 3 rounds, the head envelope smoothed over `shape_smooth_ticks`), per-tick gate
 //!   on the predicted poses (head with the per-region approach-speed rule, rods with their own rule each),
 //!   projection, bisection, hold, G6 for a slow contact (`slow_contact`, #44).
-//! * **live**, the causal mode (`FilterV2::step`): one call per daemon tick, live targets only. The tracking model runs on the
+//! * **live**, the causal mode (`PredictiveFilter::step`): one call per daemon tick, live targets only. The tracking model runs on the
 //!   history of the outputs already sent, the request is extrapolated over the horizon instead of read ahead,
 //!   and the shaping corrections are kept per tick (a correction found for a future tick is added to that tick's
 //!   entry, so repeated detections play the role of the full mode's rounds). The gate is the full mode's gate,
@@ -16,12 +16,12 @@
 //!   between shaping and the gate, and a deadline; on overrun the tick fails safe (the last accepted output is
 //!   held, `latch_after` failures in a row latch until `reset`).
 //!
-//! All tunable values come from the shared parameter file through `V2Config`; nothing tunable is a constant here.
+//! All tunable values come from the shared parameter file through `PredictiveConfig`; nothing tunable is a constant here.
 
 use crate::assets::{Assets, Profile, BALL_IN_HORN, ROWS};
-pub use crate::config::{Extrap, V2Config};
-use crate::filter::{flag, Kin, KinParams};
+pub use crate::config::{Extrap, PredictiveConfig};
 use crate::geom::*;
+use crate::target::{flag, Kin, KinParams};
 pub use crate::tracking::{Lag, TrackModel, Tracking, Q6};
 use crate::Core;
 use std::f64::consts::PI;
@@ -613,7 +613,7 @@ pub struct Caps {
 }
 
 #[derive(Clone, Debug)]
-pub struct TickV2 {
+pub struct PredictiveTick {
     pub pose: M4,
     pub body_yaw: f64,
     pub body_pose: M4,
@@ -686,13 +686,13 @@ pub struct CausalState {
     req_gap: Option<f64>,
 }
 
-pub struct FilterV2 {
+pub struct PredictiveFilter {
     pub core: Core,
     kin: Kin,
     pub lip: RodLip,
     pub track: Tracking,
     pub track_rods: Tracking,
-    pub cfg: V2Config,
+    pub cfg: PredictiveConfig,
     pub head_r_mm: f64,
     rod_w: usize,
     head_w: usize,
@@ -732,7 +732,7 @@ pub struct FilterV2 {
     pub latched: bool,
     pub failures: u64,
     consecutive: u32,
-    pub last: Option<TickV2>,
+    pub last: Option<PredictiveTick>,
     /// full mode: the shaped request (scaled axes: mm, deg) and the flagged ticks (head, rods) of each round
     pub shaped: Vec<Q6>,
     pub shape_log: Vec<(Vec<usize>, Vec<usize>)>,
@@ -775,7 +775,7 @@ pub struct HeadRule {
 }
 
 impl HeadRule {
-    pub fn new(cfg: &V2Config) -> HeadRule {
+    pub fn new(cfg: &PredictiveConfig) -> HeadRule {
         let (az, st) = blend_table(&cfg.head_static_mm);
         HeadRule {
             az,
@@ -1021,7 +1021,7 @@ pub fn smooth_envelope(env: &[Q6], w: usize) -> Vec<Q6> {
 
 /// The rod rule: the centre-line distance [mm] each rod approaching the lip at v [mm/s] must keep (before its
 /// margin): static + min(tau (v - vcap), cap), per rod (rod 5 has its own values in the shipped file).
-pub fn rod_requirement(cfg: &V2Config, v: &Q6) -> Q6 {
+pub fn rod_requirement(cfg: &PredictiveConfig, v: &Q6) -> Q6 {
     std::array::from_fn(|i| cfg.rod_static_mm[i] + (cfg.rod_tau_s[i] * (v[i] - cfg.rod_vcap_mm_s[i]).max(0.0)).min(cfg.rod_cap_mm[i]))
 }
 
@@ -1033,7 +1033,7 @@ pub fn gate_slack(target: f64, head: f64, rod: f64) -> f64 {
 }
 
 /// Ticks of the slow-contact window (`slow_window_s` at `rate_hz`, at least one).
-pub fn slow_ticks(cfg: &V2Config) -> usize {
+pub fn slow_ticks(cfg: &PredictiveConfig) -> usize {
     ((cfg.slow_window_s * cfg.rate_hz).round() as usize).max(1)
 }
 
@@ -1045,7 +1045,7 @@ fn closing_speed(g: &[f64], k: usize, n: usize, dt: f64) -> Option<f64> {
 }
 
 /// Whether sample k of a request's head gaps is a slow one: outside the band, or closing at `slow_mm_s` or less.
-fn slow_sample(cfg: &V2Config, g: &[f64], k: usize) -> bool {
+fn slow_sample(cfg: &PredictiveConfig, g: &[f64], k: usize) -> bool {
     !(g[k] < cfg.slow_band_mm) || closing_speed(g, k, slow_ticks(cfg), 1.0 / cfg.rate_hz).is_none_or(|v| v <= cfg.slow_mm_s)
 }
 
@@ -1053,7 +1053,7 @@ fn slow_sample(cfg: &V2Config, g: &[f64], k: usize) -> bool {
 /// target margin, and closes at `slow_mm_s` or less over every window of `slow_window_s` that ends below
 /// `slow_band_mm`, entry into the band included (the first frames, before a whole window, are not judged). Such a
 /// move rests on the shell (the gentle-approach rule) instead of being held at the margins.
-pub fn slow_contact(cfg: &V2Config, gaps: &[f64]) -> bool {
+pub fn slow_contact(cfg: &PredictiveConfig, gaps: &[f64]) -> bool {
     gaps.iter().any(|g| *g < cfg.head_target_mm) && (0..gaps.len()).all(|k| slow_sample(cfg, gaps, k))
 }
 
@@ -1099,7 +1099,7 @@ impl Floor {
 }
 
 /// Ticks past the horizon `h` where the head channel is also predicted (reference tail_ticks).
-pub fn tail_ticks(cfg: &V2Config, h: usize) -> Vec<usize> {
+pub fn tail_ticks(cfg: &PredictiveConfig, h: usize) -> Vec<usize> {
     if !(cfg.tail_step_s > 0.0) {
         return vec![];
     }
@@ -1149,18 +1149,18 @@ fn piece_azimuths(v: &[[f64; 3]]) -> Option<(f64, f64, f64)> {
     Some((lo, hi, r * 1e3))
 }
 
-impl FilterV2 {
+impl PredictiveFilter {
     /// Predictive clearance on a geometry profile (`pollen-fine` in the package) and Pollen's data.
-    pub fn build(assets: &Assets, profile: &Profile, cfg: V2Config) -> Result<FilterV2, String> {
+    pub fn build(assets: &Assets, profile: &Profile, cfg: PredictiveConfig) -> Result<PredictiveFilter, String> {
         cfg.validate()?;
         let core = profile.core()?;
         let rg = assets.rod_geometry()?;
         let band = assets.lip_table()?;
         let lip = RodLip::new((*band).clone(), rg.t_motor, rg.head_ball, crate::assets::inv4(&crate::assets::T_BD0), crate::assets::HEAD_Z_OFFSET);
-        Ok(FilterV2::new(core, assets.kinematics()?, lip, cfg, profile.head_radius_mm))
+        Ok(PredictiveFilter::new(core, assets.kinematics()?, lip, cfg, profile.head_radius_mm))
     }
 
-    pub fn new(core: Core, kin: KinParams, lip: RodLip, cfg: V2Config, head_r_mm: f64) -> Self {
+    pub fn new(core: Core, kin: KinParams, lip: RodLip, cfg: PredictiveConfig, head_r_mm: f64) -> Self {
         let dt = 1.0 / cfg.rate_hz;
         let h = ((cfg.horizon_s * cfg.rate_hz).round_ties_even() as usize).max(1);
         let rod_w = ((cfg.rod_window_s * cfg.rate_hz).round_ties_even() as usize).max(1);
@@ -1173,7 +1173,7 @@ impl FilterV2 {
         let rule = HeadRule::new(&cfg);
         let nm = NeedMap::new(&rule, piece_az);
         let sat = cfg.saturate_targets;
-        FilterV2 {
+        PredictiveFilter {
             core,
             fik,
             early_floor: None,
@@ -2559,7 +2559,7 @@ impl FilterV2 {
 
     /// The tick's report; `rh`: the request's head gap, `contact_or_bound(tr, report_mm())`.
     #[allow(clippy::too_many_arguments)]
-    fn final_tick(&mut self, acc: &Ev, cls: &'static str, tr: &M4, by: f64, by_send: f64, un: bool, cl: bool, rh: f64) -> R<TickV2> {
+    fn final_tick(&mut self, acc: &Ev, cls: &'static str, tr: &M4, by: f64, by_send: f64, un: bool, cl: bool, rh: f64) -> R<PredictiveTick> {
         let wp = body_to_world(&acc.t, by);
         let (dl, da) = pose_delta(&acc.t, tr);
         let modified = dl > 1e-7 || da > 1e-7;
@@ -2578,7 +2578,7 @@ impl FilterV2 {
         if cl {
             flags |= flag::LIMIT_CLAMPED;
         }
-        Ok(TickV2 {
+        Ok(PredictiveTick {
             pose: wp,
             body_yaw: by_send,
             body_pose: acc.t,
@@ -2744,10 +2744,10 @@ impl FilterV2 {
         Ok(out)
     }
 
-    /// Full v2 on a whole requested move (reference FilterV2.run). Returns the ticks and the shaping time [s]. A slow
+    /// The full mode on a whole requested move (reference FilterV2.run). Returns the ticks and the shaping time [s]. A slow
     /// contact (`slow_contact`, on the request's own head gaps) follows the gentle-approach rule on every tick, frame
     /// 0 included, and is flagged `allowed`; any other move gets the margins. `_tag` is not used (#44).
-    pub fn run(&mut self, heads: &[M4], body_yaws: &[f64], _tag: Option<&str>) -> R<(Vec<TickV2>, f64)> {
+    pub fn run(&mut self, heads: &[M4], body_yaws: &[f64], _tag: Option<&str>) -> R<(Vec<PredictiveTick>, f64)> {
         self.shape_log.clear();
         self.armed = false;
         self.fast = false;
@@ -3299,7 +3299,7 @@ impl FilterV2 {
         !self.cs.fast && self.cs.near && g.len() > n && self.cs.prev.is_some()
     }
 
-    fn step_inner(&mut self, h: &M4, body_yaw: f64) -> R<TickV2> {
+    fn step_inner(&mut self, h: &M4, body_yaw: f64) -> R<PredictiveTick> {
         // the same request as the last tick: its head gap is known (no query)
         let cached = if self.cs.last_h == Some(*h) && self.cs.last_by == body_yaw { self.cs.req_gap } else { None };
         let mut decided = None;
@@ -3467,7 +3467,7 @@ impl FilterV2 {
         Ok(t)
     }
 
-    fn hold_tick(&self, flags: u32, err: String, h: &M4, body_yaw: f64) -> TickV2 {
+    fn hold_tick(&self, flags: u32, err: String, h: &M4, body_yaw: f64) -> PredictiveTick {
         // enforce: hold the last accepted output; with none (failed seed, or a failure right after a reset) the
         // request is never passed: the pose is NaN and flagged, and the caller keeps its previous command
         let (pose, by, ev, none) = match (self.cs.last_out, self.cs.prev) {
@@ -3476,7 +3476,7 @@ impl FilterV2 {
             _ => (*h, body_yaw, None, false),
         };
         let nan = f64::NAN;
-        TickV2 {
+        PredictiveTick {
             pose,
             body_yaw: by,
             body_pose: if none { [[nan; 4]; 4] } else { ev.map_or(*h, |e| e.t) },
@@ -3504,7 +3504,7 @@ impl FilterV2 {
     /// One causal tick: `(request world pose, body yaw, now) -> output`. Fail-safe: a deadline overrun, an
     /// error or a panic restores the state and holds the last accepted output (enforce) or passes the request
     /// through (log); `latch_after` failures in a row latch (hold until `reset`). `_tag` is not used (#44).
-    pub fn step(&mut self, request: &M4, body_yaw: f64, _now: f64, _tag: Option<&str>) -> TickV2 {
+    pub fn step(&mut self, request: &M4, body_yaw: f64, _now: f64, _tag: Option<&str>) -> PredictiveTick {
         self.t0 = Instant::now();
         let q0 = self.queries();
         let h = if finite4(request) { orthonormalize(request) } else { *request };
@@ -3517,7 +3517,7 @@ impl FilterV2 {
             let saved = (self.cs.clone(), self.rod_hist.clone(), self.head_hist.clone());
             self.armed = true;
             self.fast = self.cfg.skip_bound;
-            // seeding (first tick after a reset) is not budgeted, as the v1 filter's reset
+            // seeding (first tick after a reset) is not budgeted, as Target clearance's reset
             self.limit = if self.cs.prev.is_some() { self.cfg.max_queries.map(|m| q0 + m) } else { None };
             self.budget_hit = false;
             let r = catch_unwind(AssertUnwindSafe(|| self.step_inner(&h, body_yaw)));
@@ -3582,7 +3582,7 @@ impl FilterV2 {
         out
     }
 
-    fn fail(&mut self, f: u32, e: String, h: &M4, body_yaw: f64) -> TickV2 {
+    fn fail(&mut self, f: u32, e: String, h: &M4, body_yaw: f64) -> PredictiveTick {
         self.failures += 1;
         self.consecutive += 1;
         if self.consecutive >= self.cfg.latch_after {
@@ -3597,13 +3597,13 @@ mod tests {
     use super::*;
 
     fn rule() -> HeadRule {
-        HeadRule::new(&V2Config::shipped().unwrap())
+        HeadRule::new(&PredictiveConfig::shipped().unwrap())
     }
 
     #[test]
     fn head_rule_per_region() {
         let r = rule();
-        let c = V2Config::shipped().unwrap();
+        let c = PredictiveConfig::shipped().unwrap();
         for i in 0..8 {
             let (az, st) = c.head_static_mm[i];
             let (tau, cap) = (c.head_tau_s[i].1, c.head_cap_mm[i].1);
@@ -3680,7 +3680,7 @@ mod tests {
 
     #[test]
     fn rod_rules_rod_five_has_its_own() {
-        let c = V2Config::shipped().unwrap();
+        let c = PredictiveConfig::shipped().unwrap();
         let at = |v: f64| rod_requirement(&c, &[v; 6]);
         assert_eq!(at(0.0), [0.0; 6]);
         let r = at(10.0); // rods 1-4, 6 tolerate 20 mm/s; rod 5 none (tau 0.25 s from 0)
@@ -3723,7 +3723,7 @@ mod tests {
 
     #[test]
     fn causal_memory_covers_the_response() {
-        let c = V2Config::shipped().unwrap().causal();
+        let c = PredictiveConfig::shipped().unwrap().causal();
         for m in [&c.track_model, &c.track_model_rods] {
             let n = (c.memory_s * c.rate_hz).round() as usize;
             let g = m.step_responses(1.0 / c.rate_hz, n + 50);
@@ -3760,7 +3760,7 @@ mod tests {
 
     #[test]
     fn slow_contact_is_a_speed_not_a_name() {
-        let mut c = V2Config::shipped().unwrap();
+        let mut c = PredictiveConfig::shipped().unwrap();
         assert_eq!((c.slow_mm_s, c.slow_band_mm, c.slow_window_s, slow_ticks(&c)), (20.0, 6.0, 0.06, 3));
         assert!(slow_contact(&c, &ramp(12.0, -6.0, 16.0, 2.0, 50.0)), "waiting's speed");
         assert!(slow_contact(&c, &ramp(12.0, -6.0, 19.5, 2.0, 50.0)));

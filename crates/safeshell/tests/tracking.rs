@@ -1,10 +1,10 @@
-//! The tracking model against the study's Python (tests/data/golden_v2.json, written by the study's
+//! The tracking model against the study's Python (tests/data/golden_predictive.json, written by the study's
 //! tools/parity_safeshell.py --golden).
-use safeshell::config::{V2Config, SHIPPED_TRACKING_MODEL};
+use safeshell::config::{PredictiveConfig, SHIPPED_TRACKING_MODEL};
 use safeshell::tracking::{step_response, Lag, TrackModel, Tracking};
 
 fn golden() -> serde_json::Value {
-    serde_json::from_str(include_str!("data/golden_v2.json")).unwrap()
+    serde_json::from_str(include_str!("data/golden_predictive.json")).unwrap()
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn per_motor_step_response() {
 }
 
 fn tracking(saturate: bool) -> Tracking {
-    let c = V2Config::shipped().unwrap();
+    let c = PredictiveConfig::shipped().unwrap();
     Tracking::new(c.track_model.clone(), 0.02, 0.6, 7, vec![10, 13, 16], saturate)
 }
 

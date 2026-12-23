@@ -8,12 +8,12 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use safeshell::assets::{Assets, PieceSpec, Profile, ProfileSpec};
 use safeshell::check::Checker;
-use safeshell::config::V2Config;
-use safeshell::filter::{flag, Config, Filter, TickOut, REJECTIONS};
+use safeshell::config::PredictiveConfig;
 use safeshell::geom::M4;
-use safeshell::hook::HookV2;
+use safeshell::hook::PredictiveHook;
+use safeshell::predictive::{PredictiveFilter, PredMove, PredictiveTick};
+use safeshell::target::{flag, TargetConfig, TargetFilter, TargetTick, REJECTIONS};
 use safeshell::tracking::TrackModel;
-use safeshell::v2::{FilterV2, PredMove, TickV2};
 use std::path::PathBuf;
 
 type V3 = [f64; 3];
@@ -60,12 +60,12 @@ fn assets(reachy_mini: &str) -> PyResult<Assets> {
     Assets::new(reachy_mini).map_err(verr)
 }
 
-/// A V2Config: `config` (a parameter file; None: SAFESHELL_V2_CONFIG or the shipped one), the causal settings
+/// A PredictiveConfig: `config` (a parameter file; None: SAFESHELL_PREDICTIVE_CONFIG or the shipped one), the causal settings
 /// when `causal`, then `overrides` (a JSON object).
-fn v2_config(config: Option<&str>, causal: bool, overrides: Option<&str>) -> PyResult<V2Config> {
+fn predictive_config(config: Option<&str>, causal: bool, overrides: Option<&str>) -> PyResult<PredictiveConfig> {
     let mut c = match config {
-        Some(p) => V2Config::from_file(p),
-        None => V2Config::from_env(),
+        Some(p) => PredictiveConfig::from_file(p),
+        None => PredictiveConfig::from_env(),
     }
     .map_err(verr)?;
     if causal {
@@ -180,8 +180,8 @@ impl Geometry {
     }
 }
 
-// ------------------------------------------------------------------------------------------ filter v2
-fn tick_v2_dict<'py>(py: Python<'py>, t: &TickV2) -> PyResult<Bound<'py, PyDict>> {
+// ------------------------------------------------------------------------------------------ Predictive clearance
+fn predictive_tick_dict<'py>(py: Python<'py>, t: &PredictiveTick) -> PyResult<Bound<'py, PyDict>> {
     let d = PyDict::new(py);
     d.set_item("pose", arr2(&t.pose).into_pyarray(py))?;
     d.set_item("body_yaw", t.body_yaw)?;
@@ -205,12 +205,12 @@ fn tick_v2_dict<'py>(py: Python<'py>, t: &TickV2) -> PyResult<Bound<'py, PyDict>
     Ok(d)
 }
 
-fn ticks_dict<'py>(py: Python<'py>, t: &[TickV2]) -> PyResult<Bound<'py, PyDict>> {
+fn predictive_ticks_dict<'py>(py: Python<'py>, t: &[PredictiveTick]) -> PyResult<Bound<'py, PyDict>> {
     let d = PyDict::new(py);
     d.set_item("pose", poses_arr(py, t.iter().map(|x| x.pose))?)?;
     d.set_item("body_pose", poses_arr(py, t.iter().map(|x| x.body_pose))?)?;
     d.set_item("request_body_pose", poses_arr(py, t.iter().map(|x| x.request_body_pose))?)?;
-    let f = |g: fn(&TickV2) -> f64| PyArray1::from_iter(py, t.iter().map(g));
+    let f = |g: fn(&PredictiveTick) -> f64| PyArray1::from_iter(py, t.iter().map(g));
     d.set_item("body_yaw", f(|x| x.body_yaw))?;
     d.set_item("target_head_mm", f(|x| x.target_head))?;
     d.set_item("target_rod_mm", f(|x| x.target_rod))?;
@@ -246,29 +246,29 @@ fn pred_dict<'py>(py: Python<'py>, p: &PredMove) -> PyResult<Bound<'py, PyDict>>
     Ok(d)
 }
 
-fn abort(e: safeshell::v2::Abort) -> PyErr {
+fn abort(e: safeshell::predictive::Abort) -> PyErr {
     PyRuntimeError::new_err(format!("{e:?}"))
 }
 
 type StepOut<'py> = (Bound<'py, PyArray2<f64>>, f64, &'static str, f64, Vec<&'static str>);
 
 /// Predictive clearance: `run` (whole move known) and `step` (live, one call per tick).
-#[pyclass(name = "FilterV2", module = "reachy_mini_safeshell._native")]
-struct PyFilterV2 {
-    f: FilterV2,
+#[pyclass(name = "PredictiveFilter", module = "reachy_mini_safeshell._native")]
+struct PyPredictiveFilter {
+    f: PredictiveFilter,
 }
 
 #[pymethods]
-impl PyFilterV2 {
+impl PyPredictiveFilter {
     /// geometry: a Geometry (`pollen-fine`); reachy_mini: the reachy_mini package directory; config: a parameter file (None:
-    /// SAFESHELL_V2_CONFIG or the shipped one); causal: the live settings; overrides: JSON object of keys.
+    /// SAFESHELL_PREDICTIVE_CONFIG or the shipped one); causal: the live settings; overrides: JSON object of keys.
     #[new]
     #[pyo3(signature = (geometry, reachy_mini, config=None, causal=false, overrides=None))]
     fn new(py: Python<'_>, geometry: &Geometry, reachy_mini: &str, config: Option<&str>, causal: bool, overrides: Option<&str>) -> PyResult<Self> {
-        let cfg = v2_config(config, causal, overrides)?;
+        let cfg = predictive_config(config, causal, overrides)?;
         let a = assets(reachy_mini)?;
         let p = &geometry.p;
-        Ok(PyFilterV2 { f: py.allow_threads(|| FilterV2::build(&a, p, cfg)).map_err(verr)? })
+        Ok(PyPredictiveFilter { f: py.allow_threads(|| PredictiveFilter::build(&a, p, cfg)).map_err(verr)? })
     }
 
     /// Whole move known (look-ahead): dict of per-tick arrays, plus "shaping_s" (shaping time).
@@ -280,7 +280,7 @@ impl PyFilterV2 {
         }
         let f = &mut self.f;
         let (ticks, shape_s) = py.allow_threads(|| f.run(&hs, &body_yaws, tag.as_deref())).map_err(abort)?;
-        let d = ticks_dict(py, &ticks)?;
+        let d = predictive_ticks_dict(py, &ticks)?;
         d.set_item("shaping_s", shape_s)?;
         d.set_item("shaped", self.f.shaped.clone())?;
         d.set_item("shape_rounds", self.f.shape_log.clone())?;
@@ -322,7 +322,7 @@ impl PyFilterV2 {
     /// Details of the last causal tick.
     #[getter]
     fn last<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyDict>>> {
-        self.f.last.as_ref().map(|t| tick_v2_dict(py, t)).transpose()
+        self.f.last.as_ref().map(|t| predictive_tick_dict(py, t)).transpose()
     }
 
     /// Change the causal deadline [s] and per-tick query budget (None: off).
@@ -440,8 +440,8 @@ impl PyFilterV2 {
     }
 }
 
-// ------------------------------------------------------------------------------------------ filter v1
-fn tick_dict<'py>(py: Python<'py>, o: &TickOut) -> PyResult<Bound<'py, PyDict>> {
+// ------------------------------------------------------------------------------------------ Target clearance
+fn target_tick_dict<'py>(py: Python<'py>, o: &TargetTick) -> PyResult<Bound<'py, PyDict>> {
     let d = PyDict::new(py);
     d.set_item("pose", arr2(&o.pose).into_pyarray(py))?;
     d.set_item("body_yaw", o.body_yaw)?;
@@ -462,8 +462,8 @@ fn tick_dict<'py>(py: Python<'py>, o: &TickOut) -> PyResult<Bound<'py, PyDict>> 
     Ok(d)
 }
 
-fn v1_config(config: Option<&str>) -> PyResult<Config> {
-    let mut c = Config::default();
+fn target_config(config: Option<&str>) -> PyResult<TargetConfig> {
+    let mut c = TargetConfig::default();
     if let Some(s) = config {
         let v: serde_json::Value = serde_json::from_str(s).map_err(|e| verr(e.to_string()))?;
         c.apply(v.as_object().ok_or_else(|| verr("a JSON object expected".into()))?).map_err(verr)?;
@@ -472,19 +472,19 @@ fn v1_config(config: Option<&str>) -> PyResult<Config> {
 }
 
 /// Target clearance (commanded poses only, any geometry profile): one `step` per tick, or `run_move` on a whole move.
-#[pyclass(name = "Filter", module = "reachy_mini_safeshell._native")]
-struct PyFilter {
-    f: Filter,
+#[pyclass(name = "TargetFilter", module = "reachy_mini_safeshell._native")]
+struct PyTargetFilter {
+    f: TargetFilter,
 }
 
 #[pymethods]
-impl PyFilter {
+impl PyTargetFilter {
     /// config: JSON object (margin_mm, rate_hz, mode 'enforce'|'log', deadline_s, max_queries, ...).
     #[new]
     #[pyo3(signature = (geometry, reachy_mini, config=None))]
     fn new(geometry: &Geometry, reachy_mini: &str, config: Option<&str>) -> PyResult<Self> {
         let a = assets(reachy_mini)?;
-        Ok(PyFilter { f: Filter::build(&a, &geometry.p, v1_config(config)?).map_err(verr)? })
+        Ok(PyTargetFilter { f: TargetFilter::build(&a, &geometry.p, target_config(config)?).map_err(verr)? })
     }
 
     /// step(pose, body_yaw, now, tag=None) -> (pose 4x4, body_yaw, tick_class, slack_mm, flags)
@@ -504,7 +504,7 @@ impl PyFilter {
             return Err(PyValueError::new_err("heads, body_yaws, t: same non-zero length"));
         }
         let f = &mut self.f;
-        let res: Vec<TickOut> = py.allow_threads(|| f.run_move(&hs, &body_yaws, &t, None, tag.as_deref())).into_iter().map(|r| r.unwrap()).collect();
+        let res: Vec<TargetTick> = py.allow_threads(|| f.run_move(&hs, &body_yaws, &t, None, tag.as_deref())).into_iter().map(|r| r.unwrap()).collect();
         let d = PyDict::new(py);
         d.set_item("pose", poses_arr(py, res.iter().map(|r| r.pose))?)?;
         d.set_item("body_yaw", PyArray1::from_iter(py, res.iter().map(|r| r.body_yaw)))?;
@@ -550,7 +550,7 @@ impl PyFilter {
 
     #[getter]
     fn last<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyDict>>> {
-        self.f.last.as_ref().map(|o| tick_dict(py, o)).transpose()
+        self.f.last.as_ref().map(|o| target_tick_dict(py, o)).transpose()
     }
 
     #[getter]
@@ -630,7 +630,7 @@ impl PyChecker {
     fn propose_fix<'py>(&mut self, py: Python<'py>, heads: PyReadonlyArrayDyn<f64>, body_yaws: Vec<f64>, t: Vec<f64>, margin: f64, tag: Option<String>, config: Option<&str>, window: usize) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyArray1<f64>>, Bound<'py, PyDict>)> {
         let hs = m4s(&heads)?;
         let a = assets(&self.reachy_mini)?;
-        let mut f = Filter::build(&a, &self.geometry, v1_config(config)?).map_err(verr)?;
+        let mut f = TargetFilter::build(&a, &self.geometry, target_config(config)?).map_err(verr)?;
         let c = &mut self.c;
         let (s, sb, info) = py.allow_threads(|| c.propose_fix(&mut f, &hs, &body_yaws, &t, tag.as_deref(), margin, window));
         let d = PyDict::new(py);
@@ -649,23 +649,23 @@ impl PyChecker {
 
 // ------------------------------------------------------------------------------------------ daemon hook
 /// Predictive clearance (live) as the daemon's pose filter, unpipelined or pipelined on a worker thread.
-#[pyclass(name = "HookV2", module = "reachy_mini_safeshell._native")]
-struct PyHookV2 {
-    h: HookV2,
+#[pyclass(name = "PredictiveHook", module = "reachy_mini_safeshell._native")]
+struct PyPredictiveHook {
+    h: PredictiveHook,
 }
 
 type HookOut<'py> = (Bound<'py, PyArray2<f64>>, f64, Option<Bound<'py, PyDict>>, bool);
 
 #[pymethods]
-impl PyHookV2 {
+impl PyPredictiveHook {
     #[new]
     #[pyo3(signature = (geometry, reachy_mini, config=None, overrides=None, pipeline=false))]
     fn new(py: Python<'_>, geometry: &Geometry, reachy_mini: &str, config: Option<&str>, overrides: Option<&str>, pipeline: bool) -> PyResult<Self> {
-        let cfg = v2_config(config, true, overrides)?;
+        let cfg = predictive_config(config, true, overrides)?;
         let a = assets(reachy_mini)?;
         let p = &geometry.p;
-        let f = py.allow_threads(|| FilterV2::build(&a, p, cfg)).map_err(verr)?;
-        Ok(PyHookV2 { h: HookV2::new(f, pipeline) })
+        let f = py.allow_threads(|| PredictiveFilter::build(&a, p, cfg)).map_err(verr)?;
+        Ok(PyPredictiveHook { h: PredictiveHook::new(f, pipeline) })
     }
 
     /// (request pose, body yaw, daemon time [s]) -> (pose, body yaw, the filter's tick (dict) or None, late).
@@ -676,7 +676,7 @@ impl PyHookV2 {
         let meas = measured.map(|x| m4_in(&x)).transpose()?.map(|x| (x, measured_body_yaw));
         let h = &mut self.h;
         let r = py.allow_threads(|| h.call(&m, body_yaw, now, meas)).map_err(PyRuntimeError::new_err)?;
-        Ok((arr2(&r.pose).into_pyarray(py), r.body_yaw, r.tick.as_ref().map(|t| tick_v2_dict(py, t)).transpose()?, r.late))
+        Ok((arr2(&r.pose).into_pyarray(py), r.body_yaw, r.tick.as_ref().map(|t| predictive_tick_dict(py, t)).transpose()?, r.late))
     }
 
     /// Clear a latch (an explicit, logged decision of the caller) and reset.
@@ -768,7 +768,7 @@ fn shipped_tracking_model() -> &'static str {
 #[pyfunction]
 #[pyo3(signature = (config=None, causal=false, overrides=None))]
 fn check_config(config: Option<&str>, causal: bool, overrides: Option<&str>) -> PyResult<()> {
-    v2_config(config, causal, overrides).map(|_| ())
+    predictive_config(config, causal, overrides).map(|_| ())
 }
 
 /// Slow contact (#44): whether a move's head gaps [mm, one per tick at rate_hz] come within the target margin and
@@ -776,10 +776,10 @@ fn check_config(config: Option<&str>, causal: bool, overrides: Option<&str>) -> 
 #[pyfunction]
 #[pyo3(signature = (gaps, rate_hz, config=None))]
 fn slow_contact(gaps: Vec<f64>, rate_hz: f64, config: Option<&str>) -> PyResult<bool> {
-    let mut c = v2_config(config, false, None)?;
+    let mut c = predictive_config(config, false, None)?;
     c.rate_hz = rate_hz;
     c.validate().map_err(verr)?;
-    Ok(safeshell::v2::slow_contact(&c, &gaps))
+    Ok(safeshell::predictive::slow_contact(&c, &gaps))
 }
 
 /// Step responses (n, 6, 6) of a tracking model (JSON text; None: the shipped one) on a tick grid of dt [s].
@@ -803,10 +803,10 @@ fn lip_table<'py>(py: Python<'py>, reachy_mini: &str) -> PyResult<Bound<'py, PyA
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Geometry>()?;
-    m.add_class::<PyFilterV2>()?;
-    m.add_class::<PyFilter>()?;
+    m.add_class::<PyPredictiveFilter>()?;
+    m.add_class::<PyTargetFilter>()?;
     m.add_class::<PyChecker>()?;
-    m.add_class::<PyHookV2>()?;
+    m.add_class::<PyPredictiveHook>()?;
     m.add_function(wrap_pyfunction!(shipped_config, m)?)?;
     m.add_function(wrap_pyfunction!(shipped_tracking_model, m)?)?;
     m.add_function(wrap_pyfunction!(check_config, m)?)?;
