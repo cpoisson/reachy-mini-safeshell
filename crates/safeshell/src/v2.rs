@@ -1057,6 +1057,8 @@ pub fn slow_contact(cfg: &V2Config, gaps: &[f64]) -> bool {
     gaps.iter().any(|g| *g < cfg.head_target_mm) && (0..gaps.len()).all(|k| slow_sample(cfg, gaps, k))
 }
 
+const NEUTRAL: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+
 /// Whether the gate accepts a candidate's slack against the floor: a NaN slack or floor rejects, -inf (an unsolved
 /// prediction) rejects whatever the floor.
 pub fn gate_accepts(slack: f64, floor: f64) -> bool {
@@ -2246,7 +2248,14 @@ impl FilterV2 {
     /// budget, the bisection the rest; out of budget, the best accepted candidate or the last output is kept.
     /// `rh`: the request's head gap (`contact_or_bound(tr, report_mm())`, exact below the slow-contact band).
     fn tick(&mut self, prev: &Ev, td: &M4, hist: &[Q6], allowed: bool, caps: &Caps, rh: f64) -> R<(Ev, &'static str)> {
-        let (tc, limited) = self.rate_limit(&prev.t, td, caps);
+        let td = if self.fast && !allowed { &self.reachable(td) } else { td };
+        let (mut tc, limited) = self.rate_limit(&prev.t, td, caps);
+        if self.fast && !allowed {
+            let near = self.reachable(&tc);
+            if near != tc {
+                tc = self.rate_limit(&prev.t, &near, caps).0;
+            }
+        }
         if allowed {
             return match self.g6(prev, &tc, rh) {
                 Ok(e) => Ok((e, "allowed")),
@@ -2359,6 +2368,26 @@ impl FilterV2 {
     /// Causal mode: slide on the binding constraint only (the target, the worst predicted head pose or the worst
     /// predicted rod pose, whichever has the lowest slack), then bisection, then hold. The full mode's slide
     /// projects onto the whole gate by finite differences, about 50 gate evaluations: too slow for a tick.
+    /// `t`, or the farthest pose from neutral toward it that the head can take (joint limits). A correction can ask
+    /// for more than the head can reach: every step toward it was then refused, and the head froze until the request
+    /// came back.
+    fn reachable(&mut self, t: &M4) -> M4 {
+        let mut ok = |t: &M4| self.ik6(t).is_some_and(|q| self.within6(&q, self.cfg.limit_tol_rad));
+        if !finite4(t) || ok(t) {
+            return *t;
+        }
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..8 {
+            let mid = 0.5 * (lo + hi);
+            if ok(&interpolate(&NEUTRAL, t, mid)) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        interpolate(&NEUTRAL, t, lo)
+    }
+
     fn tick_fast_slide(&mut self, prev: &Ev, tc: &M4, ev: Option<Ev>, hist: &[Q6], caps: &Caps, floor: Floor) -> R<(Ev, &'static str)> {
         macro_rules! budget {
             ($e:expr, $on:expr) => {
@@ -2608,7 +2637,6 @@ impl FilterV2 {
     /// the farthest one it accepts, the robot at rest on it, from neutral toward `td` (#21). None when `td` is not
     /// finite or neutral is not accepted either.
     fn clear_seed(&mut self, td: &M4) -> R<Option<(Ev, Vec<Q6>)>> {
-        const NEUTRAL: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
         if !finite4(td) {
             return Ok(None);
         }
@@ -3049,6 +3077,14 @@ impl FilterV2 {
             Err(e) => return Err(e),
         }
         let mut d0 = add6(a, &self.env_total(&preview, k));
+        // the corrections of several ticks add up: they may level the head, not tip it to the other side of neutral.
+        // Lower than LEVEL_ABOVE_MM the head may need that tilt to get clear (dying1; -16 to -25 mm all pass)
+        const LEVEL_ABOVE_MM: f64 = -20.0;
+        if a[2] > LEVEL_ABOVE_MM {
+            for i in 3..5 {
+                d0[i] = d0[i].clamp(a[i].min(0.0), a[i].max(0.0));
+            }
+        }
         if (0..6).any(|i| d0[i] != a[i]) {
             match self.correction(&d0, SK::Target, None) {
                 Ok(c) => d0 = add6(&d0, &c),

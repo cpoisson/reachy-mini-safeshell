@@ -221,3 +221,19 @@ def test_the_head_leaves_the_shell_after_waiting(seconds, clock):
         out = g.set_target(head, None, yaw)[0]
         assert k < len(tr) or np.linalg.norm(out[:3, 3] - head[:3, 3]) < 0.008, k
     assert np.linalg.norm(out[:3, 3]) < 1e-4
+
+
+def test_headbanger_combo_stays_fluid_live(clock):
+    """#50: a correction asked for a pose out of the head's reach, and the head froze for up to 9 ticks, then caught up."""
+    try:
+        tr = safeshell.load("headbanger_combo")
+    except Exception:  # noqa: BLE001
+        pytest.skip("dances library not available")
+    g = safeshell.guard(Robot(tr.head[0], float(tr.body_yaw[0])))
+    held, off = 0, []
+    for k in range(len(tr)):
+        clock[0] = 100.0 + float(tr.t[k])
+        out = g.set_target(tr.head[k], None, float(tr.body_yaw[k]))[0]
+        held += g._f.last["cls"] == "held"
+        off.append(np.linalg.norm(out[:3, 3] - tr.head[k][:3, 3]) * 1e3)
+    assert held <= 3 and max(off) < 22, (held, max(off))  # 75 and 36 mm before
