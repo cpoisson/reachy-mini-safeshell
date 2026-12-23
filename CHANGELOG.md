@@ -42,6 +42,9 @@ Since 0.1.0a1:
 
 **Fixed**
 
+- Live, the head no longer freezes and then catches up when a correction asks for a pose out of its reach, and
+  corrections no longer tip it to the other side of neutral, unless the head is low (#50): on `headbanger_combo`, 75 held ticks become 0 and
+  the largest shift goes from 36 to 18 mm. `protect` is unchanged.
 - `protect` no longer returns a copy marked protected that still reaches into the model (#21).
   - A first frame the filter cannot accept (inside the shell or the margins, past a joint limit, out of reach) is
     replaced by the closest accepted pose toward it. Live Target clearance does the same for a start inside its margin.
