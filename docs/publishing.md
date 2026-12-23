@@ -25,7 +25,7 @@ register it.
 
 1. Set the version in `pyproject.toml`, `Cargo.toml` (workspace) and `reachy_mini_safeshell/_core/__init__.py`,
    update `CHANGELOG.md`, merge to `main`.
-2. Tag the merge commit (`git tag v0.1.0a3 && git push origin v0.1.0a3`).
+2. Tag the merge commit (`git tag v0.1.0a4 && git push origin v0.1.0a4`).
 3. **TestPyPI:** Actions → wheels → Run workflow, on the tag, with `publish-testpypi` ticked.
 4. **PyPI:** off by default. It runs only with `publish-pypi` ticked and the repository variable
    `PYPI_PUBLISH_ENABLED` set to `true`.
@@ -40,8 +40,8 @@ indexes at once: TestPyPI holds unrelated packages under known names (a broken `
 version.
 
 ```sh
-pip install --no-deps --index-url https://test.pypi.org/simple/ "reachy-mini-safeshell==0.1.0a3"
-pip install "reachy-mini-safeshell==0.1.0a3"
+pip install --no-deps --index-url https://test.pypi.org/simple/ "reachy-mini-safeshell==0.1.0a4"
+pip install "reachy-mini-safeshell==0.1.0a4"
 ```
 
 While only pre-releases exist, `pip install reachy-mini-safeshell` installs the pre-release (pip takes a
