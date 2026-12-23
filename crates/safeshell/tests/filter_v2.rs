@@ -373,6 +373,22 @@ fn live_a_fast_approach_stays_latched_until_the_request_leaves_the_band() {
 }
 
 #[test]
+fn live_a_resting_head_lifts_off_when_asked() {
+    // the margins' gate refuses any step that lowers the clearance: it held a head leaving the shell for good
+    let Some(mut f) = causal("{}") else { return };
+    let up = |s: f64| [still(-40.0, 1.0), line(-40.0, 0.0, s), still(0.0, 0.5)].concat();
+    for s in [0.5, 1.0, 2.0, 4.0] {
+        let m = up(s);
+        let t = live(&mut f, &m, true, None);
+        assert!(allowed(&t[0]) && !allowed(t.last().unwrap()));
+        for (t, h) in t.iter().zip(&m) {
+            assert!((t.pose[2][3] - h[2][3]).abs() < 0.008, "{s} s: {} for {}", t.pose[2][3], h[2][3]);
+        }
+        assert!((t.last().unwrap().pose[2][3]).abs() < 1e-4);
+    }
+}
+
+#[test]
 fn live_no_slow_contact_without_history() {
     let Some(mut f) = causal("{}") else { return };
     let deep = still(-40.0, 0.5);

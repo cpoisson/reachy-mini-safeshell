@@ -2437,7 +2437,8 @@ impl FilterV2 {
                     return Ok(None);
                 }
             }
-            if pymin(c0, c1) < cfg.g6_band_mm {
+            // sliding is limited while the head closes in or stays level, not while it lifts off
+            if c1 <= c0 + 1e-3 && pymin(c0, c1) < cfg.g6_band_mm {
                 let (p, n) = (prev.head_w, prev.head_n);
                 let r = mm3(&rot(t), &tr3(&rot(&prev.t)));
                 let dp = sub(&add(&mv3(&r, &sub(&p, &pos(&prev.t))), &pos(t)), &p);
@@ -3238,6 +3239,9 @@ impl FilterV2 {
         }
         if gap >= band {
             (self.cs.fast, self.cs.near) = (false, false);
+            // lifting off: the gentle rule until the head itself is clear, as the margins' gate, which refuses any step
+            // that lowers the clearance, could hold it on the shell for good
+            return self.cs.last_allowed && self.cs.prev.as_ref().is_some_and(|p| p.head < self.cfg.head_target_mm);
         }
         if !(gap < band) {
             return false;

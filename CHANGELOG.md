@@ -23,7 +23,7 @@ Since 0.1.0a1:
   (`KNOWN_SAFE_RETRACT`: `waiting`, `mini-deep-sleep`, `toc-toc-toc`, `sleep`) is gone, and `tag` is not used.
   - Slow: the head comes within 3 mm of the shell and, once within 6 mm, never closes by more than 20 mm/s over
     60 ms (`slow_mm_s`, `slow_band_mm`, `slow_window_s`). It is then followed down at 20 mm/s at most toward the
-    shell, 10 mm/s along it. SafeShell does not limit how hard a slow move presses on the shell.
+    shell, 10 mm/s along it while it is not lifting off. SafeShell does not limit how hard a slow move presses on the shell.
   - `protect` judges the whole move: `waiting`, `mini-deep-sleep` and `toc-toc-toc` give the copies their names
     gave, under any name; `wake-mini-up` now rests on the shell too; Pollen's `goto_sleep` motion (27 mm/s) and
     every other library move are filtered as before. A slow move's copy is never deeper than the move.

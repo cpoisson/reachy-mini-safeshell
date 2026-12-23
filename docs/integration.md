@@ -93,7 +93,7 @@ onto the shell and stay there. SafeShell lets any move do this, whatever its nam
   6 mm counts.
 
 The head is then followed down gently, at most 20 mm/s toward the shell and 10 mm/s along it, instead of being held
-at the margins. Any faster approach keeps the margins until the head is 6 mm away again. Live, it
+at the margins. When the target leaves, the head lifts off with it. Any faster approach keeps the margins until the head is 6 mm away again. Live, it
 also ends once the target has been slow for 2 s: a head left low, or a resting move played right after another one,
 then settles gently. On one robot, the moves that touched gently closed at 13 to 18 mm/s, the slowest one that hit at 37 to
 50 mm/s.
