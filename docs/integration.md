@@ -25,7 +25,7 @@ replace the move an app evaluates in its own control loop.
 | **Target clearance** | `"target"` | The commanded head poses only, on any geometry profile |
 
 Predictive clearance runs in two modes: **whole move known** (`adjust`), with look-ahead, and **live** (`guard`,
-`SafePoseFilter`, the daemon hook), one tick at a time. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
+`SafePoseFilter`, the daemon hook), one tick at a time. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet)
 uses the same names; its older records and the code say v2 ("full" and "causal" modes) and v1, and `filter="v2"` and
 `filter="v1"` still work.
 
@@ -141,4 +141,4 @@ safeshell-check dying1     # hits the model, exit 1
   blocks with Target clearance) and the tracking model come from runs on one robot. See the study for the evidence.
 * An app filter only sees the targets your app sends through it. The daemon can add offsets later, and joint-space commands bypass this path entirely.
 
-See the [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) for measurements and the proposed daemon integration.
+See the [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet) for measurements and the proposed daemon integration.
