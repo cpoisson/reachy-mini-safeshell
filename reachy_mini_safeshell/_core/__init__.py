@@ -15,7 +15,7 @@ package may change without notice. Paths in docstrings such as ``docs/...``, ``t
 to the study repository (cpoisson/reachy_mini_collisions_study), where the evidence lives.
 """
 
-__version__ = "0.1.0a3"
+__version__ = "0.1.0a4"
 
 # ``check`` (the function) is exported by reachy_mini_safeshell; here ``reachy_mini_safeshell._core.check`` stays the checker module
 from . import _ext  # noqa: E402,F401 - a clear ImportError on an unsupported platform
