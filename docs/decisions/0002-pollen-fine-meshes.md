@@ -22,7 +22,7 @@ build command and the `geometry` extra are removed. The filter's margins do not 
 ## Evidence
 
 - **On the robot**, the owner saw the same behaviour overall with both shapes, through the same live filter
-  ([study #67](https://github.com/cpoisson/reachy_mini_collisions_study/issues/67) (not public yet)). Not recorded move by move.
+  ([study #67](https://github.com/cpoisson/reachy_mini_collisions_study/issues/67)). Not recorded move by move.
 - **Offline**, 107 library moves through the live filter: no head contact left on the poses sent, with either shape.
   The fine meshes change the motion by 1.51 mm on average, rim60 by 1.31 mm.
 - **Coarse was rejected**: it misses contacts that the visual mesh shows (`helpful1`, `enthusiastic2`, `relief2`).
