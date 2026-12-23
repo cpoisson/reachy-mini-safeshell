@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "reachy-mini-safeshell"
-version = "0.1.0a2"
+version = "0.1.0a3"
 description = "Community project, not affiliated with or endorsed by Pollen Robotics. Keeps Reachy Mini's head and Stewart rods off its body shell: filters moves and live head targets against a convex model of the shell, in Rust."
 readme = "README.md"
 license = "Apache-2.0"

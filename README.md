@@ -18,11 +18,11 @@ Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. For pre-release builds
 import reachy_mini_safeshell as ss
 
 print(ss.check("dying1").report)       # Check a library move (first run downloads the library).
-traj = ss.protect("dying1")           # Correct the move without changing its timing.
+traj = ss.adjust("dying1")            # Correct the move without changing its timing.
 ss.to_dataset(traj, "dying1-safe.json")  # Export, or use ss.play(traj, mini).
 
 safe = ss.guard(mini)                 # Live targets: create once, before the control loop,
-sent = safe.set_target(head, antennas, body_yaw, tag=move_name)  # then call instead of mini.set_target.
+sent = safe.set_target(head, antennas, body_yaw)  # then call instead of mini.set_target.
 ```
 
 For [live targets](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#live-targets), `sent` is the `(head, body_yaw)` sent, or `None` when no safe pose was found. For a recorded move, see the [playback guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#choose-the-pattern), including how to handle the unfiltered move to the first pose.
@@ -46,6 +46,8 @@ after, and which motions SafeShell does not cover. Do not move the robot: I will
 ## What to expect
 
 SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after your app sends a target. It was tried on one robot, where slight touches remain on some moves: the margins favour expressive motion.
+
+A move may rest its head on the shell if it gets there slowly: once within 6 mm of the shell, the head never moves toward it faster than 20 mm/s. Pollen's `waiting` and `mini-deep-sleep` do that. A faster move is kept clear. SafeShell judges speed, not force: it does not limit how hard a slow move presses on the shell. See [slow contact](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#slow-contact).
 
 [App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
 

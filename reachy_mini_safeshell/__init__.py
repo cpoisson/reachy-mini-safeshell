@@ -4,9 +4,9 @@ Community project, not affiliated with or endorsed by Pollen Robotics.
 
     import reachy_mini_safeshell as safeshell
 
-    traj = safeshell.protect("dying1")        # filtered library move, cached on disk
+    traj = safeshell.adjust("dying1")        # filtered library move, cached on disk
     print(safeshell.check("curious1"))        # OK / near the margin / hits the model
-    g = safeshell.guard(mini)     # live targets: g.set_target(head, antennas, body_yaw, tag)
+    g = safeshell.guard(mini)     # live targets: g.set_target(head, antennas, body_yaw)
     safeshell.play(traj, mini)                # set_target loop through the reachy_mini SDK
 
 Public modules: this one, ``check`` and ``bench`` (``python -m`` entry points) and
@@ -15,8 +15,8 @@ change without notice.
 """
 
 from ._core import Envelope, Trajectory, __version__, available_profiles  # noqa: F401
-from ._core.api import (NoSafeCopy, NoSafeOutput, SafePoseFilter, Verdict, check, guard, load, play, protect,  # noqa: F401
+from ._core.api import (NoSafeCopy, NoSafeOutput, SafePoseFilter, Verdict, check, guard, load, play, adjust,  # noqa: F401
                        to_dataset)
 
 __all__ = ["Envelope", "NoSafeCopy", "NoSafeOutput", "SafePoseFilter", "Trajectory", "Verdict", "__version__",
-           "available_profiles", "check", "guard", "load", "play", "protect", "to_dataset"]
+           "available_profiles", "check", "guard", "load", "play", "adjust", "to_dataset"]

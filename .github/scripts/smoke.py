@@ -1,4 +1,4 @@
-"""Smoke test of an installed reachy-mini-safeshell (CI and local): protect, check, SafePoseFilter, the Rust data.
+"""Smoke test of an installed reachy-mini-safeshell (CI and local): adjust, check, SafePoseFilter, the Rust data.
 
     python smoke.py
 
@@ -17,19 +17,19 @@ print("version", safeshell.__version__, "module", safeshell.__file__, "extension
 assert "site-packages" in safeshell.__file__ or "dist-packages" in safeshell.__file__, "not the installed package"
 
 t = time.time()
-traj = safeshell.protect("dying1")
-print(f"protect('dying1'): {len(traj)} frames, {traj.meta['frames_modified']} modified, filter "
+traj = safeshell.adjust("dying1")
+print(f"adjust('dying1'): {len(traj)} frames, {traj.meta['frames_modified']} modified, filter "
       f"{traj.meta['filter']}, geometry {traj.meta['geometry']}, {time.time() - t:.1f} s")
 assert len(traj) > 100 and traj.meta["frames_modified"] > 0 and traj.meta["filter"] == "predictive"
 assert traj.meta["geometry"] == "pollen-fine", traj.meta
-again = safeshell.protect("dying1")
+again = safeshell.adjust("dying1")
 assert again.meta.get("cached") and np.allclose(again.head, traj.head)
 
 v = safeshell.check("curious1")
 print(f"check('curious1'): {v.verdict}, min clearance {v.min_clearance_mm:.1f} mm ({v.geometry})")
 assert v.ok and v.verdict == "OK"
 assert safeshell.check("dying1").verdict == "hits the model"
-assert safeshell.check(traj).plain_verdict != "hits the model"  # the protected move no longer hits the model
+assert safeshell.check(traj).plain_verdict != "hits the model"  # the adjusted move no longer hits the model
 
 f = safeshell.SafePoseFilter()
 pose, body_yaw = f.step(np.eye(4), 0.0)

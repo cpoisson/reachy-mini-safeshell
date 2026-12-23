@@ -1,4 +1,4 @@
-"""User cache directory (platformdirs) for protected trajectories, and the installed reachy_mini.
+"""User cache directory (platformdirs) for adjusted trajectories, and the installed reachy_mini.
 
 ``REACHY_SAFESHELL_CACHE`` overrides the location. Everything in it can be deleted; it is rebuilt on demand.
 """

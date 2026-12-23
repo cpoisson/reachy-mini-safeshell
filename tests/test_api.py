@@ -1,4 +1,4 @@
-"""Public API of the package: protect, check, SafePoseFilter (Predictive clearance, live), play, to_dataset, the geometry
+"""Public API of the package: adjust, check, SafePoseFilter (Predictive clearance, live), play, to_dataset, the geometry
 setup, and the shipped data. Everything runs in the Rust extension; these tests go through the bindings."""
 
 import json
@@ -96,21 +96,21 @@ def test_trajectory_is_a_reachy_mini_move():
     assert len(safeshell.load(tr)) == 3
 
 
-def test_check_and_protect(cache):
+def test_check_and_adjust(cache):
     _dataset()
     v = safeshell.check("dying1")
     assert v.verdict == "hits the model" and not v.ok and v.ranges
-    tr = safeshell.protect("dying1")
+    tr = safeshell.adjust("dying1")
     assert tr.meta["filter"] == "predictive" and tr.meta["geometry"] == "pollen-fine" and tr.meta["frames_modified"] > 0
     assert safeshell.check(tr).plain_verdict != "hits the model"
-    again = safeshell.protect("dying1")
+    again = safeshell.adjust("dying1")
     assert again.meta["cached"] and np.allclose(again.head, tr.head)
-    target = safeshell.protect("dying1", filter="target", geometry="pollen-coarse")
+    target = safeshell.adjust("dying1", filter="target", geometry="pollen-coarse")
     assert target.meta["filter"] == "target" and target.meta["geometry"] == "pollen-coarse"
     with pytest.raises(ValueError):
-        safeshell.protect("dying1", geometry="pollen-coarse")  # predictive needs pollen-fine
+        safeshell.adjust("dying1", geometry="pollen-coarse")  # predictive needs pollen-fine
     with pytest.raises(ValueError, match="pollen-fine"):
-        safeshell.protect("dying1", filter="v2", geometry="pollen-coarse")
+        safeshell.adjust("dying1", filter="v2", geometry="pollen-coarse")
     d = safeshell.to_dataset(tr)
     assert len(d["set_target_data"]) == len(tr)
 
@@ -153,34 +153,32 @@ def test_latch_is_cleared_only_by_unlatch_and_logged(caplog):
     f.step(np.eye(4), 0.0)
 
 
-def test_retract_move_reaches_its_end_pose_with_its_tag():
-    """Pollen's sleep motion, tagged: followed down to the shell gently (G6), not held up by the margins."""
+def test_a_name_lets_no_move_down_to_the_shell(cache):
+    """#44: Pollen's sleep motion (min-jerk over 2 s, 27 mm/s near the shell) is not a slow contact: held at the
+    margin, whatever its tag. Live, the head left there settles onto the shell after 2 s."""
     from reachy_mini_safeshell._core.moves import sdk_sleep_trajectory
 
     tr = sdk_sleep_trajectory()
     end = tr.head[-1]
     assert safeshell.Envelope("pollen-fine").clearance(end).signed_mm < 3.0  # the end pose is inside the margin
-
-    def run(tag, extra):
+    for tag in ("sleep", None):
         f = safeshell.SafePoseFilter()
-        out = None
-        for H, by in zip(list(tr.head) + [end] * extra, list(tr.body_yaw) + [0.0] * extra):
+        for H, by in zip(list(tr.head) + [end] * 50, list(tr.body_yaw) + [0.0] * 50):
             out, _ = f.step(H, by, tag)
-        return pose_delta(out, end)
+        assert pose_delta(out, end)[0] > 1e-3 and "allowed" not in f.last["flags"]
+        for _ in range(250):
+            out, _ = f.step(end, 0.0, tag)
+        assert pose_delta(out, end)[0] < 1e-4 and "allowed" in f.last["flags"]
+    assert safeshell.check(safeshell.adjust(tr, cache=False)).min_clearance_mm >= 0.0
 
-    dl, da = run("sleep", 400)
-    assert dl < 1e-4 and da < 1e-3, (dl, da)
-    dl, _ = run(None, 100)  # untagged: held at the margin, short of the end pose
-    assert dl > 1e-3
 
-
-def test_play_filters_live_moves_and_bypasses_protected_copies(cache):
+def test_play_filters_live_moves_and_bypasses_adjusted_copies(cache):
     _dataset()
-    tr = safeshell.protect("dying1")
+    tr = safeshell.adjust("dying1")
     mini = Mini()
     safeshell.play(tr, mini, goto_start_s=0.0, safe_filter=safeshell.SafePoseFilter())
     assert len(mini.sent) == len(tr)
-    assert all(np.allclose(h, tr.head[k]) for k, (h, _) in enumerate(mini.sent)), "a protected copy is not filtered twice"
+    assert all(np.allclose(h, tr.head[k]) for k, (h, _) in enumerate(mini.sent)), "an adjusted copy is not filtered twice"
     raw = safeshell.load("dying1")
     raw.t = raw.t * 0.0  # no waiting in the test
     mini = Mini()
@@ -189,11 +187,26 @@ def test_play_filters_live_moves_and_bypasses_protected_copies(cache):
     assert not all(np.allclose(h, raw.head[k]) for k, (h, _) in enumerate(mini.sent))  # the live move is filtered
 
 
-def _play_protected(tr, caplog, **filter_kwargs):
-    """play() a protected copy through a filter; returns (frames that bypassed the filter, warnings)."""
+def test_play_lets_a_slow_contact_rest_after_its_start(cache):
+    """#44: play has no measured pose to seed from: the start is held at the margins, then the move's own requests show
+    a slow contact and it settles on the shell as main sent it with its name as tag."""
+    _dataset()
+    raw = _renamed("waiting")
+    raw.t = raw.t * 0.0  # no waiting in the test
+    mini = Mini()
+    safeshell.play(raw, mini, goto_start_s=0.0, safe_filter=safeshell.SafePoseFilter())
+    sent = np.asarray([h for h, _ in mini.sent])
+    env = safeshell.Envelope("pollen-fine")
+    assert env.clearance(sent[0]).signed_mm > 2.0 and env.clearance(sent[-1]).signed_mm < 0.0
+    dev = np.linalg.norm(sent[:, :3, 3] * 1e3 - np.asarray(BASELINE["waiting"]["live"]["xyz"]), axis=1)
+    assert dev[150:].max() < 0.05, dev[150:].max()  # settled within 3 s
+
+
+def _play_adjusted(tr, caplog, **filter_kwargs):
+    """play() an adjusted copy through a filter; returns (frames that bypassed the filter, warnings)."""
     f = safeshell.SafePoseFilter(**filter_kwargs)
     passed, step = [], f.step
-    f.step = lambda *a, **kw: (passed.append(kw["protected"]), step(*a, **kw))[1]
+    f.step = lambda *a, **kw: (passed.append(kw["adjusted"]), step(*a, **kw))[1]
     caplog.clear()
     with caplog.at_level(logging.WARNING, "reachy_mini_safeshell"):
         safeshell.play(tr, Mini(), goto_start_s=0.0, safe_filter=f)
@@ -207,13 +220,13 @@ def _short_copy(**kwargs):
     n = 5
     tr = Trajectory("short", "sdk", np.arange(n) * 0.001,
                     np.tile(pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, 0.1, 0.0), (n, 1, 1)), np.zeros(n))
-    return safeshell.protect(tr, **kwargs)
+    return safeshell.adjust(tr, **kwargs)
 
 
-def test_play_trusts_a_matching_protected_copy(cache, caplog):
+def test_play_trusts_a_matching_adjusted_copy(cache, caplog):
     for _ in range(2):  # made, then read back from the cache
-        assert _play_protected(_short_copy(), caplog) == (5, [])
-    assert _play_protected(_short_copy(filter="target"), caplog, filter="target") == (5, [])
+        assert _play_adjusted(_short_copy(), caplog) == (5, [])
+    assert _play_adjusted(_short_copy(filter="target"), caplog, filter="target") == (5, [])
 
 
 @pytest.mark.parametrize("name, alias", [("predictive", "v2"), ("target", "v1")])
@@ -222,7 +235,7 @@ def test_older_filter_names_are_aliases(cache, caplog, name, alias):
     assert b.meta["cached"] and a.meta["filter"] == b.meta["filter"] == name and a.meta["key"] == b.meta["key"]
     assert np.array_equal(a.head, b.head) and np.array_equal(a.body_yaw, b.body_yaw)
     assert safeshell.SafePoseFilter(filter=alias).filter == name
-    assert _play_protected(a, caplog, filter=alias) == (5, [])
+    assert _play_adjusted(a, caplog, filter=alias) == (5, [])
     with pytest.raises(ValueError, match="predictive"):
         safeshell.SafePoseFilter(filter="v3")
 
@@ -233,7 +246,7 @@ def test_older_filter_names_are_aliases(cache, caplog, name, alias):
     (dict(filter="target"), dict(filter="target", margin_mm=10.0), "settings"),
 ])
 def test_play_filters_a_copy_made_for_another_filter(cache, caplog, made, played, differs):
-    bypassed, warnings = _play_protected(_short_copy(**made), caplog, **played)
+    bypassed, warnings = _play_adjusted(_short_copy(**made), caplog, **played)
     assert bypassed == 0 and len(warnings) == 1 and differs in warnings[0]
 
 
@@ -247,7 +260,7 @@ def test_play_filters_a_copy_made_with_other_v2_settings(cache, caplog, tmp_path
             (tmp_path / v).write_text((data / v).read_text())
     cfg["head_target_mm"] += 1.0
     (tmp_path / "other.json").write_text(json.dumps(cfg))
-    bypassed, warnings = _play_protected(_short_copy(), caplog, config=str(tmp_path / "other.json"))
+    bypassed, warnings = _play_adjusted(_short_copy(), caplog, config=str(tmp_path / "other.json"))
     assert bypassed == 0 and len(warnings) == 1 and "settings" in warnings[0]
 
 
@@ -261,10 +274,10 @@ def test_play_filters_a_copy_made_with_other_v2_settings(cache, caplog, tmp_path
     (lambda tr: tr.meta.update(reachy_mini_version="0"), "reachy_mini_version"),
     (lambda tr: setattr(tr, "name", "other"), "tag"),
 ])
-def test_play_filters_an_edited_protected_copy(cache, caplog, edit, differs):
+def test_play_filters_an_edited_adjusted_copy(cache, caplog, edit, differs):
     tr = _short_copy()
     edit(tr)
-    bypassed, warnings = _play_protected(tr, caplog)
+    bypassed, warnings = _play_adjusted(tr, caplog)
     assert bypassed == 0 and len(warnings) == 1 and differs in warnings[0]
 
 
@@ -294,28 +307,28 @@ def test_play_approaches_the_first_frame_through_the_filter(cache):
     assert not hasattr(mini, "start") and not mini.sent
 
 
-def test_cached_protected_copy_keeps_missing_frames(cache, caplog):
+def test_cached_adjusted_copy_keeps_missing_frames(cache, caplog):
     from reachy_mini_safeshell._core.moves import Trajectory
 
     n = 5
     tr = Trajectory("gaps", "sdk", np.arange(n) * 0.001,
                     np.tile(pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, 0.1, 0.0), (n, 1, 1)), np.zeros(n),
                     missing=np.arange(n) == 2)
-    safeshell.protect(tr)
-    copy = safeshell.protect(tr)
+    safeshell.adjust(tr)
+    copy = safeshell.adjust(tr)
     assert copy.meta["cached"] and copy.missing.tolist() == tr.missing.tolist()
     f, mini = safeshell.SafePoseFilter(), Mini()
     safeshell.play(copy, mini, goto_start_s=0.0, safe_filter=f)
-    assert len(mini.sent) == n - 1 and f.last["cls"] == "protected"
+    assert len(mini.sent) == n - 1 and f.last["cls"] == "adjusted"
 
 
-def test_protected_targets_then_live_targets_continue_from_the_last_one():
+def test_adjusted_targets_then_live_targets_continue_from_the_last_one():
     f = safeshell.SafePoseFilter()
     p = pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, 0.2, 0.0)
-    assert np.allclose(f.step(p, 0.0, protected=True)[0], p)
+    assert np.allclose(f.step(p, 0.0, adjusted=True)[0], p)
     far = pose_from_xyzrpy(0.0, 0.0, 0.01, 0.0, -0.4, 0.0)
     out, _ = f.step(far, 0.0)
-    assert pose_delta(out, p)[1] < np.radians(2)  # rate limited from the protected pose, not seeded elsewhere
+    assert pose_delta(out, p)[1] < np.radians(2)  # rate limited from the adjusted pose, not seeded elsewhere
 
 
 def test_to_dataset_keeps_every_frame_without_antennas():
@@ -356,7 +369,7 @@ def test_envelope_contacts():
     assert cs[0].signed_mm == pytest.approx(c.signed_mm) and all(x.signed_mm <= c.signed_mm + 5.0 for x in cs)
 
 
-# ---------------------------------------------------------------- #21: protect never returns a copy that still hits
+# ---------------------------------------------------------------- #21: adjust never returns a copy that still hits
 def _held(pose, n=50, name="x", missing=None):
     from reachy_mini_safeshell._core.moves import Trajectory
 
@@ -369,45 +382,76 @@ OUT_OF_REACH = pose_from_xyzrpy(0.0, 0.0, 0.08, 0.0, 0.0, 0.0)
 
 @pytest.mark.parametrize("filter_", ["predictive", "target"])
 @pytest.mark.parametrize("case", ["held", "first out of reach"])
-def test_protect_corrects_a_first_pose_it_cannot_accept(cache, filter_, case):
+def test_adjust_corrects_a_first_pose_it_cannot_accept(cache, filter_, case):
     tr = _held(DYING1_LOWEST)  # its shaped first pose is clear but past a joint limit
     if case == "first out of reach":
-        tr.head[0] = OUT_OF_REACH
-    assert safeshell.check(tr).plain_verdict == "hits the model"
-    out = safeshell.protect(tr, filter=filter_, cache=False)
+        tr.head[0] = OUT_OF_REACH  # then into the shell in one tick: a fast approach
+    v0 = safeshell.check(tr)
+    assert v0.plain_verdict == "hits the model"
+    out = safeshell.adjust(tr, filter=filter_, cache=False)
     v = safeshell.check(out)
-    assert out.meta["protected"] and v.plain_verdict != "hits the model" and v.min_clearance_mm >= 0.0, v.min_clearance_mm
+    if filter_ == "predictive" and case == "held":
+        # never approaches the shell: a slow contact (#44), it rests where it is asked, no deeper
+        assert abs(v.min_clearance_mm - v0.min_clearance_mm) < 0.1 and safeshell.check(out, allow_retract=True).ok
+        return
+    assert out.meta["adjusted"] and v.plain_verdict != "hits the model" and v.min_clearance_mm >= 0.0, v.min_clearance_mm
 
 
-@pytest.mark.parametrize("filter_", ["predictive", "target"])
-def test_a_retract_name_rests_no_deeper_than_pollens_retract_moves(cache, filter_):
-    from reachy_mini_safeshell._core.check import RETRACT_ALLOWANCE
-    from reachy_mini_safeshell._core.moves import Trajectory, sdk_sleep_trajectory
+def _renamed(name, new="any-name", dz_mm=0.0):
+    from reachy_mini_safeshell._core.moves import Trajectory
 
-    sleep = sdk_sleep_trajectory()  # Pollen's: rests on the shell, within the allowance
-    out = safeshell.protect(sleep, filter=filter_, cache=False)
-    low = safeshell.check(out, allow_retract=True).min_clearance_mm
-    assert RETRACT_ALLOWANCE["pollen-fine"] <= low < 0.0
-    deep = sleep.head.copy()
-    deep[:, 2, 3] -= 0.015  # 15 mm lower: deeper than any of Pollen's retract poses
-    custom = Trajectory("sleep", "sdk", sleep.t, deep, sleep.body_yaw)
-    assert safeshell.check(custom).min_clearance_mm < RETRACT_ALLOWANCE["pollen-fine"]
-    out = safeshell.protect(custom, filter=filter_, cache=False)
-    assert safeshell.check(out).min_clearance_mm >= 0.0  # filtered like any move
+    tr = safeshell.load(name)
+    head = tr.head.copy()
+    head[:, 2, 3] += dz_mm * 1e-3
+    return Trajectory(new, tr.source, tr.t, head, tr.body_yaw, tr.antennas)
+
+
+BASELINE = json.load(open(os.path.join(ROOT, "tests", "data", "slow_contact_baseline.json")))["moves"]
+
+
+@pytest.mark.parametrize("name", ["waiting", "mini-deep-sleep", "toc-toc-toc"])
+def test_resting_moves_are_adjusted_as_with_their_names(cache, name):
+    """#44: Pollen's resting moves are slow contacts under any name: the copy is the one main made with the name list,
+    first frame included."""
+    _dataset()
+    out = safeshell.adjust(_renamed(name), cache=False)
+    want = np.asarray(BASELINE[name]["adjust"]["xyz"])
+    dev = np.linalg.norm(out.head[:, :3, 3] * 1e3 - want, axis=1)
+    # a few frames differ: the lift-off (0.35 mm), and main itself between macOS and Linux (1.05 mm, mini-deep-sleep)
+    assert np.percentile(dev, 95) < 0.1 and dev.max() < 1.5 and dev[0] < 0.05, dev.max()
+    assert safeshell.check(out).plain_verdict == "hits the model" and safeshell.check(out, allow_retract=True).ok
+
+
+@pytest.mark.parametrize("name", ["lonely1", "side_peekaboo", "headbanger_combo", "fear1"])
+def test_moves_that_are_not_slow_are_adjusted_as_before(cache, name):
+    _dataset()
+    out = safeshell.adjust(name, cache=False)
+    dev = np.linalg.norm(out.head[:, :3, 3] * 1e3 - np.asarray(BASELINE[name]["adjust"]["xyz"]), axis=1)
+    assert dev.max() < 0.05, dev.max()
+
+
+def test_a_slow_contact_rests_as_deep_as_asked_and_target_clearance_keeps_its_margin(cache):
+    """No depth limit for a slow contact (motor control bounds a static press); the copy is no deeper than the move."""
+    _dataset()
+    deep = _renamed("waiting", dz_mm=-5.0)  # 5 mm lower, at the same speeds
+    low = safeshell.check(deep).min_clearance_mm
+    out = safeshell.adjust(deep, cache=False)
+    assert abs(safeshell.check(out).min_clearance_mm - low) < 0.1 and low < -8.0
+    assert safeshell.check(safeshell.adjust(_renamed("waiting"), filter="target", cache=False)).min_clearance_mm >= 0.0
 
 
 @pytest.mark.parametrize("frame", [0, 20])
-def test_protect_rejects_a_non_finite_frame_and_check_never_calls_it_ok(cache, frame):
+def test_adjust_rejects_a_non_finite_frame_and_check_never_calls_it_ok(cache, frame):
     tr = _held(np.eye(4))
     tr.head[frame, 0, 0] = np.nan
     v = safeshell.check(tr)
     assert not v.ok and v.plain_verdict == "hits the model"
     for f in ("predictive", "target"):
         with pytest.raises(ValueError, match=f"frame {frame}"):
-            safeshell.protect(tr, filter=f)
+            safeshell.adjust(tr, filter=f)
     tr.missing = np.arange(len(tr)) == frame  # a missing frame is not sent: allowed, and not judged
     assert safeshell.check(tr).ok
-    assert safeshell.protect(tr).meta["protected"]
+    assert safeshell.adjust(tr).meta["adjusted"]
 
 
 def test_a_copy_that_still_hits_raises_and_is_not_cached(cache, monkeypatch):
@@ -415,10 +459,20 @@ def test_a_copy_that_still_hits_raises_and_is_not_cached(cache, monkeypatch):
         def __init__(self, *a, **kw):
             pass
 
-        def run(self, heads, body_yaws, tag):
-            return dict(pose=heads, body_yaw=body_yaws, modified=[False] * len(heads))
+        def run(self, heads, body_yaws, tag=None):
+            return dict(pose=heads, body_yaw=body_yaws, modified=[False] * len(heads), flags=[[]] * len(heads))
 
     monkeypatch.setattr(native, "FilterV2", Passthrough)
     with pytest.raises(safeshell.NoSafeCopy, match="nothing returned or cached"):
-        safeshell.protect(_held(DYING1_LOWEST))
+        safeshell.adjust(_held(DYING1_LOWEST))
     assert not list(cache.rglob("*.npz"))
+
+
+def test_a_copy_with_only_the_old_protected_key_is_filtered_like_any_move(cache):
+    """0.1.0a2 wrote meta["protected"]: such a copy is not trusted, and every frame goes through the filter."""
+    _dataset()
+    tr = safeshell.adjust("dying1")
+    tr.meta = {"protected": True, **{k: v for k, v in tr.meta.items() if k != "adjusted"}}
+    f, mini = safeshell.SafePoseFilter(), Mini()
+    safeshell.play(tr, mini, goto_start_s=0.0, safe_filter=f)
+    assert f.last["cls"] != "adjusted" and not all(np.allclose(h, tr.head[k]) for k, (h, _) in enumerate(mini.sent))
