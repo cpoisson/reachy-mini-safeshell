@@ -6,20 +6,23 @@ Check a Reachy Mini animation for head-to-shell contact. SafeShell can also corr
 
 ## Install
 
+Install from [PyPI](https://pypi.org/project/reachy-mini-safeshell/). Use `--pre` because the current release is an alpha.
+
 ```sh
-pip install reachy-mini-safeshell
+pip install --pre reachy-mini-safeshell
 ```
 
-Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. For pre-release builds, see the [TestPyPI instructions](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/publishing.md#run).
+Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0.
 
 ## Use in your app
 
 ```python
 import reachy_mini_safeshell as ss
 
-print(ss.check("dying1").report)       # Check a library move (first run downloads the library).
-traj = ss.adjust("dying1")            # Correct the move without changing its timing.
-ss.to_dataset(traj, "dying1-safe.json")  # Export, or use ss.play(traj, mini).
+# Check a library move (first run downloads the library).
+print(ss.check("headbanger_combo").report)
+traj = ss.adjust("headbanger_combo")  # Correct the move without changing its timing.
+ss.to_dataset(traj, "headbanger_combo-safe.json")  # Export, or use ss.play(traj, mini).
 
 safe = ss.guard(mini)                 # Live targets: create once, before the control loop,
 sent = safe.set_target(head, antennas, body_yaw)  # then call instead of mini.set_target.
@@ -49,6 +52,6 @@ SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after y
 
 A move may rest its head on the shell if it gets there slowly: once within 6 mm of the shell, the head never moves toward it faster than 20 mm/s. Pollen's `waiting` and `mini-deep-sleep` do that. A faster move is kept clear. SafeShell judges speed, not force: it does not limit how hard a slow move presses on the shell. See [slow contact](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#slow-contact).
 
-[App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet)
+[App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
 
 Community project, not affiliated with or endorsed by Pollen Robotics. Code: [Apache-2.0](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/LICENSE). SafeShell reads Pollen's meshes from the installed `reachy_mini` and ships none.
