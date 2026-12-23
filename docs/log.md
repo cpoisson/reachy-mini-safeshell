@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- `protect` is now `adjust` (README, integration.md, development.md); version 0.1.0a3, publishing.md (#53).
 - development.md: CI runs one Linux job per ready pull request; all platforms by hand, before a release (#54).
 - README and integration.md: a slow move rests on the shell whatever its name; what counts as slow; SafeShell does
   not limit how hard it presses; `tag` is not used; `allow_retract` accepts slow contact (#44).

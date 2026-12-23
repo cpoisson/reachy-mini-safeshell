@@ -4,7 +4,7 @@
 
 Starts Pollen's daemon in mockup-sim mode (no physics, no MuJoCo) on a free localhost port, refuses to send any
 target unless that daemon reports the mockup backend under this test's own robot name, then runs a small app over
-the real SDK client: ``protect("dying1")`` and ``play``; live targets through ``guard(mini)`` at 50 Hz,
+the real SDK client: ``adjust("dying1")`` and ``play``; live targets through ``guard(mini)`` at 50 Hz,
 some well inside the shell; a ``goto_target``; live targets again. It samples what the daemon holds as targets and
 reports as measured, and checks them. Run it from a directory outside the repository so the installed package is
 imported. Exit 0: all checks passed; 1: a check failed; 2: the setup failed.
@@ -359,11 +359,11 @@ def main() -> int:
     if "site-packages" not in safeshell.__file__ and "dist-packages" not in safeshell.__file__:
         setup_error("not the installed package: run from outside the repository")
     t_start = time.monotonic()
-    # the app's preparation, before the robot: unprotected and protected move
+    # the app's preparation, before the robot: unadjusted and adjusted move
     raw = safeshell.check("dying1")
-    expect(raw.plain_verdict == "hits the model", f"unprotected dying1 hits the model ({raw.min_clearance_mm:.1f} mm)")
-    tr = safeshell.protect("dying1")
-    expect(tr.meta.get("frames_modified", 0) > 0, f"protect changed dying1 ({tr.meta.get('frames_modified')} frames)")
+    expect(raw.plain_verdict == "hits the model", f"unadjusted dying1 hits the model ({raw.min_clearance_mm:.1f} mm)")
+    tr = safeshell.adjust("dying1")
+    expect(tr.meta.get("frames_modified", 0) > 0, f"adjust changed dying1 ({tr.meta.get('frames_modified')} frames)")
 
     home = tempfile.mkdtemp(prefix="safeshell-e2e-")
     proc, port = start_daemon(home)
@@ -415,7 +415,7 @@ def main() -> int:
     rodf = safeshell.SafePoseFilter()._f  # the package's rod measure (private: no public rod API)
     ck, _ = checker()  # check's per-frame clearance, to find the inputs that hit
 
-    print("\nplay(protect('dying1'))")
+    print("\nplay(adjust('dying1'))")
     w = sampler.window(*marks["play"])
     rec = received([d for _, d in w])
     w = consistent(w)
@@ -425,20 +425,20 @@ def main() -> int:
     frame = [any(same(h, f) for f in tr.head) for h, _, _ in rec]
     approach = [1e3 * float(np.abs(h[:3, 3] - tr.head[0][:3, 3]).max()) < 1.0 for h, _, _ in rec]
     expect(all(f or a for f, a in zip(frame, approach)) and sum(frame) > 0.9 * len(tr),
-           f"the daemon held only frames of the protected copy ({sum(frame)} distinct frames of {len(tr)}) and "
+           f"the daemon held only frames of the adjusted copy ({sum(frame)} distinct frames of {len(tr)}) and "
            f"play's approach to its first frame ({sum(a and not f for f, a in zip(frame, approach))} targets)")
     head_check("play, received targets", [h for h, _, _ in rec], [by or 0.0 for _, by, _ in rec])
     meas = measured([d for _, d in w])
     head_check("play, measured poses", [h for h, _, _ in meas], [by for _, by, _ in meas])
     rod_check("play, measured", rodf, [(t, m) for (t, _), m in zip(w, meas)])
-    rod_predicted("play, protected copy", rodf, tr.head, tr.body_yaw)
+    rod_predicted("play, adjusted copy", rodf, tr.head, tr.body_yaw)
 
     for name, ticks in (("live1", ticks1), ("live2", ticks2)):
         print(f"\nguard, {name}")
         heads_in = [k["head"] for k in ticks]
         v_in = safeshell.check(traj(f"{name} input", heads_in, [k["by"] for k in ticks]))
         expect(v_in.plain_verdict == "hits the model",
-               f"the unprotected input would hit ({v_in.min_clearance_mm:.1f} mm)")
+               f"the unadjusted input would hit ({v_in.min_clearance_mm:.1f} mm)")
         cl = np.asarray(ck.resolve(np.ascontiguousarray(heads_in, float), [float(k["by"]) for k in ticks])[0])
         hit = [k for k, c in zip(ticks, cl) if c < 0]
         changed = [k for k in hit if k["sent"] is None or not same(k["sent"][0], k["head"])]
@@ -455,7 +455,7 @@ def main() -> int:
         expect(len(rec_live) >= 0.5 * len(sent),
                f"the daemon received the guard's poses ({len(rec_live)} distinct seen of {len(sent)} sent)")
         bad = [r for r in rec if any(same(r[0], k["head"]) for k in hit)]
-        expect(not bad, f"no unprotected pose that hits reached the daemon ({len(bad)})")
+        expect(not bad, f"no unadjusted pose that hits reached the daemon ({len(bad)})")
         head_check(f"{name}, received targets", [h for h, _, _ in rec_live], [by or 0.0 for _, by, _ in rec_live])
         ants = [r[2] for r in rec_live]
         expect(all(any(a == k["ant"] for k in ticks) for a in ants),

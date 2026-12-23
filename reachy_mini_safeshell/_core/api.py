@@ -1,8 +1,8 @@
-"""Public API for app developers: ``protect``, ``check``, ``SafePoseFilter``, ``play``, ``to_dataset``.
+"""Public API for app developers: ``adjust``, ``check``, ``SafePoseFilter``, ``play``, ``to_dataset``.
 
     import reachy_mini_safeshell as safeshell
 
-    traj = safeshell.protect("dying1")          # filtered copy of a library move, cached on disk
+    traj = safeshell.adjust("dying1")          # filtered copy of a library move, cached on disk
     print(safeshell.check("curious1"))          # verdict of the A5 checker
     safeshell.play(traj, mini)                  # set_target loop through the reachy_mini SDK
 
@@ -120,7 +120,7 @@ def _rm() -> str:
     return str(reachy_mini_dir())
 
 
-# ------------------------------------------------------------------------------------------- protect
+# ------------------------------------------------------------------------------------------- adjust
 def _v2_settings_hash(config: str | None = None) -> str:
     """Hash of Predictive clearance's effective settings (the parameter file in use and the tracking models it names), so a
     cached result is not reused after a tuning change (#30)."""
@@ -144,7 +144,7 @@ def _v2_settings_hash(config: str | None = None) -> str:
 
 
 class NoSafeCopy(RuntimeError):
-    """``protect``: the filtered copy would still reach into the model (below 0 mm, or, for a slow contact, deeper
+    """``adjust``: the filtered copy would still reach into the model (below 0 mm, or, for a slow contact, deeper
     than the move itself). Nothing is returned or cached; the move needs changing."""
 
 
@@ -170,7 +170,7 @@ def _v1_margin(geometry: str) -> float:
     return DEFAULT_MARGIN.get(geometry, 5.0)
 
 
-def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", cache: bool = True) -> Trajectory:  # noqa: A002
+def adjust(move, *, filter: str = "predictive", geometry: str = "pollen-fine", cache: bool = True) -> Trajectory:  # noqa: A002
     """Filtered copy of a move: same timing, head poses and body yaw changed only where the move comes too
     close to the shell (or the Stewart rods to the rim, with Predictive clearance). Antennas are unchanged.
 
@@ -181,7 +181,7 @@ def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", 
     the move content, the filter, its effective settings, the geometry hash and the package version.
 
     The result's ``meta`` dict says which filter and geometry were used and how many frames changed; play it with
-    ``play`` (a protected copy is not filtered a second time).
+    ``play`` (an adjusted copy is not filtered a second time).
 
     A slow contact rests on the shell as the move asks, whatever its name: with Predictive clearance, a move whose
     head comes within 3 mm of the shell and never approaches it faster than 20 mm/s once within 6 mm (judged on the
@@ -204,8 +204,8 @@ def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", 
     prof = _profile(geometry)
     pin = prof.sha256
     settings = _v2_settings_hash() if filter == "predictive" else f"margin_mm={_v1_margin(geometry)}"
-    # "meta4": entries cached before the slow-contact rule (#44) are made again
-    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta4"
+    # "meta5": entries cached before the slow-contact rule (#44) are made again
+    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta5"
                          .encode()).hexdigest()[:32]
     path = None
     if cache:
@@ -214,7 +214,7 @@ def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", 
         from ._cache import cache_dir
 
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", tr.name).lstrip(".")[:64] or "move"  # the name never makes a path
-        path = cache_dir() / "protected" / f"{safe}-{key}.npz"
+        path = cache_dir() / "adjusted" / f"{safe}-{key}.npz"
         if path.exists():
             return _load_npz(path)
     heads, yaws = np.array(tr.head, float), np.array(tr.body_yaw, float)
@@ -243,7 +243,7 @@ def protect(move, *, filter: str = "predictive", geometry: str = "pollen-fine", 
     if not low >= floor:
         raise NoSafeCopy(f"safeshell: {tr.name}: the {filter} filter's copy still reaches {low:.2f} mm into the model "
                          f"({geometry}, limit {floor:g} mm); nothing returned or cached")
-    out.meta = dict(protected=True, filter=filter, geometry=geometry, geometry_sha256=pin, package_version=_version(),
+    out.meta = dict(adjusted=True, filter=filter, geometry=geometry, geometry_sha256=pin, package_version=_version(),
                     reachy_mini_version=_reachy_mini(), tag=out.name,
                     settings=settings, output_sha256=_output_hash(out),
                     frames=len(tr), frames_modified=modified, key=key)
@@ -312,7 +312,7 @@ def check(move, *, geometry: str = "pollen-fine", margin: float | None = None, a
     ``anchor`` ("face-down-left", "face-down-right") and ``wobble`` add simulated scenarios: a face-tracking
     offset and the worst-case speech wobble, which the app cannot see at run time. ``allow_retract`` accepts a slow
     contact, at any depth: a move whose head never approaches the shell faster than 20 mm/s once within 6 mm, as
-    ``protect`` lets it rest on the shell."""
+    ``adjust`` lets it rest on the shell."""
     from .check import check as _check
     from .check import format_report, to_json
 
@@ -342,7 +342,7 @@ class SafePoseFilter:
 
     Enforce semantics: ``step`` returns an output the gate accepted, or the last one (held), or raises
     ``NoSafeOutput`` when there is none (seed inside the margins or out of reach, latch after a reset); a target
-    is never passed through unchecked. The exceptions are explicit: ``protected=True`` (a target of a protected
+    is never passed through unchecked. The exceptions are explicit: ``adjusted=True`` (a target of an adjusted
     copy, already filtered offline, see ``play``) and ``mode="log"`` (the target passes; the filter only reports).
 
     A slow contact rests on the shell, whatever the move (``tag`` is not used). Once a target has come within 3 mm of
@@ -377,11 +377,11 @@ class SafePoseFilter:
             self._f = native.Filter(prof.native(), _rm(), json.dumps(dict(
                 margin_mm=self.margin_mm, rate_hz=rate_hz, max_queries=max_queries, mode=mode)))
         self.backend = "native"
-        self._after_protected: tuple | None = None
+        self._after_adjusted: tuple | None = None
         self.last: dict = {}
 
-    def _why_not_protected(self, tr: Trajectory) -> str | None:
-        """Why ``tr`` is not the protected copy this filter would trust, or None when it is."""
+    def _why_not_adjusted(self, tr: Trajectory) -> str | None:
+        """Why ``tr`` is not the adjusted copy this filter would trust, or None when it is."""
         current = dict(filter=self.filter, geometry=self.geometry, geometry_sha256=self._geometry_sha256,
                        package_version=_version(), reachy_mini_version=_reachy_mini(), tag=tr.name,
                        settings=self._settings, output_sha256=_output_hash(tr))
@@ -398,7 +398,7 @@ class SafePoseFilter:
         """Forget the filter's state. With the measured head pose (and body yaw) the filter continues from there, and
         a target far from it is an approach at that speed; without it, the next target seeds (accepted only outside
         the margins). A latch stays: see ``unlatch``."""
-        self._after_protected = None
+        self._after_adjusted = None
         if self.filter == "predictive":
             if measured_pose is None:
                 self._f.reset()
@@ -421,18 +421,18 @@ class SafePoseFilter:
                 raise ValueError("Target clearance seeds from a pose: pass the measured head pose")
             self._f.unlatch(np.ascontiguousarray(measured_pose, float), float(body_yaw))
 
-    def step(self, head_pose, body_yaw: float = 0.0, tag: str | None = None, *, protected: bool = False):
-        """Safe (head pose 4x4, body yaw) to send for this target. ``tag``: not used. ``protected``: the target
-        comes from a protected copy (``protect``): it passes as is, unchecked (the caller vouches for it; ``play``
-        verifies the copy first), and the next unprotected target continues from it. Raises NoSafeOutput (enforce) when there is nothing checked to send."""
+    def step(self, head_pose, body_yaw: float = 0.0, tag: str | None = None, *, adjusted: bool = False):
+        """Safe (head pose 4x4, body yaw) to send for this target. ``tag``: not used. ``adjusted``: the target
+        comes from an adjusted copy (``adjust``): it passes as is, unchecked (the caller vouches for it; ``play``
+        verifies the copy first), and the next unadjusted target continues from it. Raises NoSafeOutput (enforce) when there is nothing checked to send."""
         pose = np.ascontiguousarray(head_pose, float)
-        if protected:
-            self._after_protected = (pose, float(body_yaw))
-            self.last = dict(cls="protected", flags=["protected"])
+        if adjusted:
+            self._after_adjusted = (pose, float(body_yaw))
+            self.last = dict(cls="adjusted", flags=["adjusted"])
             return pose, float(body_yaw)
-        if self._after_protected is not None:
-            p, b = self._after_protected
-            self._after_protected = None
+        if self._after_adjusted is not None:
+            p, b = self._after_adjusted
+            self._after_adjusted = None
             self.reset(p, b)
         out_pose, out_by, cls, slack, flags = self._f.step(pose, float(body_yaw), time.monotonic())
         self.last = dict(self._f.last or {}, cls=cls, slack_mm=float(slack), flags=list(flags))
@@ -530,15 +530,15 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
     """Play a trajectory through the reachy_mini SDK: ``goto_target`` to the first frame in ``goto_start_s``
     seconds, then one ``set_target`` per frame at the trajectory's timestamps.
 
-    ``safe_filter``: a SafePoseFilter the frames go through. A protected copy
-    (``protect``) is not filtered twice: its frames pass the filter as ``protected`` targets, and the filter
+    ``safe_filter``: a SafePoseFilter the frames go through. An adjusted copy
+    (``adjust``) is not filtered twice: its frames pass the filter as ``adjusted`` targets, and the filter
     continues from the last one afterwards. That holds only for a copy made with this filter's kind, geometry
     (and build), settings and package version, and unchanged since; any other is filtered like a live move, with
     a warning. ``mini``: a connected ``ReachyMini``; if None, one is opened (and closed)
     with the default settings. The pose approached first goes through the filter like any frame (no approach when
     it has nothing checked), but the SDK's interpolation to it is not filtered: start from a neutral pose. Through
     the filter, that first pose is never let down to the shell (there is no speed history yet): a move that rests on
-    the shell slowly (``waiting``) starts at the margins and settles on the shell within a few seconds. A protected
+    the shell slowly (``waiting``) starts at the margins and settles on the shell within a few seconds. An adjusted
     copy plays as it is.
     """
     if mini is None:
@@ -551,12 +551,12 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
     tr = Trajectory(tr.name, tr.source, np.array(tr.t, float), np.array(tr.head, float),
                     np.array(tr.body_yaw, float), list(tr.antennas),
                     None if tr.missing is None else np.array(tr.missing, bool), dict(tr.meta))
-    protected = False
-    if safe_filter is not None and tr.meta.get("protected"):
-        why = safe_filter._why_not_protected(tr)
-        protected = why is None
+    adjusted = False
+    if safe_filter is not None and tr.meta.get("adjusted"):
+        why = safe_filter._why_not_adjusted(tr)
+        adjusted = why is None
         if why:
-            log.warning("safeshell: %s: protected copy not trusted (%s): every frame goes "
+            log.warning("safeshell: %s: adjusted copy not trusted (%s): every frame goes "
                         "through the filter", tr.name, why)
 
     def ant(k):
@@ -569,7 +569,7 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
         if safe_filter is None:
             return head, by
         try:
-            return safe_filter.step(head, by, tr.name, protected=protected)
+            return safe_filter.step(head, by, tr.name, adjusted=adjusted)
         except NoSafeOutput:
             return None
 
@@ -594,8 +594,8 @@ def to_dataset(traj, path=None, description: str | None = None) -> dict:
     also written to ``path`` when given. Playable as a recorded move."""
     tr = load(traj)
     meta = getattr(tr, "meta", {})
-    note = description or (f"{tr.name}, protected by reachy-mini-safeshell {meta.get('package_version', _version())} "
-                           f"(filter {meta.get('filter')}, geometry {meta.get('geometry')})" if meta.get("protected")
+    note = description or (f"{tr.name}, adjusted by reachy-mini-safeshell {meta.get('package_version', _version())} "
+                           f"(filter {meta.get('filter')}, geometry {meta.get('geometry')})" if meta.get("adjusted")
                            else tr.name)
     # antennas are optional (an empty list, or None per frame): never let them shorten the move
     ants = list(tr.antennas) if tr.antennas is not None else []
