@@ -3,8 +3,8 @@
 The package that keeps Reachy Mini's head off its shell. Read the README first; layout, tests and the mapping
 from the study repository are in `docs/development.md`.
 
-- Check before handing over: `ruff check .` and `HF_HUB_OFFLINE=1 python -m pytest -q`, with the native
-  extension built (`cd native && maturin develop --release`) when you touch `native/` or the filters.
+- Check before handing over: `ruff check .` and `HF_HUB_OFFLINE=1 python -m pytest -q`. When you touch `crates/`,
+  first rebuild the extension (`python -m pip install -e ".[dev]"`) and run the Rust tests (`docs/development.md`).
 - Keep CI light. Run the checks above on your machine, keep the pull
   request a draft while you work, and push once, not after each fix. `wheels.yml` (all platforms) runs by hand only,
   before a release: do not start it without the owner's word.
