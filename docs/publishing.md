@@ -35,12 +35,13 @@ package version, and run only after every build, smoke and app end-to-end job ha
 package from the sdist (a PyPI version cannot be replaced). The publishing action is pinned to a
 commit.
 
-Install the dry run from TestPyPI (PyPI as the main index, for the dependencies; TestPyPI as the extra index;
-the version pinned, so that no same-named package from the other index is taken):
+Install the dry run in two steps: the package alone from TestPyPI, then its dependencies from PyPI. Do not give pip both
+indexes at once: TestPyPI holds unrelated packages under known names (a broken `fastapi` 1.0), and pip takes the highest
+version.
 
 ```sh
-pip install --index-url https://pypi.org/simple/ --extra-index-url https://test.pypi.org/simple/ \
-    "reachy-mini-safeshell==0.1.0a3"
+pip install --no-deps --index-url https://test.pypi.org/simple/ "reachy-mini-safeshell==0.1.0a3"
+pip install "reachy-mini-safeshell==0.1.0a3"
 ```
 
 While only pre-releases exist, `pip install reachy-mini-safeshell` installs the pre-release (pip takes a
