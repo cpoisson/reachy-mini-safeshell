@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- README: use `headbanger_combo` in the quickstart and link to the public PyPI release (#63).
 - The collision study is public: its links lose their note. The README links the 3D demo (#67).
 - Links to the collision study say it is not public yet; this repository is (#57).
 - publishing.md: install the TestPyPI build in two steps, so that no dependency comes from TestPyPI (#4).

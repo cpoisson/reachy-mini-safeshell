@@ -8,20 +8,23 @@ Check a Reachy Mini animation for head-to-shell contact. SafeShell can also corr
 
 ## Install
 
+Install from [PyPI](https://pypi.org/project/reachy-mini-safeshell/). Use `--pre` because the current release is an alpha.
+
 ```sh
-pip install reachy-mini-safeshell
+pip install --pre reachy-mini-safeshell
 ```
 
-Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0. For pre-release builds, see the [TestPyPI instructions](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/publishing.md#run).
+Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0.
 
 ## Use in your app
 
 ```python
 import reachy_mini_safeshell as ss
 
-print(ss.check("dying1").report)       # Check a library move (first run downloads the library).
-traj = ss.adjust("dying1")            # Correct the move without changing its timing.
-ss.to_dataset(traj, "dying1-safe.json")  # Export, or use ss.play(traj, mini).
+# Check a library move (first run downloads the library).
+print(ss.check("headbanger_combo").report)
+traj = ss.adjust("headbanger_combo")  # Correct the move without changing its timing.
+ss.to_dataset(traj, "headbanger_combo-safe.json")  # Export, or use ss.play(traj, mini).
 
 safe = ss.guard(mini)                 # Live targets: create once, before the control loop,
 sent = safe.set_target(head, antennas, body_yaw)  # then call instead of mini.set_target.
