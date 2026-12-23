@@ -37,6 +37,3 @@ pub mod v2;
 
 pub use crate::core::{Contact, Core, Hit};
 pub use crate::geom::M4;
-
-/// Pollen's retract moves (the sleep family): followed with the gentle-approach rule instead of the margins.
-pub const KNOWN_SAFE_RETRACT: [&str; 4] = ["mini-deep-sleep", "sleep", "waiting", "toc-toc-toc"];

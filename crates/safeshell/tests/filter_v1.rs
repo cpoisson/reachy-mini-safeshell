@@ -20,11 +20,11 @@ fn seed_out_of_reach_gives_no_output_in_enforce_mode() {
 
 #[test]
 fn a_seed_inside_the_margin_is_replaced_by_one_outside() {
-    // #21: the first request hits the model; a whole move and a live seed start outside the margin instead, a
-    // retract move's seed stays where it is
+    // #21: the first request hits the model; a whole move and a live seed start outside the margin instead, whatever
+    // the move's name (#44: no name is exempt)
     let Some((a, p)) = fixtures() else { return };
     let held = pose(-10.131, -3.512, -9.469, 30.0, 22.5, 45.0);
-    let cfg = || Config { margin_mm: 2.0, allow_tags: vec!["sleep".into()], ..Config::default() };
+    let cfg = || Config { margin_mm: 2.0, ..Config::default() };
     let mut f = Filter::build(&a, &p, cfg()).unwrap();
     let t: Vec<f64> = (0..50).map(|k| k as f64 * 0.02).collect();
     let out = f.run_move(&vec![held; 50], &[0.0; 50], &t, None, None);
@@ -34,5 +34,11 @@ fn a_seed_inside_the_margin_is_replaced_by_one_outside() {
     assert!(o.flags & flag::NO_SAFE_OUTPUT == 0 && o.slack_mm >= 0.0, "{:?} {}", flag::names(o.flags), o.slack_mm);
     let mut f = Filter::build(&a, &p, cfg()).unwrap();
     let out = f.run_move(&vec![held; 2], &[0.0; 2], &t[..2], None, Some("sleep"));
-    assert!(out[0].as_ref().unwrap().clearance_mm < 0.0);
+    assert!(out[0].as_ref().unwrap().slack_mm >= 0.0);
+    // a configuration that still names moves is read, and the names are ignored
+    let mut c = cfg();
+    c.apply(serde_json::json!({"allow_tags": ["sleep"]}).as_object().unwrap()).unwrap();
+    let mut f = Filter::build(&a, &p, c).unwrap();
+    let out = f.run_move(&vec![held; 2], &[0.0; 2], &t[..2], None, Some("sleep"));
+    assert!(out[0].as_ref().unwrap().slack_mm >= 0.0);
 }

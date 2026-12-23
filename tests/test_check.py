@@ -41,10 +41,14 @@ def test_curious1_ok(tools):
     assert r["verdict"] == "OK" and not r["scenarios"][0].ranges and ck.exit_code(r) == 0
 
 
-def test_retract_needs_flag(tools):
+def test_slow_contact_needs_flag(tools):
     assert _check("mini-deep-sleep", tools)["verdict"] == "hits the model"
     r = _check("mini-deep-sleep", tools, allow_retract=True)
     assert r["verdict"] == "OK" and ck.exit_code(r) == 0
+    tr = load_move("mini-deep-sleep")
+    tr.name = "any-name"  # judged on its speed, not its name
+    assert ck.check(tr, "pollen-fine", tools=tools, allow_retract=True)["verdict"] == "OK"
+    assert _check("dying1", tools, allow_retract=True)["verdict"] == "hits the model"  # fast
 
 
 def test_simulated_is_labelled_separately(tools):

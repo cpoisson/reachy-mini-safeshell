@@ -170,3 +170,54 @@ def test_pauses_are_not_counted_in_the_loop_rate(clock, caplog):
             g.set_target(np.eye(4), ANT, 0.0)
             clock[0] += 2.0 if k % 200 == 199 else 0.02  # a goto_target every 4 s
     assert not caplog.records, caplog.text
+
+
+@pytest.mark.parametrize("name", ["waiting", "mini-deep-sleep", "toc-toc-toc"])
+def test_resting_moves_through_the_guard_as_with_their_names(name, clock):
+    """#44: the robot measured at the move's start, Pollen's resting moves rest on the shell live as main sent them with
+    their names as tags. Measured elsewhere, the jump to the start is a fast approach: held at the margins for
+    2 s, then let down gently (a resting move played right after another one)."""
+    import json
+
+    try:
+        tr = safeshell.load(name)
+    except Exception:  # noqa: BLE001
+        pytest.skip("emotions dataset not available")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slow_contact_baseline.json")) as fh:
+        want = np.asarray(json.load(fh)["moves"][name]["live"]["xyz"])
+    for start, rests in ((tr.head[0], True), (np.eye(4), False)):
+        g = safeshell.guard(Robot(start, float(tr.body_yaw[0])))
+        sent, gaps = [], []
+        for k in range(len(tr)):
+            clock[0] = 100.0 + float(tr.t[k])
+            sent.append(g.set_target(tr.head[k], None, float(tr.body_yaw[k]))[0])
+            gaps.append(g._f.last["target_head_mm"])  # the head's clearance as sent (body frame)
+        dev = np.linalg.norm(np.asarray(sent)[:, :3, 3] * 1e3 - want, axis=1)
+        if rests:
+            # a few frames differ: see test_resting_moves_are_protected_as_with_their_names
+            assert np.percentile(dev, 95) < 0.1 and dev.max() < 1.5 and "allowed" in g._f.last["flags"], dev.max()
+        else:
+            assert min(gaps[:95]) >= 3.0 - 0.05, min(gaps[:95])
+            assert dev[250:].max() < 1.5 and "allowed" in g._f.last["flags"], dev[250:].max()  # at rest after 5 s
+
+
+@pytest.mark.parametrize("seconds", [0.6, 1.0, 1.7, 3.0])
+def test_the_head_leaves_the_shell_after_waiting(seconds, clock):
+    """#44: from waiting's last pose to neutral, live. The margins' gate used to hold the head on the shell for good."""
+    from reachy_mini.utils.interpolation import linear_pose_interpolation
+
+    try:
+        tr = safeshell.load("waiting")
+    except Exception:  # noqa: BLE001
+        pytest.skip("emotions dataset not available")
+    g = safeshell.guard(Robot(tr.head[0], float(tr.body_yaw[0])))
+    n = int(seconds * 50)
+    ease = [min(1.0, k / n) for k in range(1, n + 26)]
+    ease = [x ** 3 * (10 - 15 * x + 6 * x * x) for x in ease]
+    heads = list(tr.head) + [linear_pose_interpolation(tr.head[-1], np.eye(4), s) for s in ease]
+    yaws = list(tr.body_yaw) + [float(tr.body_yaw[-1]) * (1 - s) for s in ease]
+    for k, (head, yaw) in enumerate(zip(heads, yaws)):
+        clock[0] = 100.0 + k / 50
+        out = g.set_target(head, None, yaw)[0]
+        assert k < len(tr) or np.linalg.norm(out[:3, 3] - head[:3, 3]) < 0.008, k
+    assert np.linalg.norm(out[:3, 3]) < 1e-4
