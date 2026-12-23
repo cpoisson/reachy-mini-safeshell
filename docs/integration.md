@@ -42,8 +42,9 @@ The goal: motions that hit the shell stop hitting it, or hit it less, and nothin
    recorded moves the loop plays. See [live targets](#live-targets).
 4. **Test without the robot**: with a mocked robot, a pose inside the shell comes out changed and an ordinary pose
    comes out the same; antennas and timing are untouched. Run every move the app can play through its loop and `check`
-   the poses it sends: none "hits the model", except the retract moves (use `allow_retract=True`). `check` looks at the
-   head only; the filter also keeps the rods off the shell, so it may change a move that `check` calls OK.
+   the poses it sends: none "hits the model", except moves that rest on the shell slowly (`allow_retract=True` accepts
+   those, at any depth; see [slow contact](#slow-contact)). `check` looks at the head only; the filter also keeps the
+   rods off the shell, so it may change a move that `check` calls OK.
 
 In Pollen's conversation app and its forks, the loop's only `set_target` is in `moves.py`,
 `MovementManager._issue_control_command`: keep `guard`'s default rate (the
@@ -57,21 +58,23 @@ import reachy_mini_safeshell as safeshell
 
 safe = safeshell.guard(robot)   # once, before the loop: loading takes time
 ...
-sent = safe.set_target(head, antennas, body_yaw, tag=move_name)   # instead of robot.set_target, every tick
+sent = safe.set_target(head, antennas, body_yaw)   # instead of robot.set_target, every tick
 if sent is not None:
     last_commanded_pose = sent   # (head, body_yaw) as sent
 ```
 
 * `guard` assumes a loop near 50 Hz, the daemon's own rate. If yours runs more than 10 % away from it, one warning
   after 5 s gives the value to pass: `guard(robot, rate_hz=100)`. A wrong value costs some clearance (#33).
-* Call it from the loop's thread only. `tag` is the move's name (`None` for breathing and
-  live head motion): Pollen's retract moves (`mini-deep-sleep`, `sleep`, `waiting`, `toc-toc-toc`) then rest on the
-  shell gently instead of being held at the margin.
+* Call it from the loop's thread only. `tag` is accepted and not used: no move is let through by its name.
+* A move that comes down slowly rests on the shell ([slow contact](#slow-contact)). `guard` restarts from the measured
+  head pose, so a move that starts on the shell, like `waiting`, rests there only if the head is already near the
+  move's first pose. From anywhere else, the jump to it is a fast approach, and the head is held clear until the move
+  rises 6 mm off the shell.
 * `None` means no head was sent this tick: there was no safe pose. The antennas were sent alone.
 * It never raises for SafeShell; errors from the robot do. If SafeShell can't load, it logs one error and passes the targets unfiltered: `safe.active` is False. Check it to fail instead.
 * When it has sent no checked pose for 0.5 s (start, a `goto_target`, a latch), it starts again from the measured
   head pose and body yaw; a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.
-* `SafePoseFilter(rate_hz=...).step(pose, body_yaw, tag)` is the filter underneath, for other loops: it raises
+* `SafePoseFilter(rate_hz=...).step(pose, body_yaw)` is the filter underneath, for other loops: it raises
   `NoSafeOutput` when it has nothing checked to send; `reset(measured_pose, body_yaw)` after unfiltered motion; a
   latch holds until `unlatch(measured_pose, body_yaw)`; `filter="target"` selects Target clearance;
   `protected=True` (or `play(traj, mini, safe_filter=f)`) passes a protected copy's frames without filtering them
@@ -79,6 +82,31 @@ if sent is not None:
 * `play` skips the filter only for a protected copy made with the same filter, geometry, settings and versions as
   `safe_filter`, and unchanged since; otherwise it filters every frame and logs why. `step(..., protected=True)` checks
   nothing.
+
+## Slow contact
+
+Some moves rest the head on the shell on purpose: Pollen's `waiting`, `mini-deep-sleep` and `toc-toc-toc` lower it
+onto the shell and stay there. SafeShell lets any move do this, whatever its name, if it is slow:
+
+* the head comes within 3 mm of the shell;
+* once within 6 mm of it, the head never moves toward it faster than 20 mm/s, measured over 60 ms. Coming into those
+  6 mm counts.
+
+The head is then followed down gently, at most 20 mm/s toward the shell and 10 mm/s along it, instead of being held
+at the margins. Any faster approach keeps the margins until the head is 6 mm away again, even if it stops or turns
+back first. On one robot, the moves that touched gently closed at 13 to 18 mm/s, the slowest one that hit at 37 to
+50 mm/s.
+
+SafeShell judges speed, not force. It does not limit how hard or how deep a slow move presses on the shell. Whether
+the daemon or the motors limit a sustained press has not been checked: if they do not, nothing stops a slow, strong
+press.
+
+* `protect` judges the whole move: a slow move is followed down on every frame, and any other move is filtered as
+  before. Its copy goes no deeper than the move.
+* Live (`guard`, `SafePoseFilter`, the daemon hook), the speed needs the last 60 ms of targets. After a restart
+  without a measured pose, the first targets keep the margins. `play` has no measured pose: a move that starts on
+  the shell starts at the margins and settles onto it within a few seconds. `play(protect(move))` plays it as it is.
+* Target clearance has no such rule: it keeps its margin on every move.
 
 ## Verify your setup
 
@@ -105,9 +133,9 @@ safeshell-check dying1     # hits the model, exit 1
   move's amplitude near the shell, or use the daemon hook.
 * `protect` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
   shell or hold; they never speed the move up. A move that starts inside the shell or out of reach starts from the
-  closest pose the filter accepts instead. A move named like one of Pollen's retract moves rests on the shell only as
-  deep as theirs; deeper, it is filtered like any move. `protect` raises `ValueError` for a non-finite frame and
-  `NoSafeCopy`, caching nothing, if its copy would still reach into the model.
+  closest pose the filter accepts instead, unless it rests there slowly ([slow contact](#slow-contact)). `protect`
+  raises `ValueError` for a non-finite frame and `NoSafeCopy`, caching nothing, if its copy would still reach into
+  the model.
 * The margins (3 mm on targets, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse
   blocks with Target clearance) and the tracking model come from runs on one robot. See the study for the evidence.
 * An app filter only sees the targets your app sends through it. The daemon can add offsets later, and joint-space commands bypass this path entirely.
