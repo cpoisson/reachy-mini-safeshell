@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-24
+
+- Release 0.1.0a4: version, CHANGELOG, commands in publishing.md (#74).
+
 ## 2026-12-23
 
 - The shipped settings no longer read `tracking_model.json` from the current directory (CHANGELOG) (#70).

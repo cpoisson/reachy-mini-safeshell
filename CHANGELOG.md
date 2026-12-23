@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a4 (2026-12-24)
+
+A pre-release. The filters have their public names in the code, and one bug is fixed. The filters' settings and results
+do not change. Copies made by `adjust` with an older version are made again.
 
 **Changed**
 
