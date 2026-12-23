@@ -194,7 +194,7 @@ def test_resting_moves_through_the_guard_as_with_their_names(name, clock):
             gaps.append(g._f.last["target_head_mm"])  # the head's clearance as sent (body frame)
         dev = np.linalg.norm(np.asarray(sent)[:, :3, 3] * 1e3 - want, axis=1)
         if rests:
-            # a few frames differ: see test_resting_moves_are_protected_as_with_their_names
+            # a few frames differ: see test_resting_moves_are_adjusted_as_with_their_names
             assert np.percentile(dev, 95) < 0.1 and dev.max() < 1.5 and "allowed" in g._f.last["flags"], dev.max()
         else:
             assert min(gaps[:95]) >= 3.0 - 0.05, min(gaps[:95])

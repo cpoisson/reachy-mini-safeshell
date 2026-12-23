@@ -6,12 +6,12 @@ Start with [installation](../README.md#install). This guide covers how to check,
 
 | How the app moves the head | Use | Why |
 |---|---|---|
-| Plays library moves or its own recorded or dataset moves | `protect(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Predictive clearance, whole move known: predicts the motors' lag and overshoot, and checks the head and the Stewart rods. The result is cached |
+| Plays library moves or its own recorded or dataset moves | `adjust(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Predictive clearance, whole move known: predicts the motors' lag and overshoot, and checks the head and the Stewart rods. The result is cached |
 | Builds targets live (tracking, generated motion, teleoperation, sliders) | `guard(robot).set_target(...)` instead of `robot.set_target` | One call per tick. Predictive clearance, live: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
-| Ships moves to other people | `check(move)` in tests or CI, `protect` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
-| Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `protect` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
+| Ships moves to other people | `check(move)` in tests or CI, `adjust` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
+| Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `adjust` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
 
-A `Trajectory` also has `duration` and `evaluate(t)`, like a reachy_mini `Move`, so a protected copy can
+A `Trajectory` also has `duration` and `evaluate(t)`, like a reachy_mini `Move`, so an adjusted copy can
 replace the move an app evaluates in its own control loop.
 
 `load(move)` accepts a library name (`emo:NAME`, `dance:NAME` or a bare name), an emotions-dataset JSON file, a
@@ -24,7 +24,7 @@ replace the move an app evaluates in its own control loop.
 | **Predictive clearance** (default) | `"predictive"` | The commanded head poses, plus the head and rod motion predicted by a tracking model of the motors. Needs `pollen-fine` |
 | **Target clearance** | `"target"` | The commanded head poses only, on any geometry profile |
 
-Predictive clearance runs in two modes: **whole move known** (`protect`), with look-ahead, and **live** (`guard`,
+Predictive clearance runs in two modes: **whole move known** (`adjust`), with look-ahead, and **live** (`guard`,
 `SafePoseFilter`, the daemon hook), one tick at a time. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
 uses the same names; its older records and the code say v2 ("full" and "causal" modes) and v1, and `filter="v2"` and
 `filter="v1"` still work.
@@ -77,10 +77,10 @@ if sent is not None:
 * `SafePoseFilter(rate_hz=...).step(pose, body_yaw)` is the filter underneath, for other loops: it raises
   `NoSafeOutput` when it has nothing checked to send; `reset(measured_pose, body_yaw)` after unfiltered motion; a
   latch holds until `unlatch(measured_pose, body_yaw)`; `filter="target"` selects Target clearance;
-  `protected=True` (or `play(traj, mini, safe_filter=f)`) passes a protected copy's frames without filtering them
+  `adjusted=True` (or `play(traj, mini, safe_filter=f)`) passes an adjusted copy's frames without filtering them
   twice; `f.last` holds the tick's class and slack.
-* `play` skips the filter only for a protected copy made with the same filter, geometry, settings and versions as
-  `safe_filter`, and unchanged since; otherwise it filters every frame and logs why. `step(..., protected=True)` checks
+* `play` skips the filter only for an adjusted copy made with the same filter, geometry, settings and versions as
+  `safe_filter`, and unchanged since; otherwise it filters every frame and logs why. `step(..., adjusted=True)` checks
   nothing.
 
 ## Slow contact
@@ -102,11 +102,11 @@ SafeShell judges speed, not force. It does not limit how hard or how deep a slow
 the daemon or the motors limit a sustained press has not been checked: if they do not, nothing stops a slow, strong
 press.
 
-* `protect` judges the whole move: a slow move is followed down on every frame, and any other move is filtered as
+* `adjust` judges the whole move: a slow move is followed down on every frame, and any other move is filtered as
   before. Its copy goes no deeper than the move.
 * Live (`guard`, `SafePoseFilter`, the daemon hook), the speed needs the last 60 ms of targets. After a restart
   without a measured pose, the first targets keep the margins. `play` has no measured pose: a move that starts on
-  the shell starts at the margins and settles onto it within a few seconds. `play(protect(move))` plays it as it is.
+  the shell starts at the margins and settles onto it within a few seconds. `play(adjust(move))` plays it as it is.
 * Target clearance has no such rule: it keeps its margin on every move.
 
 ## Verify your setup
@@ -132,9 +132,9 @@ safeshell-check dying1     # hits the model, exit 1
 * Exit code 3 from `safeshell-check` (`--anchor`, `--wobble`) means the move is safe as the app sends it, but
   not with the worst-case face tracking or speech wobble that the daemon adds. An app cannot fix that. Lower the
   move's amplitude near the shell, or use the daemon hook.
-* `protect` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
+* `adjust` keeps the timing. When a move goes too far into the shell, the corrected frames slide along the
   shell or hold; they never speed the move up. A move that starts inside the shell or out of reach starts from the
-  closest pose the filter accepts instead, unless it rests there slowly ([slow contact](#slow-contact)). `protect`
+  closest pose the filter accepts instead, unless it rests there slowly ([slow contact](#slow-contact)). `adjust`
   raises `ValueError` for a non-finite frame and `NoSafeCopy`, caching nothing, if its copy would still reach into
   the model.
 * The margins (3 mm on targets, the head and rod rules on the predicted poses, 5 mm for Pollen's coarse

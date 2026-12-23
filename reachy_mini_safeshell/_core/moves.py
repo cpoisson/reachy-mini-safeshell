@@ -32,12 +32,12 @@ class Trajectory:
     body_yaw: np.ndarray  # (n,) body yaw to send [rad]
     antennas: list = field(default_factory=list)
     missing: np.ndarray | None = None  # frames with missing data (recorded runs)
-    meta: dict = field(default_factory=dict)  # how it was made (reachy_mini_safeshell._core.api.protect)
+    meta: dict = field(default_factory=dict)  # how it was made (reachy_mini_safeshell._core.api.adjust)
 
     def __len__(self):
         return len(self.t)
 
-    # the reachy_mini ``Move`` interface (``duration``, ``evaluate``), so a protected copy can replace the move an
+    # the reachy_mini ``Move`` interface (``duration``, ``evaluate``), so an adjusted copy can replace the move an
     # app evaluates per tick (package addition, not in the study)
     @property
     def duration(self) -> float:
