@@ -1,45 +1,49 @@
-# Lint, the Rust tests (cargo) and the Python tests (pytest, on the built extension), Python 3.12 and 3.13.
+# Lint, the Rust tests (cargo) and the Python tests (pytest, on the built extension), in one job.
+# On a pull request marked ready: Linux, Python 3.12. By hand, or called by wheels.yml: Python 3.12 and 3.13.
+# Each minute is paid for while the repository is private: a draft, a docs change and a merge run nothing.
 name: tests
 
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  lint:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/ruff-action@v3
-        with:
-          version: "0.11.6"
-      - run: cargo clippy -p safeshell --release -- -D clippy::correctness
-
   test:
     name: test py${{ matrix.python }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.13"]
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.12"]' || '["3.12", "3.13"]') }}
     env:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        if: matrix.python == '3.12'
+        with:
+          version: "0.11.6"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - uses: Swatinem/rust-cache@v2
+      - name: clippy
+        if: matrix.python == '3.12'
+        run: cargo clippy -p safeshell --release -- -D clippy::correctness
       - name: System libraries for PyGObject (a reachy_mini dependency on Linux)
         run: sudo apt-get update && sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config
       - name: Install (builds the Rust extension)

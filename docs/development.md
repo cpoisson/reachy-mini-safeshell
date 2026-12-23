@@ -15,6 +15,9 @@ For contributors. Create and activate a Python 3.12+ virtual environment, with a
 
 ## Tests
 
+Run these before pushing: on a pull request, CI only runs them once more on Linux with Python 3.12, and only when it is
+not a draft. All platforms are tested by hand, with `wheels.yml`, before a release.
+
 ```sh
 uvx ruff@0.11.6 check .
 python -m pip install -e ".[dev]"           # builds the extension into the active venv
@@ -33,7 +36,7 @@ daemon. A small app then plays `protect("dying1")`, sends live targets through `
 shell), calls `goto_target`, and sends live targets again. The test checks the targets the daemon received and the
 poses it reports as measured: the head stays clear (`check`), the rods stay off the rim band, the unsafe inputs were
 changed and ordinary ones passed. The mockup applies each target at its next tick, so its measured poses prove the
-plumbing, not the motors' tracking. CI runs it on Linux x86_64 and aarch64 with reachy_mini 1.15.1 and 1.16.0.
+plumbing, not the motors' tracking. `wheels.yml` runs it on Linux x86_64 and aarch64 with reachy_mini 1.15.1 and 1.16.0.
 
 The Rust tests that need the robot's geometry read Pollen's data from an installed `reachy_mini`
 (`SAFESHELL_TEST_REACHY_MINI`, set above). Without it they return early; with `SAFESHELL_TEST_REQUIRE_ASSETS=1` (CI)
