@@ -16,19 +16,36 @@ off the shell. It does not change the timing or the antennas.
 All the calculations use one value: the signed distance between two convex shapes, in millimetres. A positive value
 means that the shapes are separate. A negative value means that they overlap.
 
-## The large diagram
+## Overview
 
+```mermaid
+flowchart LR
+  subgraph app["Your code"]
+    check["check(move)"]
+    adjust["adjust(move)"]
+    guard["guard(mini)"]
+    daemon["daemon hook"]
+  end
+  subgraph py["Python layer"]
+    report["_core/check.py"]
+    api["api.adjust"]
+    spf["api.SafePoseFilter"]
+    dh["_core/daemon_hook.py"]
+  end
+  subgraph rust["Rust library"]
+    checker["check::Checker"]
+    run["PredictiveFilter::run<br>(full mode)"]
+    step["PredictiveFilter::step<br>(causal mode)"]
+    hook["hook::PredictiveHook"]
+  end
+  check --> report --> checker
+  adjust --> api --> run
+  guard --> spf --> step
+  daemon --> dh --> hook --> step
 ```
- app code                        Python layer (reachy_mini_safeshell/)        Rust (crates/)
- ─────────                       ────────────────────────────────────        ───────────────────────────
- ss.check(move)          ──▶  api.check ─▶ _core/check.py (report)  ──▶  safeshell::check::Checker
- ss.adjust(move)         ──▶  api.adjust (load, cache, verify)      ──▶  safeshell::predictive::PredictiveFilter::run  (full mode)
- ss.guard(mini)          ──▶  api.guard ─▶ api.SafePoseFilter       ──▶  safeshell::predictive::PredictiveFilter::step (causal mode)
- daemon --pose-filter    ──▶  _core/daemon_hook.py                  ──▶  safeshell::hook::PredictiveHook ─▶ PredictiveFilter::step
-                                         │                                     │
-                                         └── through the PyO3 extension ───────┘
-                                             reachy_mini_safeshell._native (crates/safeshell-py)
-```
+
+The diagram shows the default filter, Predictive clearance. Each arrow from Python to Rust goes through the bindings,
+`reachy_mini_safeshell._native`.
 
 The code has three layers. Each layer has a different task ([decision 0001](decisions/0001-rust-first.md)):
 
@@ -406,23 +423,39 @@ settings and writes the log summaries only.
 
 ## A live tick, from start to end
 
+```mermaid
+sequenceDiagram
+  participant App as App loop (50 Hz)
+  participant G as guard
+  participant S as SafePoseFilter
+  participant P as PredictiveFilter
+  participant M as mini
+  App->>G: set_target(head, antennas, body_yaw)
+  opt more than 0.5 s since the last tested output
+    G->>M: get_current_head_pose()
+    G->>S: reset from the measured pose
+  end
+  G->>S: step(head, body_yaw)
+  S->>P: step
+  Note over P: The steps below
+  P-->>S: pose, body_yaw, class, slack, flags
+  S-->>G: safe pose, or none
+  alt safe pose
+    G->>M: set_target(safe head, antennas, body_yaw)
+  else no safe pose
+    G->>M: set_target(antennas only)
+  end
 ```
-app loop (50 Hz)
-  guard.set_target(head, antennas, body_yaw)
-    ├─ more than 0.5 s since the last tested output? → reset from mini.get_current_head_pose()
-    └─ SafePoseFilter.step(head, body_yaw)
-         └─ _native.PredictiveFilter.step(...)             (crates/safeshell-py/src/lib.rs)
-              └─ PredictiveFilter::step                    (predictive.rs: save state, budget, catch_unwind)
-                   └─ step_inner
-                        effective request (IK reach, limits)
-                        slow_tick → gentle approach (g6) or margins
-                        shape_causal (extrapolation, corrections before the ticks)
-                        tick: rate limit → gate test
-                              (target clearance; tracking model → predicted head and rods)
-                              → move along the worst constraint → bisection → hold
-              ← (pose, body_yaw, class, slack, flags)
-  mini.set_target(head=safe_pose, antennas, body_yaw)   or antennas only, if no pose is safe
-```
+
+`PredictiveFilter::step` (`predictive.rs`) does these steps:
+
+1. Save the state and set the budget.
+2. Calculate the effective request (IK reach, joint limits).
+3. `slow_tick`: select the gentle-approach rule or the margins.
+4. `shape_causal`: extrapolate the request and apply corrections early.
+5. Apply the rate limit.
+6. Do the gate test: the target clearance, then the predicted head and rods.
+7. If the test fails, move along the worst constraint, then do a bisection, then hold.
 
 ## Where to start
 
