@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- development.md: CI runs one Linux job per ready pull request; all platforms by hand, before a release (#54).
 - README and integration.md: a slow move rests on the shell whatever its name; what counts as slow; SafeShell does
   not limit how hard it presses; `tag` is not used; `allow_retract` accepts slow contact (#44).
 - Decision 0003: SafeShell limits speed, motor control limits force (#44).
