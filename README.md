@@ -2,6 +2,8 @@
 
 <img src="https://raw.githubusercontent.com/cpoisson/reachy-mini-safeshell/main/docs/assets/reachy-mini-safeshell.png" width="640" alt="Reachy Mini with a turquoise highlight between its tilted head and body shell">
 
+**[See it in 3D](https://huggingface.co/spaces/cpoisson/reachy-mini-safeshell-explained)**: four moves with and without SafeShell, in your browser, no robot needed.
+
 Check a Reachy Mini animation for head-to-shell contact. SafeShell can also correct a recorded move or filter live targets to reduce the risk of head and rod contact, without changing the move’s timing or antenna motion.
 
 ## Install
