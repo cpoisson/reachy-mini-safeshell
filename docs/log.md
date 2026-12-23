@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- publishing.md: install the TestPyPI build in two steps, so that no dependency comes from TestPyPI (#4).
 - Decision 0003: SafeShell limits speed, motor control limits force (#44).
 
 ## 2026-12-22
