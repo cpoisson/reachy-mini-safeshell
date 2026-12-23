@@ -257,12 +257,17 @@ fn regional(v: &Value, k: &str) -> Result<Vec<(f64, f64)>, String> {
 }
 
 /// A tracking model reference: an inline object, or a file name resolved against `base` (the parameter file's
-/// directory), then the current directory; the shipped model's name falls back to the shipped model.
+/// directory), then the current directory; the shipped model's name falls back to the shipped model. Without `base`
+/// (the shipped parameter file, overrides), the shipped model's name is always the shipped model: a file of that name
+/// in the current directory is not read (#70).
 fn track_model(v: &Value, k: &str, base: Option<&Path>) -> Result<TrackModel, String> {
     if v.is_object() {
         return TrackModel::from_json(v).map_err(|e| format!("{k}: {e}"));
     }
     let name = v.as_str().ok_or_else(|| format!("{k}: a file name or an object expected"))?;
+    if base.is_none() && name == SHIPPED_TRACKING_MODEL_NAME {
+        return TrackModel::parse(SHIPPED_TRACKING_MODEL);
+    }
     let p = PathBuf::from(name);
     let mut tries = vec![];
     if p.is_absolute() {

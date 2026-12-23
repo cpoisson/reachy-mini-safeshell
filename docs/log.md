@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- The shipped settings no longer read `tracking_model.json` from the current directory (CHANGELOG) (#70).
 - README: use `headbanger_combo` in the quickstart and link to the public PyPI release (#63).
 - The collision study is public: its links lose their note. The README links the 3D demo (#67).
 - Code, data files and settings named after the filters: Predictive clearance and Target clearance replace v2 and v1; `SAFESHELL_PREDICTIVE_CONFIG`, `predictive_config.json` (development.md, integration.md) (#65).
