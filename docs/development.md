@@ -51,7 +51,7 @@ interpreter (`PYO3_PYTHON`) even for `cargo test`. `.cargo/config.toml` sets the
 
 ## Parity with the study
 
-The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet) owns the Python reference, parity runs, benchmarks and proposed Pollen integration. SafeShell keeps the golden vectors used by its tests (`crates/safeshell/tests/data/golden_predictive.json`). `tests/data/causal_reference.json` holds the reference's verdicts on what the live filter sends; after a change to that filter, write it again with the study's `experiments/10_parity_safeshell/causal_check.py --golden`.
+The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) owns the Python reference, parity runs, benchmarks and proposed Pollen integration. SafeShell keeps the golden vectors used by its tests (`crates/safeshell/tests/data/golden_predictive.json`). `tests/data/causal_reference.json` holds the reference's verdicts on what the live filter sends; after a change to that filter, write it again with the study's `experiments/10_parity_safeshell/causal_check.py --golden`.
 
 ## Relation to the study
 
