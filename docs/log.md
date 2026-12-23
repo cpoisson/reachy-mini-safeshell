@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-24
+
+- architecture.md: the diagrams are drawn with Mermaid (#76).
+
 ## 2026-12-23
 
 - The shipped settings no longer read `tracking_model.json` from the current directory (CHANGELOG) (#70).
