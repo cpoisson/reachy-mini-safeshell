@@ -1,30 +1,24 @@
 # Changelog
 
-## 0.1.0a2 (2026-12-23)
+## 0.1.0a3 (not released yet)
 
-The first release on PyPI, a pre-release. SafeShell keeps Reachy Mini's head and Stewart rods off its body shell:
-`check` a move, `protect` it, or send live targets through `guard`. Tried on one robot, where slight touches remain on
-some moves.
-
-Since 0.1.0a1:
-
-**Added**
-
-- `guard(robot).set_target(head, antennas, body_yaw)` sends live targets through the filter (#29). It
-  never raises for SafeShell, runs unfiltered with one error when SafeShell can't load (`active` is False), restarts
-  from the measured pose after 0.5 s without a checked pose (start, `goto_target`, latch), sends the antennas alone
-  when there is no safe pose, and logs holds over 0.5 s at most every 5 s. It returns the pose sent, or `None`.
-  It assumes a loop near 50 Hz, the daemon's own rate, and warns once with the `rate_hz` to pass when the loop runs
-  more than 10 % away from it (#33).
+Changes since 0.1.0a2, which went to TestPyPI only. If you tried 0.1.0a2, change `protect` to `adjust` and drop the
+`tag` argument of `guard(robot).set_target`.
 
 **Changed**
 
+- `protect` is now `adjust` (#53): `safeshell.adjust(move)`, with no alias for the old name. It returns the same
+  copy. The copy's `meta["protected"]` is now `meta["adjusted"]`, `SafePoseFilter.step(..., protected=True)` is
+  `step(..., adjusted=True)`, and `SafePoseFilter.last` says `"adjusted"` where it said `"protected"`. Copies cached
+  by 0.1.0a2 are made again, and a copy that only has `meta["protected"]` is filtered like any other move.
+  `check`, `guard`, `play`, `SafePoseFilter`, `NoSafeCopy` and `NoSafeOutput` keep their names.
+- `guard(robot).set_target(head, antennas, body_yaw)` no longer takes `tag` (#44): the move's name decides nothing now.
 - A move may rest on the shell if it is slow, whatever its name (#44). The list of names let down to the shell
   (`KNOWN_SAFE_RETRACT`: `waiting`, `mini-deep-sleep`, `toc-toc-toc`, `sleep`) is gone, and `tag` is not used.
   - Slow: the head comes within 3 mm of the shell and, once within 6 mm, never closes by more than 20 mm/s over
     60 ms (`slow_mm_s`, `slow_band_mm`, `slow_window_s`). It is then followed down at 20 mm/s at most toward the
     shell, 10 mm/s along it while it is not lifting off. SafeShell does not limit how hard a slow move presses on the shell.
-  - `protect` judges the whole move: `waiting`, `mini-deep-sleep` and `toc-toc-toc` give the copies their names
+  - `adjust` judges the whole move: `waiting`, `mini-deep-sleep` and `toc-toc-toc` give the copies their names
     gave, under any name; `wake-mini-up` now rests on the shell too; Pollen's `goto_sleep` motion (27 mm/s) and
     every other library move are filtered as before. A slow move's copy is never deeper than the move.
   - Live, a fast approach keeps the margins until the head is 6 mm off the shell again, or its target has been slow
@@ -34,6 +28,32 @@ Since 0.1.0a1:
     `play` starts it at the margins and lets it settle.
   - `check(allow_retract=True)` accepts a slow move at any depth. Target clearance lets no move down any more.
   - A parameter file or Target clearance configuration with `allow_tags` is still read; the names are ignored.
+
+**Fixed**
+
+- Live, the head no longer freezes and then catches up when a correction asks for a pose out of its reach, and
+  corrections no longer tip it to the other side of neutral, unless the head is low (#50): on `headbanger_combo`, 75 held ticks become 0 and
+  the largest shift goes from 36 to 18 mm. `adjust` is unchanged.
+
+## 0.1.0a2 (2026-12-23, TestPyPI only)
+
+The first release on PyPI, a pre-release. SafeShell keeps Reachy Mini's head and Stewart rods off its body shell:
+`check` a move, `protect` it, or send live targets through `guard`. Tried on one robot, where slight touches remain on
+some moves.
+
+Since 0.1.0a1:
+
+**Added**
+
+- `guard(robot).set_target(head, antennas, body_yaw, tag)` sends live targets through the filter (#29). It
+  never raises for SafeShell, runs unfiltered with one error when SafeShell can't load (`active` is False), restarts
+  from the measured pose after 0.5 s without a checked pose (start, `goto_target`, latch), sends the antennas alone
+  when there is no safe pose, and logs holds over 0.5 s at most every 5 s. It returns the pose sent, or `None`.
+  It assumes a loop near 50 Hz, the daemon's own rate, and warns once with the `rate_hz` to pass when the loop runs
+  more than 10 % away from it (#33).
+
+**Changed**
+
 - The shell shape is Pollen's fine collision meshes, shipped with `reachy_mini` (#32): nothing to build.
 - The filters are named by what they do (#26): Predictive clearance (`filter="predictive"`, the default) and Target
   clearance (`filter="target"`), with the daemon factories `make_predictive_filter` and `make_target_filter`. `"v2"`,
@@ -42,14 +62,12 @@ Since 0.1.0a1:
 
 **Fixed**
 
-- Live, the head no longer freezes and then catches up when a correction asks for a pose out of its reach, and
-  corrections no longer tip it to the other side of neutral, unless the head is low (#50): on `headbanger_combo`, 75 held ticks become 0 and
-  the largest shift goes from 36 to 18 mm. `protect` is unchanged.
 - `protect` no longer returns a copy marked protected that still reaches into the model (#21).
   - A first frame the filter cannot accept (inside the shell or the margins, past a joint limit, out of reach) is
     replaced by the closest accepted pose toward it. Live Target clearance does the same for a start inside its margin.
   - A copy that would still hit raises the new `NoSafeCopy`; a non-finite frame raises `ValueError`, and `check`
     calls it a hit.
+  - A move named like a retract move but deeper than Pollen's is filtered like any other.
   - Cached copies are made again. Of the 107 library moves, `understanding1` changes, and with Target clearance
     `wake-mini-up` and `grid_snap`.
 - The live filter (`SafePoseFilter`, `guard`, the daemon hook) keeps its margins better (#20): its tracking model looks

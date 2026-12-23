@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-24
+
+- `protect` is now `adjust` (README, integration.md, development.md); version 0.1.0a3, publishing.md (#53).
+
 ## 2026-12-23
 
 - README and integration.md: a slow move rests on the shell whatever its name; what counts as slow; SafeShell does
