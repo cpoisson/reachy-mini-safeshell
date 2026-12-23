@@ -26,7 +26,7 @@ replace the move an app evaluates in its own control loop.
 
 Predictive clearance runs in two modes: **whole move known** (`adjust`), with look-ahead, and **live** (`guard`,
 `SafePoseFilter`, the daemon hook), one tick at a time. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet)
-uses the same names; its older records and the code say v2 ("full" and "causal" modes) and v1, and `filter="v2"` and
+uses the same names; its older records say v2 ("full" and "causal" modes) and v1, and `filter="v2"` and
 `filter="v1"` still work.
 
 ## Add it to an existing app
@@ -124,7 +124,7 @@ safeshell-check dying1     # hits the model, exit 1
 | Variable | Effect |
 |---|---|
 | `REACHY_SAFESHELL_CACHE` | Cache directory (default: the platform's user cache, `reachy-mini-safeshell`). Everything in it can be deleted |
-| `SAFESHELL_V2_CONFIG` | Another parameter file for Predictive clearance (default: the shipped `reachy_mini_safeshell/data/filter_v2_config.json`) |
+| `SAFESHELL_PREDICTIVE_CONFIG` | Another parameter file for Predictive clearance (default: the shipped `reachy_mini_safeshell/data/predictive_config.json`). The older name `SAFESHELL_V2_CONFIG` still works when this one is not set |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
 
 ## Limits

@@ -10,7 +10,7 @@ For contributors. Create and activate a Python 3.12+ virtual environment, with a
 | `crates/safeshell-py/` | The PyO3 bindings: the extension module `reachy_mini_safeshell._native` (abi3, Python >= 3.12) |
 | `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `adjust`, `guard`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) |
 | `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |
-| `crates/safeshell/tests/` | Rust tests; `data/golden_v2.json` holds the reference's golden vectors |
+| `crates/safeshell/tests/` | Rust tests; `data/golden_predictive.json` holds the reference's golden vectors |
 | `.github/` | `tests.yml` (lint, cargo test, pytest), `wheels.yml` (wheels, sdist, smoke tests, app end-to-end test, publishing) |
 
 ## Tests
@@ -51,15 +51,15 @@ interpreter (`PYO3_PYTHON`) even for `cargo test`. `.cargo/config.toml` sets the
 
 ## Parity with the study
 
-The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet) owns the Python reference, parity runs, benchmarks and proposed Pollen integration. SafeShell keeps the golden vectors used by its tests (`crates/safeshell/tests/data/golden_v2.json`). `tests/data/causal_reference.json` holds the reference's verdicts on what the live filter sends; after a change to that filter, write it again with the study's `experiments/10_parity_safeshell/causal_check.py --golden`.
+The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study) (not public yet) owns the Python reference, parity runs, benchmarks and proposed Pollen integration. SafeShell keeps the golden vectors used by its tests (`crates/safeshell/tests/data/golden_predictive.json`). `tests/data/causal_reference.json` holds the reference's verdicts on what the live filter sends; after a change to that filter, write it again with the study's `experiments/10_parity_safeshell/causal_check.py --golden`.
 
 ## Relation to the study
 
 | Study | Here |
 |---|---|
-| `reachy_collision/filter_v2.py`, `filter.py` (Python reference) | `crates/safeshell/src/v2.rs`, `filter.rs` |
+| `reachy_collision/filter_v2.py`, `filter.py` (Python reference) | `crates/safeshell/src/predictive.rs`, `target.rs` |
 | `native/src/` (the earlier Rust port) | `crates/safeshell/src/` |
-| `reachy_collision/filter_v2_config.json` | `crates/safeshell/data/filter_v2_config.json` (`track_model` refers to the shipped file name) |
+| `reachy_collision/filter_v2_config.json` | `crates/safeshell/data/predictive_config.json` (`track_model` refers to the shipped file name) |
 | `results/tracking_model.json` (coupled model, #42) | `crates/safeshell/data/tracking_model.json` |
 | `reachy_collision/rod_lip.py`, `rods.py`, `geometry.py` | `crates/safeshell/src/assets.rs` |
 | `reachy_collision/check.py` (geometry part) | `crates/safeshell/src/check.rs`; the report stays in `_core/check.py` |

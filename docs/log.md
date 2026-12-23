@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- Code, data files and settings named after the filters: Predictive clearance and Target clearance replace v2 and v1; `SAFESHELL_PREDICTIVE_CONFIG`, `predictive_config.json` (development.md, integration.md) (#65).
 - architecture.md: how the code works, in Simplified Technical English (ASD-STE100) where possible.
 - Links to the collision study say it is not public yet; this repository is (#57).
 - publishing.md: install the TestPyPI build in two steps, so that no dependency comes from TestPyPI (#4).
