@@ -17,9 +17,9 @@
 //! candidate held). The first call after a (re)seed runs the seed step on the calling thread, as unpipelined, and
 //! the next call holds it. A step without an output to hold (`no_safe_output`) is an error, as unpipelined.
 
-use crate::filter::flag;
 use crate::geom::M4;
-use crate::v2::{FilterV2, TickV2};
+use crate::predictive::{PredictiveFilter, PredictiveTick};
+use crate::target::flag;
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -34,7 +34,7 @@ pub struct HookOut {
     pub pose: M4,
     pub body_yaw: f64,
     /// the filter's tick behind the output (None: the request passed with no result, log mode only)
-    pub tick: Option<TickV2>,
+    pub tick: Option<PredictiveTick>,
     /// pipelined: the worker's result was not ready, the last output was held
     pub late: bool,
 }
@@ -43,7 +43,7 @@ struct Job {
     pose: M4,
     body_yaw: f64,
     now: f64,
-    reply: Sender<TickV2>,
+    reply: Sender<PredictiveTick>,
 }
 
 struct Worker {
@@ -60,33 +60,33 @@ impl Drop for Worker {
     }
 }
 
-pub struct HookV2 {
-    filter: Arc<Mutex<FilterV2>>,
+pub struct PredictiveHook {
+    filter: Arc<Mutex<PredictiveFilter>>,
     worker: Option<Worker>,
     enforce: bool,
     last_now: Option<f64>,
     /// pipelined: the reply of the step in flight (a Mutex only to make the hook Sync)
-    pending: Option<Mutex<Receiver<TickV2>>>,
-    held: Option<TickV2>,
+    pending: Option<Mutex<Receiver<PredictiveTick>>>,
+    held: Option<PredictiveTick>,
     pub calls: u64,
     pub reseeds: u64,
     pub late: u64,
 }
 
-fn no_safe(t: &TickV2) -> bool {
+fn no_safe(t: &PredictiveTick) -> bool {
     t.flags & flag::NO_SAFE_OUTPUT != 0
 }
 
-impl HookV2 {
+impl PredictiveHook {
     /// `filter`: Predictive clearance with its live settings (its mode, enforce or log, is the hook's).
-    pub fn new(filter: FilterV2, pipeline: bool) -> HookV2 {
+    pub fn new(filter: PredictiveFilter, pipeline: bool) -> PredictiveHook {
         let enforce = filter.cfg.enforce;
         let filter = Arc::new(Mutex::new(filter));
         let worker = pipeline.then(|| {
             let (tx, rx) = channel::<Job>();
             let f = filter.clone();
             let thread = std::thread::Builder::new()
-                .name("safeshell-v2".into())
+                .name("safeshell-pred".into())
                 .spawn(move || {
                     for j in rx {
                         let t = f.lock().unwrap_or_else(|e| e.into_inner()).step(&j.pose, j.body_yaw, j.now, None);
@@ -96,7 +96,7 @@ impl HookV2 {
                 .expect("worker thread");
             Worker { jobs: Some(tx), thread: Some(thread) }
         });
-        HookV2 { filter, worker, enforce, last_now: None, pending: None, held: None, calls: 0, reseeds: 0, late: 0 }
+        PredictiveHook { filter, worker, enforce, last_now: None, pending: None, held: None, calls: 0, reseeds: 0, late: 0 }
     }
 
     pub fn pipelined(&self) -> bool {
@@ -104,7 +104,7 @@ impl HookV2 {
     }
 
     /// The filter (pipelined: waits for the step in flight, if any).
-    pub fn filter(&mut self) -> std::sync::MutexGuard<'_, FilterV2> {
+    pub fn filter(&mut self) -> std::sync::MutexGuard<'_, PredictiveFilter> {
         self.drain();
         self.filter.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -135,11 +135,11 @@ impl HookV2 {
         }
     }
 
-    fn step_here(&mut self, pose: &M4, body_yaw: f64, now: f64) -> TickV2 {
+    fn step_here(&mut self, pose: &M4, body_yaw: f64, now: f64) -> PredictiveTick {
         self.filter.lock().unwrap_or_else(|e| e.into_inner()).step(pose, body_yaw, now, None)
     }
 
-    fn emit(&mut self, t: TickV2, pose: &M4, body_yaw: f64, late: bool) -> Result<HookOut, String> {
+    fn emit(&mut self, t: PredictiveTick, pose: &M4, body_yaw: f64, late: bool) -> Result<HookOut, String> {
         if self.enforce && no_safe(&t) {
             // no accepted output to hold (failed or unreachable seed, or a failure right after a reset): never pass
             // the request on; the daemon's hook turns this into an error and keeps the previous joints

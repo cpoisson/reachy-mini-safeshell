@@ -9,8 +9,8 @@
 //!   plus the exact hull of the visual head parts: the default), or any list of meshes and placements;
 //! * the rim band of the shell opening ([`Assets::lip_table`]) and the rod geometry ([`Assets::rod_geometry`]).
 
-use crate::filter::KinParams;
 use crate::geom::*;
+use crate::target::KinParams;
 use parry3d_f64::math::Vector;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -1,6 +1,6 @@
 """Timing bench of Predictive clearance (Rust), offline: live (the daemon hook's per-tick call) or whole move known.
 
-Feeds recorded moves tick by tick to ``reachy_mini_safeshell._native.FilterV2.step`` in one process and reports the
+Feeds recorded moves tick by tick to ``reachy_mini_safeshell._native.PredictiveFilter.step`` in one process and reports the
 cost per tick by tick class (p50 / p99 / max), the GJK/EPA queries per tick, and the cascade's stage-1 figures
 (share of head requests settled without narrow phase), and the rod stage 1 (share of rod values settled without
 the exact rod search). Nothing is sent anywhere: no robot motion, no daemon
@@ -46,8 +46,8 @@ def run_move(name: str, overrides: dict, full: bool = False) -> dict:
 
     m = load_move(name)
     rate = 1.0 / float(np.median(np.diff(m.t)))
-    f = native.FilterV2(get_profile("pollen-fine").native(), str(reachy_mini_dir()), causal=not full,
-                        overrides=json.dumps(dict(overrides, rate_hz=rate)))
+    f = native.PredictiveFilter(get_profile("pollen-fine").native(), str(reachy_mini_dir()), causal=not full,
+                                overrides=json.dumps(dict(overrides, rate_hz=rate)))
     heads = [np.ascontiguousarray(h, float) for h in m.head]
     if full:
         t0 = time.perf_counter()

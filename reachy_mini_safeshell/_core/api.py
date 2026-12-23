@@ -121,15 +121,24 @@ def _rm() -> str:
 
 
 # ------------------------------------------------------------------------------------------- adjust
-def _v2_settings_hash(config: str | None = None) -> str:
-    """Hash of Predictive clearance's effective settings (the parameter file in use and the tracking models it names), so a
-    cached result is not reused after a tuning change (#30)."""
+CONFIG_ENV, CONFIG_ENV_OLD = "SAFESHELL_PREDICTIVE_CONFIG", "SAFESHELL_V2_CONFIG"
+
+
+def _predictive_config_env() -> str | None:
+    """The parameter file named by SAFESHELL_PREDICTIVE_CONFIG, else by its older name SAFESHELL_V2_CONFIG (the
+    crate's lookup, ``safeshell::config::config_env_path``); None when both are unset or empty."""
     import os
 
+    return os.environ.get(CONFIG_ENV) or os.environ.get(CONFIG_ENV_OLD) or None
+
+
+def _predictive_settings_hash(config: str | None = None) -> str:
+    """Hash of Predictive clearance's effective settings (the parameter file in use and the tracking models it names), so a
+    cached result is not reused after a tuning change (#30)."""
     from ._ext import native
 
     h = hashlib.sha256()
-    path = config or os.environ.get("SAFESHELL_V2_CONFIG")
+    path = config or _predictive_config_env()
     text = Path(path).read_text() if path else native.shipped_config()
     h.update(text.encode())
     h.update(native.shipped_tracking_model().encode())
@@ -164,7 +173,7 @@ def _lowest(ck, tr: Trajectory, head) -> float:
 _SLOW_TOL_MM = 0.1
 
 
-def _v1_margin(geometry: str) -> float:
+def _target_margin(geometry: str) -> float:
     from .check import DEFAULT_MARGIN
 
     return DEFAULT_MARGIN.get(geometry, 5.0)
@@ -203,7 +212,7 @@ def adjust(move, *, filter: str = "predictive", geometry: str = "pollen-fine", c
         raise ValueError(f"{tr.name}: non-finite head pose, body yaw or time at frame {int(np.argmax(bad))}")
     prof = _profile(geometry)
     pin = prof.sha256
-    settings = _v2_settings_hash() if filter == "predictive" else f"margin_mm={_v1_margin(geometry)}"
+    settings = _predictive_settings_hash() if filter == "predictive" else f"margin_mm={_target_margin(geometry)}"
     # "meta5": entries cached before the slow-contact rule (#44) are made again
     key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta5"
                          .encode()).hexdigest()[:32]
@@ -227,10 +236,10 @@ def adjust(move, *, filter: str = "predictive", geometry: str = "pollen-fine", c
     dt = np.diff(tr.t)
     rate = 1.0 / float(np.median(dt)) if len(dt) else 50.0
     if filter == "predictive":
-        f = native.FilterV2(prof.native(), _rm(), overrides=json.dumps({"rate_hz": rate}))
+        f = native.PredictiveFilter(prof.native(), _rm(), overrides=json.dumps({"rate_hz": rate}))
         r = f.run(heads, [float(x) for x in yaws])
     else:
-        f = native.Filter(prof.native(), _rm(), json.dumps(dict(margin_mm=_v1_margin(geometry))))
+        f = native.TargetFilter(prof.native(), _rm(), json.dumps(dict(margin_mm=_target_margin(geometry))))
         r = f.run_move(heads, [float(x) for x in yaws], [float(x) for x in tr.t])
     # a slow contact (Predictive clearance, flagged on every frame) may rest as deep as the move itself, no deeper
     slow = any("allowed" in fl for fl in r.get("flags", ()))
@@ -367,14 +376,14 @@ class SafePoseFilter:
         prof = _profile(geometry)
         self._geometry_sha256 = prof.sha256
         if filter == "predictive":
-            self._settings = _v2_settings_hash(config)
-            self._f = native.FilterV2(prof.native(), _rm(), config, causal=True,
-                                      overrides=json.dumps(dict(rate_hz=rate_hz, max_queries=max_queries, mode=mode)))
+            self._settings = _predictive_settings_hash(config)
+            over = json.dumps(dict(rate_hz=rate_hz, max_queries=max_queries, mode=mode))
+            self._f = native.PredictiveFilter(prof.native(), _rm(), config, causal=True, overrides=over)
             self.margin_mm = self._f.head_target_mm
         else:
-            self.margin_mm = _v1_margin(geometry) if margin_mm is None else float(margin_mm)
+            self.margin_mm = _target_margin(geometry) if margin_mm is None else float(margin_mm)
             self._settings = f"margin_mm={self.margin_mm}"
-            self._f = native.Filter(prof.native(), _rm(), json.dumps(dict(
+            self._f = native.TargetFilter(prof.native(), _rm(), json.dumps(dict(
                 margin_mm=self.margin_mm, rate_hz=rate_hz, max_queries=max_queries, mode=mode)))
         self.backend = "native"
         self._after_adjusted: tuple | None = None

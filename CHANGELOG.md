@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- The code uses the filters' names, Predictive clearance and Target clearance, instead of v2 and v1 (#65). The public
+  `filter=` names (`"predictive"`, `"target"`) do not change.
+  - The setting `SAFESHELL_V2_CONFIG` is now `SAFESHELL_PREDICTIVE_CONFIG`. The older name is still read when the new
+    one is not set or is empty.
+  - The shipped parameter file `data/filter_v2_config.json` is now `data/predictive_config.json`.
+  - Daemon hook: `DaemonPoseFilterV2` is now `DaemonPredictiveFilter` and `DaemonPoseFilter` is now
+    `DaemonTargetFilter`. The older names stay as aliases, as do `make_filter_v2_causal`, `make_filter` and the
+    `FACTORIES` keys `"v2-causal"` and `"v1"`.
+  - The extension module `reachy_mini_safeshell._native` (internal): `FilterV2`, `Filter` and `HookV2` are now
+    `PredictiveFilter`, `TargetFilter` and `PredictiveHook`, with no aliases.
+  - Rust crate `safeshell`: the modules `v2` and `filter` are now `predictive` and `target`; `FilterV2`, `TickV2`,
+    `config::V2Config` and `hook::HookV2` are now `PredictiveFilter`, `PredictiveTick`, `config::PredictiveConfig`
+    and `hook::PredictiveHook`; `Filter`, `Config` and `TickOut` are now `TargetFilter`, `TargetConfig` and
+    `TargetTick`. No aliases.
+
 ## 0.1.0a3 (2026-12-23)
 
 The first release on PyPI, a pre-release. SafeShell keeps Reachy Mini's head and Stewart rods off its body shell:

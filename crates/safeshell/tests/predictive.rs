@@ -1,19 +1,19 @@
-//! Filter v2 on the robot's geometry (fixtures: tests/common/mod.rs): the reference's predictions and safety
+//! Predictive clearance on the robot's geometry (fixtures: tests/common/mod.rs): the reference's predictions and safety
 //! verdicts (golden vectors of the study's Python), the cascades' conservativeness, the causal mode's fail-safe,
 //! deadline, latch and seed semantics.
 mod common;
 use common::*;
-use safeshell::config::V2Config;
-use safeshell::filter::flag;
+use safeshell::config::PredictiveConfig;
 use safeshell::geom::*;
-use safeshell::v2::{xyzrpy, pose6, FilterV2};
+use safeshell::predictive::{xyzrpy, pose6, PredictiveFilter};
+use safeshell::target::flag;
 
 fn golden() -> serde_json::Value {
-    serde_json::from_str(include_str!("data/golden_v2.json")).unwrap()
+    serde_json::from_str(include_str!("data/golden_predictive.json")).unwrap()
 }
 
-fn cfg(json: &str) -> V2Config {
-    let mut c = V2Config::shipped().unwrap();
+fn cfg(json: &str) -> PredictiveConfig {
+    let mut c = PredictiveConfig::shipped().unwrap();
     c.apply_json(json, None).unwrap();
     c
 }
@@ -24,7 +24,7 @@ fn opt(v: &serde_json::Value) -> f64 {
 
 /// (min head-rule slack, min rod criterion) of a body-pose sequence, with the filter's own prediction (the rod
 /// contact criterion of the study: c < min(8, 0.1 (v - 20))).
-fn safety(f: &mut FilterV2, body: &[M4]) -> (f64, f64) {
+fn safety(f: &mut PredictiveFilter, body: &[M4]) -> (f64, f64) {
     let p = f.predict_move(body).unwrap();
     let hr = p.head_rule.iter().copied().filter(|x| x.is_finite()).fold(f64::INFINITY, f64::min);
     let rod = p.rod_c.iter().zip(&p.rod_v).flat_map(|(c, v)| (0..6).map(move |i| c[i] - (0.1 * (v[i] - 20.0).max(0.0)).min(8.0))).filter(|x| x.is_finite()).fold(f64::INFINITY, f64::min);
@@ -41,7 +41,7 @@ fn predictions_match_the_reference() {
     let g = golden();
     let (t_mm, t_v, t_rule) = TOL;
     // the reference does not saturate the targets at the joint limits: compared without
-    let mut f = FilterV2::build(&a, &p, cfg(r#"{"saturate_targets": false}"#)).unwrap();
+    let mut f = PredictiveFilter::build(&a, &p, cfg(r#"{"saturate_targets": false}"#)).unwrap();
     let mut worst = [0.0f64; 4];
     for (name, m) in risky_moves() {
         let w = &g["moves"][name];
@@ -80,7 +80,7 @@ fn full_mode_keeps_the_references_verdicts() {
     let g = golden();
     for sat in [false, true] {
         let c = cfg(&format!(r#"{{"saturate_targets": {sat}}}"#));
-        let mut f = FilterV2::build(&a, &p, c).unwrap();
+        let mut f = PredictiveFilter::build(&a, &p, c).unwrap();
         for (name, m) in risky_moves() {
             let (ticks, _) = f.run(&m, &vec![0.0; m.len()], Some(name)).unwrap();
             let body: Vec<M4> = ticks.iter().map(|t| t.body_pose).collect();
@@ -120,7 +120,7 @@ fn sample_poses(n_per: usize) -> Vec<M4> {
 #[test]
 fn cascades_are_conservative_and_exact() {
     let Some((a, p)) = fixtures() else { return };
-    let mut f = FilterV2::build(&a, &p, V2Config::shipped().unwrap()).unwrap();
+    let mut f = PredictiveFilter::build(&a, &p, PredictiveConfig::shipped().unwrap()).unwrap();
     let (mut n, mut bad, mut inexact, mut rod_bad) = (0, 0, 0, 0);
     for t in sample_poses(60) {
         let d = f.core.distance_body(&t);
@@ -161,11 +161,11 @@ fn cascades_are_conservative_and_exact() {
     assert_eq!((bad, inexact, rod_bad), (0, 0, 0), "violations: bound above the value, cascade value differs, rod bound");
 }
 
-fn causal(json: &str) -> Option<FilterV2> {
+fn causal(json: &str) -> Option<PredictiveFilter> {
     let (a, p) = fixtures()?;
-    let mut c = V2Config::shipped().unwrap().causal();
+    let mut c = PredictiveConfig::shipped().unwrap().causal();
     c.apply_json(json, None).unwrap();
-    Some(FilterV2::build(&a, &p, c).unwrap())
+    Some(PredictiveFilter::build(&a, &p, c).unwrap())
 }
 
 #[test]
@@ -267,7 +267,7 @@ fn full_mode_corrects_a_first_pose_it_cannot_accept() {
     // #21: dying1's lowest pose, reached from out of reach in one tick (a fast entry); its shaped first pose is clear
     // but past a joint limit. The copy used to seed on the request, inside the shell, and keep it.
     let Some((a, p)) = fixtures() else { return };
-    let mut f = FilterV2::build(&a, &p, V2Config::shipped().unwrap()).unwrap();
+    let mut f = PredictiveFilter::build(&a, &p, PredictiveConfig::shipped().unwrap()).unwrap();
     let held = pose(-10.131, -3.512, -9.469, 30.0, 22.5, 45.0);
     let depth = f.core.distance_body(&held);
     assert!(depth < 0.0, "the request must hit the model");
@@ -299,7 +299,7 @@ fn descent(seconds: f64) -> Vec<M4> {
 }
 
 /// The live filter on a move, seeded on its first pose (the robot measured there) or not.
-fn live(f: &mut FilterV2, m: &[M4], seeded: bool, tag: Option<&str>) -> Vec<safeshell::v2::TickV2> {
+fn live(f: &mut PredictiveFilter, m: &[M4], seeded: bool, tag: Option<&str>) -> Vec<safeshell::predictive::PredictiveTick> {
     f.reset();
     if seeded {
         f.seed_measured(&m[0], 0.0).unwrap();
@@ -307,7 +307,7 @@ fn live(f: &mut FilterV2, m: &[M4], seeded: bool, tag: Option<&str>) -> Vec<safe
     m.iter().enumerate().map(|(k, h)| f.step(h, 0.0, k as f64 * 0.02, tag)).collect()
 }
 
-fn allowed(t: &safeshell::v2::TickV2) -> bool {
+fn allowed(t: &safeshell::predictive::PredictiveTick) -> bool {
     t.flags & flag::ALLOWED != 0
 }
 
@@ -316,7 +316,7 @@ fn a_slow_descent_rests_on_the_shell_the_same_one_fast_is_held_back() {
     // #44: about 6 mm/s of head gap near the shell (2 s) is a slow contact, whatever the move's name; about 60 mm/s
     // (0.2 s) is not
     let Some((a, p)) = fixtures() else { return };
-    let mut f = FilterV2::build(&a, &p, V2Config::shipped().unwrap()).unwrap();
+    let mut f = PredictiveFilter::build(&a, &p, PredictiveConfig::shipped().unwrap()).unwrap();
     let end = f.core.distance_body(&pose(0.0, 0.0, -40.0, 0.0, 0.0, 0.0));
     assert!(end < 0.0);
     for tag in [None, Some("any-name")] {

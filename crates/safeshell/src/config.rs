@@ -1,4 +1,4 @@
-//! Predictive clearance's parameters: the shared parameter file (`data/filter_v2_config.json`, shipped in this crate and in
+//! Predictive clearance's parameters: the shared parameter file (`data/predictive_config.json`, shipped in this crate and in
 //! the Python package) and the tracking model (`data/tracking_model.json`), plus the values that are not tuned
 //! per robot (the filter's arithmetic, the causal mode's budget).
 
@@ -7,13 +7,20 @@ use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
 /// The shipped parameter file.
-pub const SHIPPED_CONFIG: &str = include_str!("../data/filter_v2_config.json");
+pub const SHIPPED_CONFIG: &str = include_str!("../data/predictive_config.json");
 /// The shipped tracking model (coupled, 9 parameters; the per-motor form of the same runs is included).
 pub const SHIPPED_TRACKING_MODEL: &str = include_str!("../data/tracking_model.json");
 /// File name of the shipped tracking model, as the parameter file refers to it.
 pub const SHIPPED_TRACKING_MODEL_NAME: &str = "tracking_model.json";
 /// Environment variable naming another parameter file of the same form.
-pub const CONFIG_ENV: &str = "SAFESHELL_V2_CONFIG";
+pub const CONFIG_ENV: &str = "SAFESHELL_PREDICTIVE_CONFIG";
+/// Older name of [`CONFIG_ENV`], still read when [`CONFIG_ENV`] is unset or empty.
+pub const CONFIG_ENV_OLD: &str = "SAFESHELL_V2_CONFIG";
+
+/// The parameter file named by [`CONFIG_ENV`], else by [`CONFIG_ENV_OLD`]; None when both are unset or empty.
+pub fn config_env_path() -> Option<PathBuf> {
+    [CONFIG_ENV, CONFIG_ENV_OLD].iter().find_map(|k| std::env::var_os(k).filter(|p| !p.is_empty()).map(PathBuf::from))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Extrap {
@@ -22,10 +29,10 @@ pub enum Extrap {
     Accel,
 }
 
-/// Predictive clearance's settings. `V2Config::shipped()` (or `from_env()`) reads the parameter file; `default()` alone has
+/// Predictive clearance's settings. `PredictiveConfig::shipped()` (or `from_env()`) reads the parameter file; `default()` alone has
 /// the same values, without the file.
 #[derive(Clone, Debug)]
-pub struct V2Config {
+pub struct PredictiveConfig {
     pub rate_hz: f64,
     /// margin on targets (the commanded pose) [mm]
     pub head_target_mm: f64,
@@ -121,11 +128,11 @@ pub struct V2Config {
     pub rod_cascade: bool,
 }
 
-impl Default for V2Config {
+impl Default for PredictiveConfig {
     fn default() -> Self {
         let tm = TrackModel::parse(SHIPPED_TRACKING_MODEL).expect("shipped tracking model");
         let az = |v: [f64; 8]| (0..8).map(|i| (45.0 * i as f64, v[i])).collect::<Vec<_>>();
-        V2Config {
+        PredictiveConfig {
             rate_hz: 50.0,
             head_target_mm: 3.0,
             head_static_mm: az([0.0, 1.1, 1.1, 4.21, 0.02, 3.98, 2.35, 2.35]),
@@ -278,34 +285,34 @@ fn track_model(v: &Value, k: &str, base: Option<&Path>) -> Result<TrackModel, St
     Err(format!("{k}: {name} not found"))
 }
 
-impl V2Config {
+impl PredictiveConfig {
     /// The shipped parameter file.
-    pub fn shipped() -> Result<V2Config, String> {
-        let mut c = V2Config::default();
+    pub fn shipped() -> Result<PredictiveConfig, String> {
+        let mut c = PredictiveConfig::default();
         c.apply_json(SHIPPED_CONFIG, None)?;
         Ok(c)
     }
 
     /// A parameter file of the form of the shipped one (track models relative to its directory).
-    pub fn from_file(path: impl AsRef<Path>) -> Result<V2Config, String> {
+    pub fn from_file(path: impl AsRef<Path>) -> Result<PredictiveConfig, String> {
         let p = path.as_ref();
         let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
-        let mut c = V2Config::default();
+        let mut c = PredictiveConfig::default();
         c.apply_json(&text, p.parent()).map_err(|e| format!("{}: {e}", p.display()))?;
         Ok(c)
     }
 
-    /// The file named by SAFESHELL_V2_CONFIG when set, else the shipped one.
-    pub fn from_env() -> Result<V2Config, String> {
-        match std::env::var_os(CONFIG_ENV) {
-            Some(p) if !p.is_empty() => V2Config::from_file(PathBuf::from(p)),
-            _ => V2Config::shipped(),
+    /// The file named by SAFESHELL_PREDICTIVE_CONFIG (or the older SAFESHELL_V2_CONFIG) when set, else the shipped one.
+    pub fn from_env() -> Result<PredictiveConfig, String> {
+        match config_env_path() {
+            Some(p) => PredictiveConfig::from_file(p),
+            None => PredictiveConfig::shipped(),
         }
     }
 
     /// The causal mode's settings (the daemon hook's and SafePoseFilter's): velocity extrapolation, 600 GJK calls
     /// per tick, enforce, latch after 3 failures, 4 projection and 4 bisection steps.
-    pub fn causal(mut self) -> V2Config {
+    pub fn causal(mut self) -> PredictiveConfig {
         self.extrapolate = Extrap::Velocity;
         self.speed_window_s = 0.5;
         self.max_queries = Some(600);
@@ -435,5 +442,26 @@ impl V2Config {
             return Err("head_static_mm, head_tau_s and head_cap_mm: the same regions".into());
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_env_reads_the_older_name_when_the_new_one_is_unset() {
+        // The only test that touches these variables (no test reads them in parallel).
+        std::env::remove_var(CONFIG_ENV);
+        std::env::remove_var(CONFIG_ENV_OLD);
+        assert_eq!(config_env_path(), None);
+        std::env::set_var(CONFIG_ENV_OLD, "old.json");
+        assert_eq!(config_env_path(), Some(PathBuf::from("old.json")));
+        std::env::set_var(CONFIG_ENV, "");
+        assert_eq!(config_env_path(), Some(PathBuf::from("old.json")));
+        std::env::set_var(CONFIG_ENV, "new.json");
+        assert_eq!(config_env_path(), Some(PathBuf::from("new.json")));
+        std::env::remove_var(CONFIG_ENV);
+        std::env::remove_var(CONFIG_ENV_OLD);
     }
 }

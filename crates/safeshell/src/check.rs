@@ -5,8 +5,8 @@
 //! time. The report (ranges, verdicts, text) is formatted by the Python CLI.
 
 use crate::assets::{Profile, JOINT_LIMITS};
-use crate::filter::{flag, Filter, Kin, KinParams};
 use crate::geom::*;
+use crate::target::{flag, Kin, KinParams, TargetFilter};
 use crate::Core;
 
 /// Worst-case wobble: every axis at once at the corner of this box, in the world frame (the full speech-wobble
@@ -94,7 +94,7 @@ impl Checker {
             let c = self.core.contact_body(&tb);
             out.clearance.push(c.signed_mm);
             out.piece.push(c.piece);
-            let x = crate::v2::xyzrpy(&tb);
+            let x = crate::predictive::xyzrpy(&tb);
             out.pose.push([x[0] * 1e3, x[1] * 1e3, x[2] * 1e3, x[3].to_degrees(), x[4].to_degrees(), x[5].to_degrees()]);
             out.body_yaw.push(by);
         }
@@ -142,7 +142,7 @@ impl Checker {
     /// filter output at the same tick, except the filter's release floor; frames that fail go back to the filter
     /// output until the whole stretch passes. Returns (poses, body yaws, info).
     #[allow(clippy::too_many_arguments)]
-    pub fn propose_fix(&mut self, filter: &mut Filter, heads: &[M4], body_yaws: &[f64], t: &[f64], tag: Option<&str>, margin: f64, window: usize) -> (Vec<M4>, Vec<f64>, FixInfo) {
+    pub fn propose_fix(&mut self, filter: &mut TargetFilter, heads: &[M4], body_yaws: &[f64], t: &[f64], tag: Option<&str>, margin: f64, window: usize) -> (Vec<M4>, Vec<f64>, FixInfo) {
         let res = filter.run_move(heads, body_yaws, t, None, tag);
         let n = heads.len();
         let res: Vec<_> = res.into_iter().map(|r| r.expect("no missing frame")).collect();

@@ -4,6 +4,8 @@
 
 - README: use `headbanger_combo` in the quickstart and link to the public PyPI release (#63).
 - The collision study is public: its links lose their note. The README links the 3D demo (#67).
+- Code, data files and settings named after the filters: Predictive clearance and Target clearance replace v2 and v1; `SAFESHELL_PREDICTIVE_CONFIG`, `predictive_config.json` (development.md, integration.md) (#65).
+- architecture.md: how the code works, with the collision method, in Simplified Technical English (ASD-STE100) where possible (#66).
 - Links to the collision study say it is not public yet; this repository is (#57).
 - publishing.md: install the TestPyPI build in two steps, so that no dependency comes from TestPyPI (#4).
 - `protect` is now `adjust` (README, integration.md, development.md); version 0.1.0a3, publishing.md (#53).
