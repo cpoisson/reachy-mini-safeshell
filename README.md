@@ -8,10 +8,10 @@ Check a Reachy Mini animation for head-to-shell contact. SafeShell can also corr
 
 ## Install
 
-Install from [PyPI](https://pypi.org/project/reachy-mini-safeshell/). Use `--pre` because the current release is an alpha.
+Install from [PyPI](https://pypi.org/project/reachy-mini-safeshell/). The current release is an alpha.
 
 ```sh
-pip install --pre reachy-mini-safeshell
+pip install reachy-mini-safeshell
 ```
 
 Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0.
