@@ -52,6 +52,8 @@ after, and which motions SafeShell does not cover. Do not move the robot: I will
 
 SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after your app sends a target. It was tried on one robot, where slight touches remain on some moves: the margins favour expressive motion.
 
+In an app at 60 Hz, `guard` takes about 12 % of one of the robot's four processor cores ([measurements](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#cpu-cost)).
+
 A move may rest its head on the shell if it gets there slowly: once within 6 mm of the shell, the head never moves toward it faster than 20 mm/s. Pollen's `waiting` and `mini-deep-sleep` do that. A faster move is kept clear. SafeShell judges speed, not force: it does not limit how hard a slow move presses on the shell. See [slow contact](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#slow-contact).
 
 [App integration guide](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md) · [Coding-agent prompt](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integrate-prompt.md) · [Contributing](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/development.md) · [Collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
