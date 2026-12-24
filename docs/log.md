@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- integration.md, README: the CPU cost of `guard`, measured on the robot in a real app (#78).
 - architecture.md: the diagrams are drawn with Mermaid (#76).
 - Release 0.1.0a4: version, CHANGELOG, commands in publishing.md (#74).
 

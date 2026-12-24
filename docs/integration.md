@@ -127,6 +127,32 @@ safeshell-check dying1     # hits the model, exit 1
 | `SAFESHELL_PREDICTIVE_CONFIG` | Another parameter file for Predictive clearance (default: the shipped `reachy_mini_safeshell/data/predictive_config.json`). The older name `SAFESHELL_V2_CONFIG` still works when this one is not set or is empty |
 | `HF_HUB_OFFLINE=1` | Read the emotions library from the local Hugging Face cache only |
 
+## CPU cost
+
+In an app that sends 60 targets a second, `guard` takes about **12 % of one core** of the robot's computer, which has
+four (Raspberry Pi CM4), or 3 % of the whole processor.
+
+Measured on 2026-12-24 with 0.1.0a4 on one Reachy Mini Wireless, daemon and camera running, in
+[Santa's Toy Factory](https://github.com/cpoisson/reachy-mini-santa-factory), whose settings turn SafeShell on and off:
+
+| CPU, % of one core | SafeShell on (467 s) | off (407 s) | Difference |
+|---|---|---|---|
+| The app's control loop, mean | 21.0 | 9.1 | 11.9 |
+| The app's control loop, median | 19.7 | 8.0 | 11.7 |
+| The whole app, mean | 61.4 | 48.9 | 12.5 |
+
+The two periods were normal play, not the same moves. The time of each `set_target` call was measured apart, at 60 Hz on
+the same robot while the app ran, with the poses sent nowhere:
+
+| Moves | Calls | Median | 99th percentile | Worst |
+|---|---|---|---|---|
+| Idle breathing | 1,199 | 2.1 ms | 4.3 ms | 6.3 ms |
+| 11 library emotions | 2,683 | 2.3 ms | 5.1 ms | 8.1 ms |
+| `dying1`, which goes deep into the shell, five times | 1,695 | 4.3 ms | 14 ms | 21.7 ms |
+
+A call costs more when SafeShell has to correct the move: `dying1` takes 25 % of a core. At 60 Hz a loop has 16.7 ms per
+turn: 5 of its 1,695 calls took longer, none of the emotions' did. `adjust` does this work before playback.
+
 ## Limits
 
 * Exit code 3 from `safeshell-check` (`--anchor`, `--wobble`) means the move is safe as the app sends it, but
