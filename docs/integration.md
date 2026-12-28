@@ -7,7 +7,7 @@ Start with [installation](../README.md#install). This guide covers how to check,
 | How the app moves the head | Use | Why |
 |---|---|---|
 | Plays library moves or its own recorded or dataset moves | `adjust(move)`, then `play(traj, mini)` or `to_dataset(traj, path)` | Predictive clearance, whole move known: predicts the motors' lag and overshoot, and checks the head and the Stewart rods. The result is cached |
-| Builds targets live (tracking, generated motion, teleoperation, sliders) | `guard(robot).set_target(...)` instead of `robot.set_target` | One call per tick. Predictive clearance, live: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
+| Builds targets live (tracking, generated motion, teleoperation, sliders) | `SafeShell(robot).set_target(...)` instead of `robot.set_target` | One call per tick. Predictive clearance, live: predicts the measured pose from what was sent, extrapolates the target, checks the head and the rods |
 | Ships moves to other people | `check(move)` in tests or CI, `adjust` before publishing | `check` returns a verdict and frame ranges, and `safeshell-check` exits 1 on a hit |
 | Uses `goto_target` between poses | `check` the end poses; for the motion itself, sample it into a `Trajectory` and `adjust` it | `play` and `goto_target` interpolate in the SDK, and that interpolation is not filtered |
 
@@ -24,7 +24,7 @@ replace the move an app evaluates in its own control loop.
 | **Predictive clearance** (default) | `"predictive"` | The commanded head poses, plus the head and rod motion predicted by a tracking model of the motors. Needs `pollen-fine` |
 | **Target clearance** | `"target"` | The commanded head poses only, on any geometry profile |
 
-Predictive clearance runs in two modes: **whole move known** (`adjust`), with look-ahead, and **live** (`guard`,
+Predictive clearance runs in two modes: **whole move known** (`adjust`), with look-ahead, and **live** (`SafeShell`,
 `SafePoseFilter`, the daemon hook), one tick at a time. The [collision study](https://github.com/cpoisson/reachy_mini_collisions_study)
 uses the same names; its older records say v2 ("full" and "causal" modes) and v1, and `filter="v2"` and
 `filter="v1"` still work.
@@ -38,7 +38,7 @@ The goal: motions that hit the shell stop hitting it, or hit it less, and nothin
    `goto_sleep` and `wake_up` run in the daemon: an app-side filter never sees them. Leave them on.
 2. **Add the dependency** without changing the app's `reachy_mini`. If its version is outside the supported range,
    stop there.
-3. **Send the loop's targets through a guard**, where the app calls `set_target`. This covers live motion and the
+3. **Send the loop's targets through `SafeShell`**, where the app calls `set_target`. This covers live motion and the
    recorded moves the loop plays. See [live targets](#live-targets).
 4. **Test without the robot**: with a mocked robot, a pose inside the shell comes out changed and an ordinary pose
    comes out the same; antennas and timing are untouched. Run every move the app can play through its loop and `check`
@@ -47,26 +47,27 @@ The goal: motions that hit the shell stop hitting it, or hit it less, and nothin
    rods off the shell, so it may change a move that `check` calls OK.
 
 In Pollen's conversation app and its forks, the loop's only `set_target` is in `moves.py`,
-`MovementManager._issue_control_command`: keep `guard`'s default rate (the
+`MovementManager._issue_control_command`: keep `SafeShell`'s default rate (the
 loop aims for 60 Hz but can run near 50), and store the returned pose in
 `_last_commanded_pose`. Its `stop()` returns to neutral with `goto_target`, which is not filtered.
 
 ## Live targets
 
 ```python
-import reachy_mini_safeshell as safeshell
+from reachy_mini_safeshell import SafeShell
 
-safe = safeshell.guard(robot)   # once, before the loop: loading takes time
+safe = SafeShell(robot)   # once, before the loop: loading takes time
 ...
 sent = safe.set_target(head, antennas, body_yaw)   # instead of robot.set_target, every tick
 if sent is not None:
     last_commanded_pose = sent   # (head, body_yaw) as sent
 ```
 
-* `guard` assumes a loop near 50 Hz, the daemon's own rate. If yours runs more than 10 % away from it, one warning
-  after 5 s gives the value to pass: `guard(robot, rate_hz=100)`. A wrong value costs some clearance (#33).
-* Call it from the loop's thread only. `tag` is accepted and not used: no move is let through by its name.
-* A move that comes down slowly rests on the shell ([slow contact](#slow-contact)). `guard` restarts from the measured
+* `SafeShell` assumes a loop near 50 Hz, the daemon's own rate. If yours runs more than 10 % away from it, one warning
+  after 5 s gives the value to pass: `SafeShell(robot, rate_hz=100)`. A wrong value costs some clearance (#33).
+* Call it from the loop's thread only.
+* Without `body_yaw`, or with `None`, the body stays where it is, as with `robot.set_target`.
+* A move that comes down slowly rests on the shell ([slow contact](#slow-contact)). `SafeShell` restarts from the measured
   head pose, so a move that starts on the shell, like `waiting`, rests there only if the head is already near the
   move's first pose. From anywhere else, the jump to it is a fast approach, and the head is held clear until the move
   rises 6 mm off the shell.
@@ -104,7 +105,7 @@ press.
 
 * `adjust` judges the whole move: a slow move is followed down on every frame, and any other move is filtered as
   before. Its copy goes no deeper than the move.
-* Live (`guard`, `SafePoseFilter`, the daemon hook), the speed needs the last 60 ms of targets. After a restart
+* Live (`SafeShell`, `SafePoseFilter`, the daemon hook), the speed needs the last 60 ms of targets. After a restart
   without a measured pose, the first targets keep the margins. `play` has no measured pose: a move that starts on
   the shell starts at the margins and settles onto it within a few seconds. `play(adjust(move))` plays it as it is.
 * Target clearance has no such rule: it keeps its margin on every move.
@@ -129,7 +130,7 @@ safeshell-check dying1     # hits the model, exit 1
 
 ## CPU cost
 
-In an app that sends 60 targets a second, `guard` takes about **12 % of one core** of the robot's computer, which has
+In an app that sends 60 targets a second, `SafeShell` takes about **12 % of one core** of the robot's computer, which has
 four (Raspberry Pi CM4), or 3 % of the whole processor.
 
 Measured on 2026-12-24 with 0.1.0a4 on one Reachy Mini Wireless, daemon and camera running, in

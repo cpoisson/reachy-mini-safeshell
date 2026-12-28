@@ -23,7 +23,7 @@ flowchart LR
   subgraph app["Your code"]
     check["check(move)"]
     adjust["adjust(move)"]
-    guard["guard(mini)"]
+    live["SafeShell(mini)"]
     daemon["daemon hook"]
   end
   subgraph py["Python layer"]
@@ -40,7 +40,7 @@ flowchart LR
   end
   check --> report --> checker
   adjust --> api --> run
-  guard --> spf --> step
+  live --> spf --> step
   daemon --> dh --> hook --> step
 ```
 
@@ -272,7 +272,7 @@ This filter can use all the geometry profiles. The proposed fix of `check` and `
 
 ### Predictive clearance (`predictive.rs`, the default)
 
-`adjust` and `guard` use this filter by default. Its gate tests the motion that the robot **really** does, not only
+`adjust` and `SafeShell` use this filter by default. Its gate tests the motion that the robot **really** does, not only
 the target. The gate has three terms:
 
 1. **Target term**: the commanded head must be at a minimum of `head_target_mm` (3 mm) from the shell.
@@ -299,7 +299,7 @@ look-ahead. It finds the ticks where the target or the predicted poses fail, and
 It smooths the corrections (`smooth_envelope`). It does these steps three times. Then it applies the gate to each
 tick of the shaped move.
 
-**Causal mode** (`PredictiveFilter::step`, for `guard`, `SafePoseFilter` and the daemon hook): the filter gets one call for
+**Causal mode** (`PredictiveFilter::step`, for `SafeShell`, `SafePoseFilter` and the daemon hook): the filter gets one call for
 each control tick. It does not know the future. Read `step_inner` from top to bottom to see a full tick:
 
 1. **Steady shortcut**: if the request is the same as on the last tick and no correction waits, return the last
@@ -393,20 +393,21 @@ only. It does not use the tracking model. `safeshell-check` is the CLI of the sa
 `meta` agrees with the filter settings, and the content hash is correct (`_why_not_adjusted`). If not, `play` filters
 each frame and writes a warning.
 
-### `guard` and `SafePoseFilter` (`api.py`)
+### `SafeShell` and `SafePoseFilter` (`api.py`)
 
 `SafePoseFilter` is a thin wrapper around `_native.PredictiveFilter` in causal mode. `step(head, body_yaw)` returns the pose
 to send, or raises `NoSafeOutput`.
 
-Apps use `guard(mini)`. It wraps `mini.set_target` and adds these rules:
+Apps use `SafeShell(mini)`. It wraps `mini.set_target` and adds these rules:
 
-- SafeShell never causes an exception. If the filter cannot load, `guard` writes one log message and sends the
+- It never causes an exception. If the filter cannot load, `SafeShell` writes one log message and sends the
   targets without a filter.
-- If no tested output occurs for 0.5 s, `guard` starts the filter again from the **measured** head pose. This occurs
+- If no tested output occurs for 0.5 s, `SafeShell` starts the filter again from the **measured** head pose. This occurs
   on the first call, after a `goto_target` or after a latch. Thus the filter starts from the real position of the
   head, not from the request.
-- If no safe pose is available, `guard` sends the antennas only.
-- `guard` measures the loop rate. If the rate is more than 10 % different from `rate_hz`, it writes one warning.
+- If no safe pose is available, `SafeShell` sends the antennas only.
+- If `body_yaw` is `None`, the body stays at the yaw sent last, or at the measured yaw after a restart.
+- `SafeShell` measures the loop rate. If the rate is more than 10 % different from `rate_hz`, it writes one warning.
 
 ### The daemon hook (`daemon_hook.py` → `hook.rs`)
 
@@ -426,7 +427,7 @@ settings and writes the log summaries only.
 ```mermaid
 sequenceDiagram
   participant App as App loop (50 Hz)
-  participant G as guard
+  participant G as SafeShell
   participant S as SafePoseFilter
   participant P as PredictiveFilter
   participant M as mini
@@ -493,7 +494,7 @@ The tests have the same structure:
 | approach speed | The speed at which a predicted clearance decreases, in mm/s |
 | shaping | Corrections that the filter applies before a tick, so that the gate must stop the head less frequently |
 | cascade, stage 1 | Fast lower bounds. When a piece is far, they make the exact GJK/EPA query unnecessary |
-| full mode, causal mode | The filter knows the full move (`adjust`), or gets one tick at a time (`guard`, daemon) |
+| full mode, causal mode | The filter knows the full move (`adjust`), or gets one tick at a time (`SafeShell`, daemon) |
 | hold, latch | Send the last accepted output again. A latch holds after many failures, until a call to `unlatch` |
 | rim band, lip | The edge of the shell opening. The rods must stay off it |
 | v1, v2 | The old names of Target clearance and Predictive clearance. The collision study still uses them |

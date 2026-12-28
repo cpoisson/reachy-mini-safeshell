@@ -17,6 +17,7 @@ import hashlib
 import json
 import logging
 import time
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -452,9 +453,10 @@ class SafePoseFilter:
     __call__ = step
 
 
-class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
-    """Live targets through ``SafePoseFilter`` to ``robot.set_target``, for an app's control loop. Call
-    ``set_target`` from the loop's thread only; it returns the (head, body yaw) sent, or None when no head was sent.
+class SafeShell:
+    """Corrects live targets, one per tick, and sends them to ``robot.set_target``. For a recorded move, use
+    ``adjust``. Create it once, before the control loop, and call ``set_target`` from the loop's thread only; it
+    returns the (head, body yaw) sent, or None when no head was sent.
 
     Never raises for SafeShell (the robot's own errors do): if the filter cannot load, one error is logged,
     ``active`` is False and targets pass unfiltered. After 0.5 s without a checked pose (first call, a
@@ -462,7 +464,10 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
     safe pose, the antennas alone are sent. A hold or a missing output that lasts over 0.5 s is logged, every 5 s.
 
     ``rate_hz``: the loop's rate. The default is the daemon's own rate and suits loops near it; a loop more than 10 %
-    away gets one warning with the value to pass. ``tag`` is not used.
+    away gets one warning with the value to pass.
+
+    ``body_yaw=None``, the default, keeps the body where it is, as in the SDK: at the yaw sent last, or measured at a
+    restart.
 
     A slow contact rests on the shell (see ``SafePoseFilter``). As the filter restarts from the measured pose, a move
     that starts on the shell (``waiting``) rests there only if the head is measured near the move's first pose;
@@ -471,6 +476,7 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
 
     def __init__(self, robot, rate_hz: float = 50.0):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
+        self._yaw = 0.0  # the body yaw sent last, or measured at a restart
         self._rate, self._timing, self._t0, self._last, self._n = rate_hz, True, None, -1e9, 0
         try:
             self._f = SafePoseFilter(rate_hz=rate_hz)
@@ -498,10 +504,10 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
             rate, self._t0 = self._n / (now - self._t0), None
             if abs(rate / self._rate - 1.0) > 0.1:
                 self._timing = False
-                log.warning("safeshell: the loop runs at about %.0f Hz, not %g: pass rate_hz=%.0f to guard",
+                log.warning("safeshell: the loop runs at about %.0f Hz, not %g: pass rate_hz=%.0f to SafeShell",
                             rate, self._rate, rate)
 
-    def set_target(self, head, antennas=None, body_yaw: float = 0.0, tag: str | None = None):
+    def set_target(self, head, antennas=None, body_yaw: float | None = None):
         f, now = self._f, time.monotonic()
         if f is None:
             self.robot.set_target(head=head, antennas=antennas, body_yaw=body_yaw)
@@ -512,11 +518,13 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
                 pose, yaw = self.robot.get_current_head_pose(), float(self.robot.get_current_joint_positions()[0][0])
                 if f.latched: f._f.unlatch()  # the logged SafePoseFilter.unlatch would repeat every 0.5 s
                 f.reset(pose, yaw)
+                self._yaw = yaw
             except Exception as e:  # noqa: BLE001
                 self._warn(now, "no measured pose to restart from (%s)", e)
                 if not f.latched: f.reset()
+        if body_yaw is None: body_yaw = self._yaw
         try:
-            head, body_yaw = f.step(head, body_yaw, tag)
+            head, body_yaw = f.step(head, body_yaw)
         except Exception as e:  # noqa: BLE001 (NoSafeOutput, or a filter error)
             head, err = None, e
         if head is None or f.last.get("cls") in ("held", "fallback"):
@@ -529,8 +537,15 @@ class guard:  # noqa: N801 (used as a function: safeshell.guard(robot))
             if antennas is not None: self.robot.set_target(antennas=antennas)
             return None
         if not f.latched: self._ok = now
+        self._yaw = body_yaw
         self.robot.set_target(head=head, antennas=antennas, body_yaw=body_yaw)
         return head, body_yaw
+
+
+def guard(robot, rate_hz: float = 50.0) -> SafeShell:
+    """Deprecated: the former name of ``SafeShell``."""
+    warnings.warn("reachy_mini_safeshell.guard is now SafeShell", DeprecationWarning, stacklevel=2)
+    return SafeShell(robot, rate_hz)
 
 
 # ------------------------------------------------------------------------------------------- SDK helpers

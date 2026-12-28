@@ -1,4 +1,4 @@
-"""safeshell.guard: live targets through the filter to a robot, with a small fake robot and a fake clock."""
+"""SafeShell: live targets through the filter to a robot, with a small fake robot and a fake clock."""
 
 import logging
 import os
@@ -19,7 +19,7 @@ ANT = [0.1, -0.2]
 
 
 class Robot:
-    """The part of ReachyMini the guard uses. ``pose=None``: the measurement fails."""
+    """The part of ReachyMini SafeShell uses. ``pose=None``: the measurement fails."""
 
     def __init__(self, pose=None, yaw=0.0):
         self.pose, self.yaw, self.sent = pose, yaw, []
@@ -49,7 +49,7 @@ def pitch(rad):
 
 def test_ordinary_pose_unchanged_ramp_into_the_shell_changed(clock):
     r = Robot(np.eye(4))
-    g = safeshell.guard(r, 60.0)
+    g = safeshell.SafeShell(r, 60.0)
     assert g.active
     sent = g.set_target(np.eye(4), ANT, 0.0)
     assert np.allclose(sent[0], np.eye(4), atol=1e-9) and r.sent[-1] == (sent[0], ANT, sent[1])
@@ -64,7 +64,7 @@ def test_ordinary_pose_unchanged_ramp_into_the_shell_changed(clock):
 
 def test_seeds_from_the_measured_pose_first_and_after_a_gap(clock):
     r = Robot(pitch(0.3))
-    g = safeshell.guard(r, 60.0)
+    g = safeshell.SafeShell(r, 60.0)
     assert pose_delta(g.set_target(np.eye(4), ANT, 0.0)[0], pitch(0.3))[1] < np.radians(2)
     clock[0] += 1 / 60
     g.set_target(np.eye(4), ANT, 0.0)
@@ -74,7 +74,7 @@ def test_seeds_from_the_measured_pose_first_and_after_a_gap(clock):
 
 
 def test_no_safe_pose_sends_the_antennas_alone_and_logs_once(clock, caplog):
-    g = safeshell.guard(r := Robot(None), 60.0)
+    g = safeshell.SafeShell(r := Robot(None), 60.0)
     far = pose_from_xyzrpy(0.0, 0.0, 0.2, 0.0, 0.0, 0.0)  # out of reach, and nothing measured to seed from
     with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
         for _ in range(60):
@@ -86,7 +86,7 @@ def test_no_safe_pose_sends_the_antennas_alone_and_logs_once(clock, caplog):
 
 def test_latch_recovers_from_the_measured_pose(clock, caplog):
     r = Robot(np.eye(4))
-    g = safeshell.guard(r, 60.0)
+    g = safeshell.SafeShell(r, 60.0)
     g.set_target(np.eye(4), ANT, 0.0)
     nan = np.full((4, 4), np.nan)
     for _ in range(3):
@@ -107,7 +107,7 @@ def test_failing_load_passes_targets_through(monkeypatch, caplog):
 
     monkeypatch.setattr(api, "SafePoseFilter", broken)
     with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
-        g = safeshell.guard(r := Robot(np.eye(4)), 60.0)
+        g = safeshell.SafeShell(r := Robot(np.eye(4)), 60.0)
     assert not g.active and [x.levelname for x in caplog.records] == ["ERROR"]
     assert "NOT kept off the shell" in caplog.text
     bad = pose_from_xyzrpy(0.0, 0.0, -0.045, 0.0, 0.0, 0.6)
@@ -115,7 +115,7 @@ def test_failing_load_passes_targets_through(monkeypatch, caplog):
 
 
 def test_a_filter_error_does_not_reach_the_loop(clock, caplog):
-    g = safeshell.guard(r := Robot(np.eye(4)), 60.0)
+    g = safeshell.SafeShell(r := Robot(np.eye(4)), 60.0)
 
     def boom(*a, **kw):
         raise RuntimeError("boom")
@@ -130,7 +130,7 @@ def test_a_filter_error_does_not_reach_the_loop(clock, caplog):
 
 
 @pytest.mark.parametrize("name", ["cheerful1", "helpful1", "dying1"])
-def test_moves_through_the_guard_match_a_plain_filter(name, clock, caplog):
+def test_moves_through_safeshell_match_a_plain_filter(name, clock, caplog):
     try:
         tr = safeshell.load(name)
     except Exception:  # noqa: BLE001
@@ -139,12 +139,12 @@ def test_moves_through_the_guard_match_a_plain_filter(name, clock, caplog):
     plain = safeshell.SafePoseFilter(rate_hz=rate)
     plain.reset(tr.head[0], float(tr.body_yaw[0]))
     r = Robot(tr.head[0], float(tr.body_yaw[0]))
-    g = safeshell.guard(r, rate)
+    g = safeshell.SafeShell(r, rate)
     with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
         for k in range(len(tr)):
             clock[0] = 100.0 + float(tr.t[k])
             want = plain.step(tr.head[k], float(tr.body_yaw[k]), name)
-            got = g.set_target(tr.head[k], tr.antennas[k], float(tr.body_yaw[k]), name)
+            got = g.set_target(tr.head[k], tr.antennas[k], float(tr.body_yaw[k]))
             assert np.allclose(got[0], want[0]) and got[1] == pytest.approx(want[1]), k
             assert r.sent[-1][1] is tr.antennas[k]
     assert not caplog.records, caplog.text  # brief holds are not warned about
@@ -155,7 +155,7 @@ def test_moves_through_the_guard_match_a_plain_filter(name, clock, caplog):
     (48.0, dict(rate_hz=60.0), "rate_hz=48"),
 ])
 def test_one_warning_when_the_loop_runs_at_another_rate(rate, given, warned, clock, caplog):
-    g = safeshell.guard(Robot(np.eye(4)), **given)
+    g = safeshell.SafeShell(Robot(np.eye(4)), **given)
     with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
         for _ in range(int(12 * rate)):
             g.set_target(np.eye(4), ANT, 0.0)
@@ -164,7 +164,7 @@ def test_one_warning_when_the_loop_runs_at_another_rate(rate, given, warned, clo
 
 
 def test_pauses_are_not_counted_in_the_loop_rate(clock, caplog):
-    g = safeshell.guard(Robot(np.eye(4)))
+    g = safeshell.SafeShell(Robot(np.eye(4)))
     with caplog.at_level(logging.WARNING, logger="reachy_mini_safeshell"):
         for k in range(1500):
             g.set_target(np.eye(4), ANT, 0.0)
@@ -173,7 +173,7 @@ def test_pauses_are_not_counted_in_the_loop_rate(clock, caplog):
 
 
 @pytest.mark.parametrize("name", ["waiting", "mini-deep-sleep", "toc-toc-toc"])
-def test_resting_moves_through_the_guard_as_with_their_names(name, clock):
+def test_resting_moves_through_safeshell_as_with_their_names(name, clock):
     """#44: the robot measured at the move's start, Pollen's resting moves rest on the shell live as main sent them with
     their names as tags. Measured elsewhere, the jump to the start is a fast approach: held at the margins for
     2 s, then let down gently (a resting move played right after another one)."""
@@ -186,7 +186,7 @@ def test_resting_moves_through_the_guard_as_with_their_names(name, clock):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "slow_contact_baseline.json")) as fh:
         want = np.asarray(json.load(fh)["moves"][name]["live"]["xyz"])
     for start, rests in ((tr.head[0], True), (np.eye(4), False)):
-        g = safeshell.guard(Robot(start, float(tr.body_yaw[0])))
+        g = safeshell.SafeShell(Robot(start, float(tr.body_yaw[0])))
         sent, gaps = [], []
         for k in range(len(tr)):
             clock[0] = 100.0 + float(tr.t[k])
@@ -210,7 +210,7 @@ def test_the_head_leaves_the_shell_after_waiting(seconds, clock):
         tr = safeshell.load("waiting")
     except Exception:  # noqa: BLE001
         pytest.skip("emotions dataset not available")
-    g = safeshell.guard(Robot(tr.head[0], float(tr.body_yaw[0])))
+    g = safeshell.SafeShell(Robot(tr.head[0], float(tr.body_yaw[0])))
     n = int(seconds * 50)
     ease = [min(1.0, k / n) for k in range(1, n + 26)]
     ease = [x ** 3 * (10 - 15 * x + 6 * x * x) for x in ease]
@@ -229,7 +229,7 @@ def test_headbanger_combo_stays_fluid_live(clock):
         tr = safeshell.load("headbanger_combo")
     except Exception:  # noqa: BLE001
         pytest.skip("dances library not available")
-    g = safeshell.guard(Robot(tr.head[0], float(tr.body_yaw[0])))
+    g = safeshell.SafeShell(Robot(tr.head[0], float(tr.body_yaw[0])))
     held, off = 0, []
     for k in range(len(tr)):
         clock[0] = 100.0 + float(tr.t[k])
@@ -237,3 +237,23 @@ def test_headbanger_combo_stays_fluid_live(clock):
         held += g._f.last["cls"] == "held"
         off.append(np.linalg.norm(out[:3, 3] - tr.head[k][:3, 3]) * 1e3)
     assert held <= 3 and max(off) < 22, (held, max(off))  # 75 and 36 mm before
+
+
+def test_no_body_yaw_keeps_the_body_where_it_is(clock):
+    """#85: None raised in the filter, and the head was not sent."""
+    g = safeshell.SafeShell(r := Robot(np.eye(4), yaw=0.2))
+    assert g.set_target(np.eye(4), ANT, None)[1] == pytest.approx(0.2)  # measured at the start
+    clock[0] += 0.02
+    assert g.set_target(np.eye(4), ANT, 0.21)[1] == pytest.approx(0.21)
+    clock[0] += 0.02
+    assert g.set_target(np.eye(4), ANT)[1] == pytest.approx(0.21)  # sent last, not measured
+    clock[0] += 0.6  # a goto_target turned the body
+    r.yaw = -0.3
+    assert g.set_target(np.eye(4), ANT)[1] == pytest.approx(-0.3)
+    assert all(head is not None and yaw is not None for head, _, yaw in r.sent)
+
+
+def test_guard_is_a_deprecated_name(clock):
+    with pytest.warns(DeprecationWarning, match="SafeShell") as record:
+        g = safeshell.guard(Robot(np.eye(4)), rate_hz=60.0)
+    assert isinstance(g, safeshell.SafeShell) and g._rate == 60.0 and record[0].filename == __file__

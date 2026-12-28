@@ -1,5 +1,10 @@
 # Log
 
+## 2026-12-28
+
+- `guard` is now `SafeShell`, and no `body_yaw` keeps the body where it is: README, integration.md, architecture.md,
+  development.md (#86, #85).
+
 ## 2026-12-24
 
 - README: the install command no longer has `--pre` (#82).
