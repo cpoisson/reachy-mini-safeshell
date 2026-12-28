@@ -2417,7 +2417,7 @@ impl PredictiveFilter {
     fn rods_clear_to_neutral(&mut self, tr: &M4) -> bool {
         (0..=8).all(|i| {
             let t = interpolate(&NEUTRAL, tr, i as f64 / 8.0);
-            self.ik6(&t).and_then(|q| self.rod_centres(&t, Some(q))).is_some_and(|c| npmin(c.into_iter()) >= WAY_OUT_CLEAR_MM)
+            self.ik6(&t).and_then(|q| self.rod_centres(&t, Some(q))).is_some_and(|c| npmin(c) >= WAY_OUT_CLEAR_MM)
         })
     }
 
