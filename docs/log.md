@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 
+- architecture.md: the way out of a hold, and its class `leaving` (#49).
 - Python 3.11 is supported: README, development.md, note in decision 0001, CHANGELOG (#90).
 - CHANGELOG: the forward kinematics of a clamped request starts in the body frame (#88).
 - `guard` is now `SafeShell`, and no `body_yaw` keeps the body where it is: README, integration.md, architecture.md,
