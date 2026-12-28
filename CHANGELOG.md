@@ -12,6 +12,8 @@
 
 **Fixed**
 
+- Live, the head no longer stays held for good when the target is clear (#49). Near the rods, it leaves slowly after
+  0.2 s, with the new class `leaving` in `last["cls"]`. Inside a margin, a rounding error refused every step out.
 - The head no longer jumps while the body is turned (#88). For a request beyond the joint limits, the filter could take
   another assembly of the platform and send, for one tick, a pose turned by up to 170°. `adjust` had the same fault:
   its copies of a few moves change (`go_away1`, `reprimand2`).

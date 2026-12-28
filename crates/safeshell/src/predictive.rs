@@ -684,6 +684,9 @@ pub struct CausalState {
     calm: usize, // ticks since the last fast window
     near: bool,
     req_gap: Option<f64>,
+    /// ticks held in a row, and the rod floor of the way out under way (#49)
+    held: usize,
+    way_out: Option<f64>,
 }
 
 pub struct PredictiveFilter {
@@ -1056,6 +1059,15 @@ fn slow_sample(cfg: &PredictiveConfig, g: &[f64], k: usize) -> bool {
 pub fn slow_contact(cfg: &PredictiveConfig, gaps: &[f64]) -> bool {
     gaps.iter().any(|g| *g < cfg.head_target_mm) && (0..gaps.len()).all(|k| slow_sample(cfg, gaps, k))
 }
+
+/// The way out of a hold near the rods (#49): after this time held, at these speeds, letting the predicted rod distance
+/// go this much lower. The distance to the rim has bumps of 0.1 to 0.2 mm, and the gate refuses any step over one.
+const WAY_OUT_AFTER_S: f64 = 0.2;
+const WAY_OUT_MM_S: f64 = 50.0;
+const WAY_OUT_DEG_S: f64 = 50.0;
+const WAY_OUT_DIP_MM: f64 = 0.3;
+/// Rod distance [mm] that a request keeps, itself and on the straight way to neutral, for the head to leave a hold.
+const WAY_OUT_CLEAR_MM: f64 = 3.0;
 
 const NEUTRAL: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
 
@@ -2221,11 +2233,11 @@ impl PredictiveFilter {
         }
         let m = cfg.seg_max_samples.min(2usize.max((dd / cfg.seg_step_mm).ceil() as usize));
         let tol = if floor < 0.0 { cfg.floor_tol_mm } else { 0.0 };
-        let target = cfg.head_target_mm;
+        // compared as a distance: a bound can be exactly `need`, and `need - target` rounds below the floor (#49)
+        let need = cfg.head_target_mm + floor - tol;
         for i in 1..m {
             let ti = interpolate(&prev.t, &cand.t, i as f64 / m as f64);
-            let s = self.contact_or_bound(&ti, target + floor - tol)?.signed_mm - target;
-            if s < floor - tol {
+            if self.contact_or_bound(&ti, need)?.signed_mm < need {
                 return Ok(false);
             }
         }
@@ -2247,7 +2259,8 @@ impl PredictiveFilter {
     /// The per-tick gate (reference _tick). In the causal mode the projection gets part of the remaining
     /// budget, the bisection the rest; out of budget, the best accepted candidate or the last output is kept.
     /// `rh`: the request's head gap (`contact_or_bound(tr, report_mm())`, exact below the slow-contact band).
-    fn tick(&mut self, prev: &Ev, td: &M4, hist: &[Q6], allowed: bool, caps: &Caps, rh: f64) -> R<(Ev, &'static str)> {
+    #[allow(clippy::too_many_arguments)]
+    fn tick(&mut self, prev: &Ev, td: &M4, tr: &M4, hist: &[Q6], allowed: bool, caps: &Caps, rh: f64) -> R<(Ev, &'static str)> {
         let td = if self.fast && !allowed { &self.reachable(td) } else { td };
         let (mut tc, limited) = self.rate_limit(&prev.t, td, caps);
         if self.fast && !allowed {
@@ -2267,6 +2280,17 @@ impl PredictiveFilter {
             };
         }
         let floor = if self.fast { Floor::per_check(prev, self.cfg.head_target_mm) } else { Floor::single(prev) };
+        if self.fast && (self.cs.way_out.is_some() || self.cs.held > 0) {
+            match self.way_out(prev, tr, rh, hist, caps) {
+                Ok(Some(e)) => return Ok((e, "leaving")),
+                Ok(None) => {}
+                Err(Abort::Budget) => {
+                    self.budget_hit = true;
+                    return Ok((*prev, "held"));
+                }
+                Err(e) => return Err(e),
+            }
+        }
         if self.fast {
             // one full evaluation: the gate's decision, and the binding constraint for the slide when it fails
             let ev = match self.evaluate(&tc, Some(hist), false) {
@@ -2386,6 +2410,41 @@ impl PredictiveFilter {
             }
         }
         interpolate(&NEUTRAL, t, lo)
+    }
+
+    /// Whether the rods are clear at the request and on the straight way from it to neutral: a request on the other
+    /// side of the rim, or against it, is not.
+    fn rods_clear_to_neutral(&mut self, tr: &M4) -> bool {
+        (0..=8).all(|i| {
+            let t = interpolate(&NEUTRAL, tr, i as f64 / 8.0);
+            self.ik6(&t).and_then(|q| self.rod_centres(&t, Some(q))).is_some_and(|c| npmin(c.into_iter()) >= WAY_OUT_CLEAR_MM)
+        })
+    }
+
+    /// Held near the rods although the request is clear (#49): a slow step toward neutral, which may lower the predicted
+    /// rod distance by `WAY_OUT_DIP_MM` below its value at the start of the way out, no more. The head keeps its floors.
+    /// None: not in this case, or the step is refused.
+    fn way_out(&mut self, prev: &Ev, tr: &M4, rh: f64, hist: &[Q6], caps: &Caps) -> R<Option<Ev>> {
+        let after = self.ticks_of(WAY_OUT_AFTER_S) as usize;
+        let rods_hold = prev.pred_rod < WAY_OUT_DIP_MM && prev.pred_rod < prev.pred_head;
+        if !rods_hold || (self.cs.way_out.is_none() && self.cs.held < after) || !(rh >= self.cfg.head_target_mm) || !self.rods_clear_to_neutral(tr) {
+            self.cs.way_out = None;
+            return Ok(None);
+        }
+        let start = *self.cs.way_out.get_or_insert(pymin(prev.pred_rod, 0.0));
+        let mut floor = Floor::per_check(prev, self.cfg.head_target_mm);
+        floor.rod = start - WAY_OUT_DIP_MM;
+        let (dl, da) = pose_delta(&prev.t, &NEUTRAL);
+        let dt = self.dt();
+        let whole = pymax(dl * 1e3 / (WAY_OUT_MM_S * dt), da.to_degrees() / (WAY_OUT_DEG_S * dt));
+        for part in [1.0, 0.5, 0.25] {
+            let t = interpolate(&prev.t, &NEUTRAL, pymin(part / whole, 1.0));
+            let (t, _) = self.rate_limit(&prev.t, &t, caps);
+            if let Some(e) = self.gate_ok(&t, hist, prev, floor)? {
+                return Ok(Some(e));
+            }
+        }
+        Ok(None)
     }
 
     fn tick_fast_slide(&mut self, prev: &Ev, tc: &M4, ev: Option<Ev>, hist: &[Q6], caps: &Caps, floor: Floor) -> R<(Ev, &'static str)> {
@@ -2857,7 +2916,7 @@ impl PredictiveFilter {
                 }
                 Some((p, pby)) => {
                     let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, pby), by };
-                    self.tick(&p, &td, &hist, allowed, &caps, gaps[k])?
+                    self.tick(&p, &td, &td, &hist, allowed, &caps, gaps[k])?
                 }
             };
             hist.remove(0);
@@ -3384,7 +3443,7 @@ impl PredictiveFilter {
             (Some(p), false) => {
                 let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, self.cs.prev_by), by };
                 let hist = self.cs.hist.clone();
-                self.tick(&p, &td, &hist, allowed, &caps, rh)?
+                self.tick(&p, &td, &tr, &hist, allowed, &caps, rh)?
             }
             _ => {
                 let (mut acc, mut h) = self.first(&td, &tr, allowed)?;
@@ -3436,6 +3495,7 @@ impl PredictiveFilter {
             (true, true, Some((_, sent))) => (self.cs.prev_by, sent),
             _ => (by, by_send),
         };
+        self.cs.held = if cls == "held" { self.cs.held + 1 } else { 0 };
         self.cs.hist.remove(0);
         self.cs.hist.push(acc.q);
         if let Some(c0) = acc.rod_c0 {

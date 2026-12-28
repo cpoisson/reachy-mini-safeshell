@@ -312,10 +312,15 @@ each control tick. It does not know the future. Read `step_inner` from top to bo
 5. **Gate** (`tick`): apply the rate limit to the shaped target and test it one time. If it fails, move it along the
    constraint with the lowest slack: the target, the worst predicted head pose or the worst rod pose. If this fails,
    do a bisection between the last output and the target. If this also fails, hold.
+   **Way out** (`way_out`): the distance from a rod to the rim has small bumps, and the gate does not let a rod that is
+   in its margin go nearer. Thus the head could stay held although the request is clear. After 0.2 s of hold near the
+   rods, the filter moves the head slowly toward neutral. The predicted rod distance can decrease by 0.3 mm in total.
+   The filter does this only if the rods are clear at the request and on the straight way from there to neutral. Thus
+   it cannot move a rod through the rim.
 6. **Records**: add the accepted joints to the tracking history and record the tick.
 
 The class of the output tells you which step gave it: `ordinary`, `shaped`, `projected`, `bisected`, `held`,
-`allowed` (slow contact) or `fallback` (a failure).
+`allowed` (slow contact), `leaving` (the way out of a hold) or `fallback` (a failure).
 
 ### Fail-safe procedure
 
