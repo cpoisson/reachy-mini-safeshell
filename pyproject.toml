@@ -9,12 +9,13 @@ description = "Community project, not affiliated with or endorsed by Pollen Robo
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "THIRD_PARTY_LICENSES.md"]
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 keywords = ["reachy-mini", "robotics", "collision", "safety"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Rust",
