@@ -253,7 +253,9 @@ impl Kin {
     }
 
     fn fk_iter(&mut self, joints: &[f64; 7], seed: &M4, iters: usize) -> Option<M4> {
-        let mut p = *seed;
+        // the solver works in the body frame and turns its result by the body yaw at the end: a seed in the world frame
+        // is off by that yaw, and the solver can then end on another assembly of the platform (#88)
+        let mut p = world_to_body(seed, joints[0]);
         p[2][3] += self.p.head_z_offset;
         let k = &mut self.k;
         catch_unwind(AssertUnwindSafe(|| {
