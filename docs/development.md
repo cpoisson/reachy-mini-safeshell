@@ -1,13 +1,13 @@
 # Development
 
-For contributors. Create and activate a Python 3.12+ virtual environment, with a Rust toolchain installed. The commands below build the extension and run the test suites.
+For contributors. Create and activate a Python 3.11+ virtual environment, with a Rust toolchain installed. The commands below build the extension and run the test suites.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
 | `crates/safeshell/` | The product: the Rust library (geometry, kinematics, tracking model, Predictive and Target clearance, checker, daemon-hook logic), usable without Python. `data/` holds the shipped parameter file and tracking model |
-| `crates/safeshell-py/` | The PyO3 bindings: the extension module `reachy_mini_safeshell._native` (abi3, Python >= 3.12) |
+| `crates/safeshell-py/` | The PyO3 bindings: the extension module `reachy_mini_safeshell._native` (abi3, Python >= 3.11) |
 | `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `adjust`, `SafeShell`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) |
 | `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |
 | `crates/safeshell/tests/` | Rust tests; `data/golden_predictive.json` holds the reference's golden vectors |
@@ -16,7 +16,7 @@ For contributors. Create and activate a Python 3.12+ virtual environment, with a
 ## Tests
 
 Run these before pushing: on a pull request, CI only runs them once more on Linux with Python 3.12, and only when it is
-not a draft. All platforms are tested by hand, with `wheels.yml`, before a release.
+not a draft. Python 3.11, 3.12 and 3.13 are tested by hand (`tests.yml`), and all platforms with `wheels.yml`, before a release.
 
 ```sh
 uvx ruff@0.11.6 check .

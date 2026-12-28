@@ -14,7 +14,7 @@ Install from [PyPI](https://pypi.org/project/reachy-mini-safeshell/). The curren
 pip install reachy-mini-safeshell
 ```
 
-Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0.
+Requires Python 3.11+ and `reachy_mini` 1.15.1 or 1.16.0.
 
 ## Use in your app
 

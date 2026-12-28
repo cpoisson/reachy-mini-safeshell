@@ -4,6 +4,9 @@
 
 **Changed**
 
+- The package supports Python 3.11 (#90). The wheel is built for 3.11 (`abi3-py311`) and works on newer versions.
+  `requires-python` is now `>=3.11`. `tests.yml` tests 3.11, 3.12 and 3.13 when run by hand, and `wheels.yml` smoke-tests the
+  wheel on all three.
 - `guard` is now the class `SafeShell`: `safe = SafeShell(mini)` (#86). `guard` still works, with a
   `DeprecationWarning`.
 - `set_target` no longer has the argument `tag`, which was not used (#86).

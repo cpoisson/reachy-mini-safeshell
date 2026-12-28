@@ -49,3 +49,7 @@ only. The owner decided (issue #3) that the runtime is Rust only, in one distrib
 * Targets can be saturated at the joint limits before the tracking model (`saturate_targets`, as the model was
   fitted). It is off by default: the reference filter, validated on the robot, does not saturate, and with it on
   the full mode's output of dance2 reads a predicted head contact (-0.12 mm) the reference's does not.
+
+## Note (2026-12-28)
+
+The wheels now support Python 3.11 (abi3, Python >= 3.11), because `reachy_mini` supports it and nothing in the code needs 3.12 (#90).
