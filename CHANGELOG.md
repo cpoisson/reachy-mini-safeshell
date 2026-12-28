@@ -12,6 +12,9 @@
 
 **Fixed**
 
+- The head no longer jumps while the body is turned (#88). For a request beyond the joint limits, the filter could take
+  another assembly of the platform and send, for one tick, a pose turned by up to 170°. `adjust` had the same fault:
+  its copies of a few moves change (`go_away1`, `reprimand2`).
 - `set_target` with `body_yaw=None` sends the head. Before, it sent the antennas only (#85).
 
 ## 0.1.0a4 (2026-12-24)
