@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- `guard` is now the class `SafeShell`: `safe = SafeShell(mini)` (#86). `guard` still works, with a
+  `DeprecationWarning`.
+- `set_target` no longer has the argument `tag`, which was not used (#86).
+- Without `body_yaw`, `set_target` keeps the body where it is, as the SDK does. Before, it turned the body to the
+  front: pass `0.0` for that (#85).
+
+**Fixed**
+
+- `set_target` with `body_yaw=None` sends the head. Before, it sent the antennas only (#85).
+
 ## 0.1.0a4 (2026-12-24)
 
 A pre-release. The filters have their public names in the code, and one bug is fixed. The filters' settings and results

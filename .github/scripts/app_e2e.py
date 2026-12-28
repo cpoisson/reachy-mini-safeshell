@@ -4,7 +4,7 @@
 
 Starts Pollen's daemon in mockup-sim mode (no physics, no MuJoCo) on a free localhost port, refuses to send any
 target unless that daemon reports the mockup backend under this test's own robot name, then runs a small app over
-the real SDK client: ``adjust("dying1")`` and ``play``; live targets through ``guard(mini)`` at 50 Hz,
+the real SDK client: ``adjust("dying1")`` and ``play``; live targets through ``SafeShell(mini)`` at 50 Hz,
 some well inside the shell; a ``goto_target``; live targets again. It samples what the daemon holds as targets and
 reports as measured, and checks them. Run it from a directory outside the repository so the installed package is
 imported. Exit 0: all checks passed; 1: a check failed; 2: the setup failed.
@@ -222,7 +222,7 @@ def antennas(t):
 
 
 def run_live(g, script, seconds):
-    """The app's 50 Hz loop: one guard.set_target per tick. Returns the ticks."""
+    """The app's 50 Hz loop: one SafeShell.set_target per tick. Returns the ticks."""
     ticks, n = [], int(round(seconds * RATE_HZ))
     t0 = time.monotonic()
     for k in range(n):
@@ -375,14 +375,14 @@ def main() -> int:
             if mini.client.host not in ("localhost", "127.0.0.1") or mini.connection_mode != "localhost_only":
                 setup_error(f"the client is not on localhost: {mini.client.host} {mini.connection_mode}")
             require_mockup(mini.client.get_status(timeout=5.0), "daemon status (SDK client)")
-            # count the guard's restarts from the measured pose: it reads the measured pose only to restart
+            # count SafeShell's restarts from the measured pose: it reads the measured pose only to restart
             reads = []
             orig_pose = mini.get_current_head_pose
             mini.get_current_head_pose = lambda: (reads.append(time.monotonic()), orig_pose())[1]
 
             sampler.start()
-            g = safeshell.guard(mini)  # once, before the loop
-            expect(g.active, "guard is active (SafeShell loaded)")
+            g = safeshell.SafeShell(mini)  # once, before the loop
+            expect(g.active, "SafeShell is active")
 
             mini.goto_target(head=tr.head[0], antennas=tr.antennas[0] if tr.antennas else None, duration=1.0,
                              body_yaw=float(tr.body_yaw[0]))
@@ -434,7 +434,7 @@ def main() -> int:
     rod_predicted("play, adjusted copy", rodf, tr.head, tr.body_yaw)
 
     for name, ticks in (("live1", ticks1), ("live2", ticks2)):
-        print(f"\nguard, {name}")
+        print(f"\nSafeShell, {name}")
         heads_in = [k["head"] for k in ticks]
         v_in = safeshell.check(traj(f"{name} input", heads_in, [k["by"] for k in ticks]))
         expect(v_in.plain_verdict == "hits the model",
@@ -442,10 +442,10 @@ def main() -> int:
         cl = np.asarray(ck.resolve(np.ascontiguousarray(heads_in, float), [float(k["by"]) for k in ticks])[0])
         hit = [k for k, c in zip(ticks, cl) if c < 0]
         changed = [k for k in hit if k["sent"] is None or not same(k["sent"][0], k["head"])]
-        expect(hit and len(changed) == len(hit), f"guard changed every input that hits ({len(changed)}/{len(hit)})")
+        expect(hit and len(changed) == len(hit), f"SafeShell changed every input that hits ({len(changed)}/{len(hit)})")
         sent = [k for k in ticks if k["sent"] is not None]
         expect(len(sent) >= 0.9 * len(ticks), f"a head was sent on {len(sent)}/{len(ticks)} ticks")
-        head_check(f"{name}, sent by guard", [k["sent"][0] for k in sent], [k["sent"][1] for k in sent])
+        head_check(f"{name}, sent by SafeShell", [k["sent"][0] for k in sent], [k["sent"][1] for k in sent])
 
         w = sampler.window(*marks[name])
         rec = received([d for _, d in w])
@@ -453,7 +453,7 @@ def main() -> int:
         echo(name, w)
         rec_live = [r for r in rec if any(np.array_equal(r[0], k["sent"][0]) for k in sent)]
         expect(len(rec_live) >= 0.5 * len(sent),
-               f"the daemon received the guard's poses ({len(rec_live)} distinct seen of {len(sent)} sent)")
+               f"the daemon received SafeShell's poses ({len(rec_live)} distinct seen of {len(sent)} sent)")
         bad = [r for r in rec if any(same(r[0], k["head"]) for k in hit)]
         expect(not bad, f"no unadjusted pose that hits reached the daemon ({len(bad)})")
         head_check(f"{name}, received targets", [h for h, _, _ in rec_live], [by or 0.0 for _, by, _ in rec_live])
@@ -468,7 +468,7 @@ def main() -> int:
             last = k["sent"] or last
             if last is not None:
                 held.append(last)
-        rod_predicted(f"{name}, sent by guard", rodf, [h for h, _ in held], [by for _, by in held])
+        rod_predicted(f"{name}, sent by SafeShell", rodf, [h for h, _ in held], [by for _, by in held])
 
         # ordinary targets pass unchanged once the output has caught up with them (after a restart from the measured
         # pose or a return from the shell, the filter limits the speed): the last second of each ordinary stretch
@@ -491,16 +491,16 @@ def main() -> int:
         dt = np.diff([k["t"] for k in ticks]) * 1e3
         calls = np.asarray([k["call_s"] for k in ticks]) * 1e3
         print(f"  timing: period {dt.mean():.2f} ms mean, p95 {np.percentile(dt, 95):.2f}, max {dt.max():.2f}; "
-              f"guard.set_target {np.median(calls):.2f} ms median, p95 {np.percentile(calls, 95):.2f}, "
+              f"SafeShell.set_target {np.median(calls):.2f} ms median, p95 {np.percentile(calls, 95):.2f}, "
               f"max {calls.max():.2f}")
         expect(dt.mean() < 2 * DT * 1e3, f"the loop ran at {1e3 / dt.mean():.1f} Hz (fails only below 25 Hz)")
 
     print("\nrestart from the measured pose")
     expect(len(reads) == 2 and marks["live1"][0] <= reads[0] <= marks["live1"][1]
            and marks["live2"][0] <= reads[1] <= marks["live2"][1],
-           f"guard read the measured pose once at the start of each live phase ({len(reads)} reads)")
+           f"SafeShell read the measured pose once at the start of each live phase ({len(reads)} reads)")
     first = ticks2[0]["sent"]
-    if expect(first is not None, "after the goto, guard sent a head on the first tick (target inside the shell)"):
+    if expect(first is not None, "after the goto, SafeShell sent a head on the first tick (target inside the shell)"):
         d_mm = 1e3 * float(np.linalg.norm(first[0][:3, 3] - measured_c[:3, 3]))
         d_in = 1e3 * float(np.linalg.norm(first[0][:3, 3] - ticks2[0]["head"][:3, 3]))
         expect(d_mm < d_in, f"it starts from the measured pose ({d_mm:.1f} mm from it, {d_in:.1f} mm from the target)")

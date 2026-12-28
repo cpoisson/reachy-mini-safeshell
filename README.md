@@ -19,14 +19,14 @@ Requires Python 3.12+ and `reachy_mini` 1.15.1 or 1.16.0.
 ## Use in your app
 
 ```python
-import reachy_mini_safeshell as ss
+from reachy_mini_safeshell import SafeShell, adjust, check, play, to_dataset
 
 # Check a library move (first run downloads the library).
-print(ss.check("headbanger_combo").report)
-traj = ss.adjust("headbanger_combo")  # Correct the move without changing its timing.
-ss.to_dataset(traj, "headbanger_combo-safe.json")  # Export, or use ss.play(traj, mini).
+print(check("headbanger_combo").report)
+traj = adjust("headbanger_combo")  # Correct the move without changing its timing.
+to_dataset(traj, "headbanger_combo-safe.json")  # Export, or play(traj, mini).
 
-safe = ss.guard(mini)                 # Live targets: create once, before the control loop,
+safe = SafeShell(mini)                # Live targets: create once, before the control loop,
 sent = safe.set_target(head, antennas, body_yaw)  # then call instead of mini.set_target.
 ```
 
@@ -52,7 +52,7 @@ after, and which motions SafeShell does not cover. Do not move the robot: I will
 
 SafeShell reduces contact risk; it doesn't cover offsets the daemon adds after your app sends a target. It was tried on one robot, where slight touches remain on some moves: the margins favour expressive motion.
 
-In an app at 60 Hz, `guard` takes about 12 % of one of the robot's four processor cores ([measurements](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#cpu-cost)).
+In an app at 60 Hz, filtering live targets takes about 12 % of one of the robot's four processor cores ([measurements](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#cpu-cost)).
 
 A move may rest its head on the shell if it gets there slowly: once within 6 mm of the shell, the head never moves toward it faster than 20 mm/s. Pollen's `waiting` and `mini-deep-sleep` do that. A faster move is kept clear. SafeShell judges speed, not force: it does not limit how hard a slow move presses on the shell. See [slow contact](https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md#slow-contact).
 
