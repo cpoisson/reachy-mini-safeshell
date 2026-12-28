@@ -1,7 +1,7 @@
-# Wheels and sdist of reachy-mini-safeshell (Rust extension, abi3 >= 3.12), smoke tests of the installed package (and of the package built from the sdist) on
-# Linux, macOS and Windows with Python 3.12 and 3.13, and manual publishing.
+# Wheels and sdist of reachy-mini-safeshell (Rust extension, abi3 >= 3.11), smoke tests of the installed package (and of the package built from the sdist) on
+# Linux, macOS and Windows with Python 3.11, 3.12 and 3.13, and manual publishing.
 #
-# Started by hand only, before a release or on a branch that needs it: 20 jobs on four platforms.
+# Started by hand only, before a release or on a branch that needs it: 26 jobs on four platforms.
 #
 # Publishing runs only on a manual trigger on a version tag (v*) whose commit is on main, through PyPI trusted
 # publishing (OIDC, no token). Register the trusted publisher first (docs/publishing.md):
@@ -121,7 +121,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2022]
-        python: ["3.12", "3.13"]
+        python: ["3.11", "3.12", "3.13"]
     env:
       PYTHONUTF8: "1"
     steps:

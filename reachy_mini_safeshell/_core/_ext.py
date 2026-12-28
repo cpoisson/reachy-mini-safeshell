@@ -5,7 +5,7 @@ Importing this module raises ImportError with the supported platforms when the e
 
 import platform
 
-SUPPORTED = ("Linux x86_64 and aarch64 (manylinux 2.28), macOS arm64 and Windows x86_64, CPython 3.12 or newer "
+SUPPORTED = ("Linux x86_64 and aarch64 (manylinux 2.28), macOS arm64 and Windows x86_64, CPython 3.11 or newer "
              "(abi3 wheels)")
 
 try:

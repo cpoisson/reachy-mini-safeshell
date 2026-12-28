@@ -1,5 +1,5 @@
 # Lint, the Rust tests (cargo) and the Python tests (pytest, on the built extension), in one job.
-# On a pull request marked ready: Linux, Python 3.12. By hand, or called by wheels.yml: Python 3.12 and 3.13.
+# On a pull request marked ready: Linux, Python 3.12. By hand, or called by wheels.yml: Python 3.11, 3.12 and 3.13.
 # A draft, a docs change and a merge run nothing.
 name: tests
 
@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.12"]' || '["3.12", "3.13"]') }}
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.12"]' || '["3.11", "3.12", "3.13"]') }}
     env:
       PYTHONUTF8: "1"
     steps:
