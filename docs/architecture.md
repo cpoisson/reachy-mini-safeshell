@@ -286,8 +286,11 @@ the target. The gate has three terms:
 
 The **slack** of a candidate is the smallest of the three terms (`gate_slack`). The gate accepts a slack of 0 or
 more. If the last output was already in the margins, the gate also accepts a slack that is not worse than before
-(`Floor`). Thus the filter can always move the head out. An unknown prediction has a slack of −∞. The gate never
-accepts it.
+(`Floor`).
+
+**Unknown prediction.** For some poses with a strong tilt, the tracking model gives joints that the platform cannot have. The
+prediction then has no solution. It is not clear, and it is not a depth: its terms and its slack are NaN, and the output
+has the flag `unknown_prediction`. The gate never accepts such a candidate and never uses it as a floor.
 
 In full mode, the gate uses one floor for the three terms. In causal mode, each term has its own floor. Thus, in
 causal mode, a rod that is already in its margin cannot let the head go into the head margin.
@@ -317,10 +320,22 @@ each control tick. It does not know the future. Read `step_inner` from top to bo
    rods, the filter moves the head slowly toward neutral. The predicted rod distance can decrease by 0.3 mm in total.
    The filter does this only if the rods are clear at the request and on the straight way from there to neutral. Thus
    it cannot move a rod through the rim.
+   **Unknown prediction** (`hold_unknown`): a slow contact makes no prediction, and a measured pose can be anywhere. Thus
+   the last output can have an unknown prediction. Then the gate cannot accept a candidate, and a hold is not checked
+   either. If the prediction is known for the robot at rest on this pose, the filter holds: the motion that caused the unknown
+   state ends. If not, the filter moves the head toward neutral at the speed of the way out or less, until the prediction is known. It
+   tests the commanded pose of each step, not the predicted one: the joints must be in their limits, and the head gap and the
+   rod distance must not decrease. Above 3 mm, they can decrease to 3 mm. The tolerance is 0.05 mm for the full motion, not
+   for each step. If a step fails this test, the filter holds.
 6. **Records**: add the accepted joints to the tracking history and record the tick.
 
 The class of the output tells you which step gave it: `ordinary`, `shaped`, `projected`, `bisected`, `held`,
-`allowed` (slow contact), `leaving` (the way out of a hold) or `fallback` (a failure).
+`allowed` (slow contact), `leaving` (the way out of a hold or of an unknown prediction) or `fallback` (a failure).
+
+When the head stays in place for 0.5 s and is not at the request, `hold` gives the reason (`why_held`). The filter calculates if
+the head could rest on the request. If not, the reason is `request_unsafe`. If yes, it is `blocked`: the search is local, and it
+found no way. After a `blocked` hold in a predicted margin, the gate ignores differences of 0.000001 mm until the head is out: a
+rounding error could refuse each step out.
 
 ### Fail-safe procedure
 

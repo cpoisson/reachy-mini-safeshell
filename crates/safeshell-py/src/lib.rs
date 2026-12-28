@@ -202,6 +202,7 @@ fn predictive_tick_dict<'py>(py: Python<'py>, t: &PredictiveTick) -> PyResult<Bo
     d.set_item("queries", t.queries)?;
     d.set_item("flags", flag::names(t.flags))?;
     d.set_item("error", t.error.clone())?;
+    d.set_item("hold", t.hold)?;
     Ok(d)
 }
 

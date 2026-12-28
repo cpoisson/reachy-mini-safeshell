@@ -2,8 +2,16 @@
 
 ## Unreleased
 
+**Added**
+
+- `SafeShell.status` says why the head stays short of its target: `"ok"`, or `"request_unsafe"`, `"blocked"`,
+  `"unknown_prediction"`, `"budget"`, `"latched"`, `"error"` or `"inactive"` (#95). `SafePoseFilter` gives the same reason in
+  `last["hold"]`.
+
 **Changed**
 
+- Live, for a pose where the tracking model has no solution, `last` gives NaN for the predicted distances and the slack,
+  with the new flag `unknown_prediction` (#95). Before, it gave −∞ without a flag.
 - The package supports Python 3.11 (#90). The wheel is built for 3.11 (`abi3-py311`) and works on newer versions.
   `requires-python` is now `>=3.11`. `tests.yml` tests 3.11, 3.12 and 3.13 when run by hand, and `wheels.yml` smoke-tests the
   wheel on all three.
@@ -15,6 +23,10 @@
 
 **Fixed**
 
+- Live, the head no longer stays held for good on a strong tilt (#95). The tracking model has no solution for some of these
+  poses, and the filter then refused every step. It now moves the head slowly toward neutral until the model has a
+  solution. It checks the joint limits, the head and the rods at each step. Not tested on a robot yet.
+- Live, a rounding error no longer keeps the head inside a predicted margin when the target is clear (#95).
 - Live, the head no longer stays held for good when the target is clear (#49). Near the rods, it leaves slowly after
   0.2 s, with the new class `leaving` in `last["cls"]`. Inside a margin, a rounding error refused every step out.
 - The head no longer jumps while the body is turned (#88). For a request beyond the joint limits, the filter could take

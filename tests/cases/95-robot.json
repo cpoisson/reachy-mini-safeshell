@@ -1,0 +1,12 @@
+{
+ "what": "#95, on the robot: the last pose sent, where the head stayed although the target was neutral. The tracking model has no solution there.",
+ "start": [
+  2.992310715317798,
+  2.6216815598136396,
+  5.486373456609684,
+  40.581391931054746,
+  19.653084107427652,
+  -9.441035999245116
+ ],
+ "ends": "neutral"
+}

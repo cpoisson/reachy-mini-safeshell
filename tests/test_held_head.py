@@ -6,10 +6,11 @@ import sys
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.abspath(__file__))]
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import reachy_mini_safeshell as safeshell  # noqa: E402
+from live import reported  # noqa: E402
 from reachy_mini_safeshell._core.frames import pose_from_xyzrpy  # noqa: E402
 
 STEP = np.array([4.0] * 3 + [6.0] * 3)  # mm and degrees per tick at most
@@ -25,7 +26,7 @@ def go(f, x, goal, seconds):
     for _ in range(int(seconds * 50)):
         x = x + np.clip((np.asarray(goal, float) - x) * 0.35, -STEP, STEP)
         sent.append(f.step(pose(x), 0.0)[0])
-        classes.append(f.last["cls"])
+        classes.append(reported(f.last)["cls"])
     return np.array(sent), classes, x
 
 
@@ -73,4 +74,5 @@ def test_the_head_comes_back_from_inside_a_margin(name, cut):
         f.step(tr.head[k], float(tr.body_yaw[k]))
     for _ in range(200):
         sent, _ = f.step(np.eye(4), 0.0)
+        reported(f.last)
     assert np.allclose(sent, np.eye(4), atol=1e-3)

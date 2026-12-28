@@ -75,11 +75,22 @@ if sent is not None:
 * It never raises for SafeShell; errors from the robot do. If SafeShell can't load, it logs one error and passes the targets unfiltered: `safe.active` is False. Check it to fail instead.
 * When it has sent no checked pose for 0.5 s (start, a `goto_target`, a latch), it starts again from the measured
   head pose and body yaw; a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.
+* `safe.status` is `"ok"`, or says why the head has stayed short of its target for 0.5 s:
+
+  | `status` | Meaning | What the app can do |
+  |---|---|---|
+  | `request_unsafe` | The head could not rest on the target: too near the shell or the rods, or out of reach | Send another target |
+  | `blocked` | The target is clear, but the filter finds no way to it | Go through another pose, for example neutral |
+  | `unknown_prediction` | The tracking model has no solution where the head is, and the way to neutral is not clear | Stop, and free the head by hand |
+  | `budget` | The filter ran out of work for this tick | Report it as a bug if it lasts |
+  | `latched` | Three failures in a row. `SafeShell` starts again after 0.5 s | Wait |
+  | `error` | The filter failed on this target, for example a NaN | Correct the target |
+  | `inactive` | SafeShell did not load: the targets pass unfiltered | Stop, or accept it |
 * `SafePoseFilter(rate_hz=...).step(pose, body_yaw)` is the filter underneath, for other loops: it raises
   `NoSafeOutput` when it has nothing checked to send; `reset(measured_pose, body_yaw)` after unfiltered motion; a
   latch holds until `unlatch(measured_pose, body_yaw)`; `filter="target"` selects Target clearance;
   `adjusted=True` (or `play(traj, mini, safe_filter=f)`) passes an adjusted copy's frames without filtering them
-  twice; `f.last` holds the tick's class and slack.
+  twice; `f.last` holds the tick's class and slack, and the reason of a hold in `f.last["hold"]`.
 * `play` skips the filter only for an adjusted copy made with the same filter, geometry, settings and versions as
   `safe_filter`, and unchanged since; otherwise it filters every frame and logs why. `step(..., adjusted=True)` checks
   nothing.
