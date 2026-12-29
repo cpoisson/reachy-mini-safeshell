@@ -21,7 +21,12 @@
 - There is no slow contact at the front of the shell, live and in `adjust` (#92): leaning forward or turning, the head keeps the
   normal margins. The new setting `slow_none_deg` gives the range. The resting moves do not change: they rest on the sides.
 - A slow contact stops at a depth limit for each side of the shell, live and in `adjust` (#92): the new setting
-  `slow_depth_mm`. The limit at the back comes from one reading on one robot. Not tested on a robot yet.
+  `slow_depth_mm`. The limit at the back comes from one reading on one robot.
+- Larger static margins, live and in `adjust` (#98): 4 mm at the front of the shell and 2.5 mm at 45° on each side of it
+  (`head_static_mm`), and 2 mm for each rod (`rod_static_mm`). On the robot, the cheek touched the shell when the head turned,
+  and the rods touched the back rim. The head now turns to 45° with 0.3 to 1 mm left, measured on one robot. 44 of the 107
+  library moves change by more than 0.5 mm or 0.5° with `adjust`: `go_away1` and `calming1` lose the most range. The
+  resting moves do not change.
 - Live, for a pose where the tracking model has no solution, `last` gives NaN for the predicted distances and the slack,
   with the new flag `unknown_prediction` (#95). Before, it gave −∞ without a flag.
 - The package supports Python 3.11 (#90). The wheel is built for 3.11 (`abi3-py311`) and works on newer versions.
@@ -37,7 +42,7 @@
 
 - Live, the head no longer stays held for good on a strong tilt (#95). The tracking model has no solution for some of these
   poses, and the filter then refused every step. It now moves the head slowly toward neutral until the model has a
-  solution. It checks the joint limits, the head and the rods at each step. Not tested on a robot yet.
+  solution. It checks the joint limits, the head and the rods at each step.
 - Live, a rounding error no longer keeps the head inside a predicted margin when the target is clear (#95).
 - Live, the head no longer stays held for good when the target is clear (#49). Near the rods, it leaves slowly after
   0.2 s, with the new class `leaving` in `last["cls"]`. Inside a margin, a rounding error refused every step out.

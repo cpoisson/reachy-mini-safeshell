@@ -227,6 +227,10 @@ The region is the 45° sector around the body axis that contains the head witnes
 border, the values change linearly to the values of the next sector. The values of each region are in `data/predictive_config.json`. The collision study calibrated them on the robot. Each rod has a similar rule,
 with its own values.
 
+The static values at the front (0° and ±45°) and for the rods come from later tests on one robot (#98). There, the head turned 7 to 11°
+too far and sat 3 to 4 mm lower than the pose sent, and the prediction was about 3 mm too optimistic. The larger margin covers
+this error. A better prediction would let the margin be smaller.
+
 ### What the model does not see
 
 - The shell blocks are a little inside the real opening (see "The shapes").

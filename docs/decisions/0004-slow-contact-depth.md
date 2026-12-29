@@ -1,6 +1,6 @@
 ---
 type: decision
-status: proposed
+status: accepted
 date: 2026-12-29
 issue: "#92"
 ---
@@ -8,7 +8,7 @@ issue: "#92"
 # 0004 A slow contact has a depth limit, and only a slow approach may touch
 
 This decision replaces one part of [0003](0003-speed-not-force.md): "it adds no limit on depth". The rest of 0003 does not
-change. It is proposed until the owner approves the pull request.
+change. The owner accepted it on 2026-12-29, after a test on one robot.
 
 ## Context
 
@@ -53,7 +53,7 @@ Measured at the front on one robot, settled (build of #96):
 | Leaning forward 40°, slow contact | -4.4 mm | -2.9 to -3.4 mm |
 
 When the pose sent is clear of the front, the head ends 2 to 5 mm closer than it. Thus the head can still touch there at the
-normal margins. This decision does not change the margins.
+normal margins. This decision does not change the margins: #98 does.
 
 ## Consequences
 

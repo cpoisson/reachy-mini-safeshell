@@ -4017,14 +4017,14 @@ mod tests {
             }
         }
         // below the speed floor the rule is the static term; it grows with the speed, up to the cap
-        assert_eq!(r.need(0.0, 25.0), 0.0);
-        assert!((r.need(0.0, 75.0) - 3.0).abs() < 1e-12); // 0.06 s x 50 mm/s
-        assert!((r.need(0.0, 500.0) - 6.0).abs() < 1e-12);
+        assert_eq!(r.need(0.0, 25.0), 4.0);
+        assert!((r.need(0.0, 75.0) - 7.0).abs() < 1e-12); // 4 + 0.06 s x 50 mm/s
+        assert!((r.need(0.0, 500.0) - 10.0).abs() < 1e-12);
         // sector 225 (tau 0): static only, whatever the speed
         assert!((r.need(225.0, 500.0) - 3.98).abs() < 1e-12);
         // blended linearly within 7.5 degrees of a border: halfway at the border itself
-        assert!((r.need(22.5, 0.0) - 0.55).abs() < 1e-12);
-        assert!((r.need(15.0, 0.0) - 0.0).abs() < 1e-12 && (r.need(30.0, 0.0) - 1.1).abs() < 1e-12);
+        assert!((r.need(22.5, 0.0) - 3.25).abs() < 1e-12);
+        assert!((r.need(15.0, 0.0) - 4.0).abs() < 1e-12 && (r.need(30.0, 0.0) - 2.5).abs() < 1e-12);
         // periodic
         assert!((r.need(-45.0, 60.0) - r.need(315.0, 60.0)).abs() < 1e-12);
     }
@@ -4098,13 +4098,13 @@ mod tests {
     fn rod_rules_rod_five_has_its_own() {
         let c = PredictiveConfig::shipped().unwrap();
         let at = |v: f64| rod_requirement(&c, &[v; 6]);
-        assert_eq!(at(0.0), [0.0; 6]);
+        assert_eq!(at(0.0), [2.0; 6]); // the static margin
         let r = at(10.0); // rods 1-4, 6 tolerate 20 mm/s; rod 5 none (tau 0.25 s from 0)
-        assert_eq!([r[0], r[1], r[2], r[3], r[5]], [0.0; 5]);
-        assert!((r[4] - 2.5).abs() < 1e-12);
+        assert_eq!([r[0], r[1], r[2], r[3], r[5]], [2.0; 5]);
+        assert!((r[4] - 4.5).abs() < 1e-12);
         let r = at(60.0);
-        assert!((r[0] - 6.0).abs() < 1e-12 && (r[4] - 8.0).abs() < 1e-12); // 0.15 x 40; rod 5 capped at 8
-        assert!(at(1000.0).iter().all(|x| (x - 8.0).abs() < 1e-12));
+        assert!((r[0] - 8.0).abs() < 1e-12 && (r[4] - 10.0).abs() < 1e-12); // 2 + 0.15 x 40; rod 5 capped at 2 + 8
+        assert!(at(1000.0).iter().all(|x| (x - 10.0).abs() < 1e-12));
     }
 
     #[test]
