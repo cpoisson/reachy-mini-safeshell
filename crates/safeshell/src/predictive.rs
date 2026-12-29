@@ -620,6 +620,9 @@ pub struct Caps {
     pub w: (f64, f64),
     pub prev_world: M4,
     pub by: f64,
+    /// the detour: the request, and how much longer [m, rad] than the way from the last output to it a step and the rest of
+    /// the way may be (#105)
+    pub detour: Option<(M4, f64, f64)>,
 }
 
 #[derive(Clone, Debug)]
@@ -2355,6 +2358,12 @@ impl PredictiveFilter {
         if dl * 1e3 > caps.mm * (1.0 + 1e-9) || da.to_degrees() > caps.deg * (1.0 + 1e-9) {
             return false;
         }
+        if let Some((tr, mm, rad)) = &caps.detour {
+            let ((l0, a0), (l1, a1)) = (pose_delta(ta, tr), pose_delta(t, tr));
+            if dl + l1 > l0 + mm || da + a1 > a0 + rad {
+                return false;
+            }
+        }
         let (wl, wa) = pose_delta(&caps.prev_world, &body_to_world(t, caps.by));
         wl <= caps.w.0 * (1.0 + 1e-9) && wa <= caps.w.1 * (1.0 + 1e-9)
     }
@@ -2600,7 +2609,7 @@ impl PredictiveFilter {
         let (dl, da) = pose_delta(t, &NEUTRAL);
         let dt = self.dt();
         let whole = pymax(dl * 1e3 / (WAY_OUT_MM_S * dt), da.to_degrees() / (WAY_OUT_DEG_S * dt));
-        self.rate_limit(t, &interpolate(t, &NEUTRAL, pymin(part / whole, 1.0)), caps).0
+        self.rate_limit(t, &interpolate(t, &NEUTRAL, pymin(part / whole, 1.0)), &Caps { detour: None, ..*caps }).0
     }
 
     /// The last output has an unknown prediction, so that even holding it is not certified (#95). Known at rest, it passes
@@ -2888,6 +2897,20 @@ impl PredictiveFilter {
         let mt = steps.iter().map(|s| s.0).fold(f64::NEG_INFINITY, pymax);
         let mr = steps.iter().map(|s| s.1.to_degrees()).fold(f64::NEG_INFINITY, pymax);
         (pymax(mt * 1e3 * c.speed_factor, c.release_mm_s * dt), pymax(mr * c.speed_factor, c.release_deg_s * dt))
+    }
+
+    /// The detour that a step may add to the way to the request (`Caps::detour`): straight away from the request, the head goes at
+    /// most at the release speed, or `speed_factor` times as fast as the request moved in the last `speed_window_s`. A single
+    /// jump of the request is not a speed: of two steps in a row, the smaller one counts.
+    fn detour(&self, steps: &[(f64, f64)]) -> (f64, f64) {
+        let c = &self.cfg;
+        let dt = self.dt();
+        let (mut mm, mut rad) = (c.release_mm_s * 1e-3 * dt, c.release_deg_s.to_radians() * dt);
+        for w in steps.windows(2) {
+            mm = pymax(mm, pymin(w[0].0, w[1].0) * c.speed_factor);
+            rad = pymax(rad, pymin(w[0].1, w[1].1) * c.speed_factor);
+        }
+        (2.0 * mm, 2.0 * rad)
     }
 
     /// The tick's report; `rh`: the request's head gap, `contact_or_bound(tr, report_mm())`.
@@ -3204,7 +3227,7 @@ impl PredictiveFilter {
                     (acc, "ordinary")
                 }
                 Some((p, pby)) => {
-                    let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, pby), by };
+                    let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, pby), by, detour: None };
                     self.tick(&p, &td, &td, &hist, allowed, &caps, goal_gap[k])?
                 }
             };
@@ -3717,7 +3740,9 @@ impl PredictiveFilter {
         let wsteps = if self.cs.wsteps.is_empty() { vec![(0.0, 0.0)] } else { self.cs.wsteps.clone() };
         let (cap_mm, cap_deg) = self.body_caps(&steps);
         let wcaps = self.world_caps(&wsteps);
-        let caps = self.cs.prev.map(|p| Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, self.cs.prev_by), by });
+        let (mm, rad) = self.detour(&steps);
+        let detour = (!allowed).then_some((tr, mm, rad));
+        let caps = self.cs.prev.map(|p| Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, self.cs.prev_by), by, detour });
         // the last output has an unknown prediction (#95): no candidate of the gate to try, hold or leave
         let mut left = None;
         if let (Some(p), Some(caps), false) = (self.cs.prev.filter(|p| p.unknown()), &caps, allowed) {

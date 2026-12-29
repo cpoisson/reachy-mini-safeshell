@@ -8,6 +8,12 @@
   can fit the same motor angles, and a restart could take the wrong one. In simulation, the first pose sent was then up to 7.5 mm
   and 17° away from the head. The live filter no longer sends a pose near the point where the two poses meet, or past it. The
   library moves do not change, live or with `adjust`.
+- Live, the head no longer jumps when its target is still (#105). For a tick, a correction could send the head to the other side
+  of the target, up to 19 mm away. It also happened when the target became the pose that the filter already held: 11 to 13 mm, for
+  example at the end of `waiting`. A step away from the target, or to its side, now has a limit: the release speed (25 mm/s and
+  30°/s) or 1.2 times the speed of the target. A step toward the target has no new limit. `adjust` does not change. Live, 30 of
+  the 107 library moves change, 10 of them by more than 1.5 mm or 1.5° at one tick at least. The mean distance to their targets is
+  the same.
 
 ## 0.1.0a5 (2026-12-29)
 
