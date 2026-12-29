@@ -706,17 +706,32 @@ pub struct CausalState {
     req_gap: Option<f64>,
     /// the request touches at the front, where there is no slow contact
     req_front: bool,
-    /// ticks held in a row, and the rod floor of the way out under way (#49)
+    /// ticks held in a row, and the way out of a hold (#99)
     held: usize,
-    way_out: Option<f64>,
-    /// leaving a pose with an unknown prediction (#95): the head gap and rod distance [mm] to keep, less the tolerance
-    leave: Option<(f64, f64)>,
-    /// a hold inside a predicted margin was reported "blocked", and the head is not out yet (`SAME_MM`)
-    inside: bool,
+    way_out: Option<WayOut>,
+    /// leaving a hold or an unknown prediction: the head gap and rod distance, commanded then predicted [mm], to keep, less the
+    /// tolerance
+    leave: Option<[f64; 4]>,
+    /// the ticks in a row where `leave_step` found no step
+    leave_failed: usize,
     /// the pose where the head stopped short of the request, and the ticks since
     still: Option<(M4, i64)>,
     /// the last long hold's request, and whether the head could rest on it
     rests: Option<(M4, bool)>,
+}
+
+/// The way out of a hold for one request.
+#[derive(Clone, Copy)]
+struct WayOut {
+    tr: M4,
+    /// the request is clear, and so is the straight way from neutral to it
+    clear: bool,
+    /// the head gap and the rod distance [mm] at the first hold, the target margin at most: the tolerance of `leave_step` is given once
+    /// from there, also when the way out starts again
+    was: (f64, f64),
+    on: bool,
+    /// it was used for this request: not again
+    spent: bool,
 }
 
 pub struct PredictiveFilter {
@@ -1117,15 +1132,17 @@ pub fn slow_contact(cfg: &PredictiveConfig, gaps: &[f64]) -> bool {
     gaps.iter().any(|g| *g < cfg.head_target_mm) && (0..gaps.len()).all(|k| slow_sample(cfg, gaps, k))
 }
 
-/// The way out of a hold near the rods (#49): after this time held, at these speeds, letting the predicted rod distance
-/// go this much lower. The distance to the rim has bumps of 0.1 to 0.2 mm, and the gate refuses any step over one. The
-/// way out of an unknown prediction (#95) has the same speeds.
+/// The way out of a hold (#99) and of an unknown prediction (#95): after this time held, at these speeds.
 const WAY_OUT_AFTER_S: f64 = 0.2;
 const WAY_OUT_MM_S: f64 = 50.0;
 const WAY_OUT_DEG_S: f64 = 50.0;
-const WAY_OUT_DIP_MM: f64 = 0.3;
 /// The shares of a full step tried in turn.
-const WAY_OUT_PARTS: [f64; 3] = [1.0, 0.5, 0.25];
+const WAY_OUT_PARTS: [f64; 2] = [1.0, 0.25];
+/// The axes (x, y, z, roll, pitch, yaw) that a step brings nearer to neutral: all of them, then a set that can go round what stops the
+/// head.
+const WAY_OUT_AXES: [&[usize]; 10] = [&[0, 1, 2, 3, 4, 5], &[0, 1], &[3, 4, 5], &[2], &[0, 1, 2], &[0], &[1], &[3], &[4], &[5]];
+/// How much lower than at its best the predicted rod distance may go: the distance to the rim has bumps of 0.1 to 0.2 mm.
+const WAY_OUT_DIP_MM: f64 = 0.3;
 /// Rod distance [mm] that a request keeps, itself and on the straight way to neutral, for the head to leave a hold.
 const WAY_OUT_CLEAR_MM: f64 = 3.0;
 
@@ -1158,11 +1175,6 @@ pub fn gate_accepts(slack: f64, floor: f64) -> bool {
     slack >= floor
 }
 
-/// After a hold reported "blocked" inside a predicted margin, two predicted distances [mm] this near are the same one, until
-/// the head is out. The first predicted poses depend only on the outputs already sent, so that a step out has at best the
-/// predicted slack of the last output, and the rounding of the forward kinematics refused it for good.
-const SAME_MM: f64 = 1e-6;
-
 /// The floor from the previous output's slack: that slack when it is negative, else 0. An unknown one (NaN) is no floor.
 fn floor_of(prev: f64) -> f64 {
     if prev < 0.0 {
@@ -1187,11 +1199,9 @@ impl Floor {
         Floor { target: f, head: f, rod: f }
     }
 
-    /// One floor per check: a rod inside its margin does not let the head into its own (#20). `tol`: how much lower
-    /// than the previous one a negative predicted term may be.
-    fn per_check(prev: &Ev, head_target_mm: f64, tol: f64) -> Floor {
-        let pred = |s: f64| if s < 0.0 { s - tol } else { 0.0 };
-        Floor { target: floor_of(prev.head - head_target_mm), head: pred(prev.pred_head), rod: pred(prev.pred_rod) }
+    /// One floor per check: a rod inside its margin does not let the head into its own (#20).
+    fn per_check(prev: &Ev, head_target_mm: f64) -> Floor {
+        Floor { target: floor_of(prev.head - head_target_mm), head: floor_of(prev.pred_head), rod: floor_of(prev.pred_rod) }
     }
 
     fn min(&self) -> f64 {
@@ -2446,9 +2456,9 @@ impl PredictiveFilter {
                 Err(e) => Err(e),
             };
         }
-        let floor = if self.fast { Floor::per_check(prev, self.cfg.head_target_mm, if self.cs.inside { SAME_MM } else { 0.0 }) } else { Floor::single(prev) };
+        let floor = if self.fast { Floor::per_check(prev, self.cfg.head_target_mm) } else { Floor::single(prev) };
         if self.fast && (self.cs.way_out.is_some() || self.cs.held > 0) {
-            match self.way_out(prev, tr, rh, hist, caps) {
+            match self.way_out(prev, &tc, tr, rh, hist, caps) {
                 Ok(Some(e)) => return Ok((e, "leaving")),
                 Ok(None) => {}
                 Err(Abort::Budget) => {
@@ -2579,43 +2589,105 @@ impl PredictiveFilter {
         interpolate(&NEUTRAL, t, lo)
     }
 
-    /// Whether the rods are clear at the request and on the straight way from it to neutral: a request on the other
-    /// side of the rim, or against it, is not.
-    fn rods_clear_to_neutral(&mut self, tr: &M4) -> bool {
-        (0..=8).all(|i| {
-            let t = interpolate(&NEUTRAL, tr, i as f64 / 8.0);
-            self.ik6(&t).and_then(|q| self.rod_centres(&t, Some(q))).is_some_and(|c| npmin(c) >= WAY_OUT_CLEAR_MM)
-        })
-    }
-
-    /// Held near the rods although the request is clear (#49): a slow step toward neutral, which may lower the predicted
-    /// rod distance by `WAY_OUT_DIP_MM` below its value at the start of the way out, no more. The head keeps its floors.
-    /// None: not in this case, or the step is refused.
-    fn way_out(&mut self, prev: &Ev, tr: &M4, rh: f64, hist: &[Q6], caps: &Caps) -> R<Option<Ev>> {
-        let after = self.ticks_of(WAY_OUT_AFTER_S) as usize;
-        let rods_hold = prev.pred_rod < WAY_OUT_DIP_MM && prev.pred_rod < prev.pred_head;
-        if !rods_hold || (self.cs.way_out.is_none() && self.cs.held < after) || !(rh >= self.cfg.head_target_mm) || !self.rods_clear_to_neutral(tr) {
-            self.cs.way_out = None;
-            return Ok(None);
-        }
-        let start = *self.cs.way_out.get_or_insert(pymin(prev.pred_rod, 0.0));
-        let mut floor = Floor::per_check(prev, self.cfg.head_target_mm, 0.0);
-        floor.rod = start - WAY_OUT_DIP_MM;
-        for part in WAY_OUT_PARTS {
-            let t = self.toward_neutral(&prev.t, part, caps);
-            if let Some(e) = self.gate_ok(&t, hist, prev, floor)? {
-                return Ok(Some(e));
+    /// Whether the straight way between two poses is clear: joint limits, the head at the target margin and the rods at
+    /// `WAY_OUT_CLEAR_MM` or more.
+    fn way_clear(&mut self, a: &M4, b: &M4) -> R<bool> {
+        for i in 0..=8 {
+            let t = interpolate(a, b, i as f64 / 8.0);
+            let Some(q) = self.ik6(&t) else { return Ok(false) };
+            if !self.can_have(&t, &q)
+                || !self.rod_centres(&t, Some(q)).is_some_and(|c| npmin(c) >= WAY_OUT_CLEAR_MM)
+                || !(self.contact_or_bound(&t, self.report_mm())?.signed_mm >= self.cfg.head_target_mm)
+            {
+                return Ok(false);
             }
         }
+        Ok(true)
+    }
+
+    /// Held although the request is clear (#99): slow steps toward neutral (`leave_step`), until the straight way to the request
+    /// is clear and the gate accepts a step on it, with nothing inside its margins. Only if the straight way from neutral to the
+    /// request is clear, and once for each request: thus the head cannot come and go between the two. None: not in this case, no
+    /// step found, or the way out is over.
+    fn way_out(&mut self, prev: &Ev, tc: &M4, tr: &M4, rh: f64, hist: &[Q6], caps: &Caps) -> R<Option<Ev>> {
+        if self.cs.way_out.is_none_or(|w| !within(&w.tr, tr, STILL)) {
+            if self.cs.held < self.ticks_of(WAY_OUT_AFTER_S) as usize {
+                return Ok(None);
+            }
+            let margin = self.cfg.head_target_mm;
+            let clear = rh >= margin && self.can_rest(tr, rh)? && self.way_clear(&NEUTRAL, tr)?;
+            self.cs.way_out = Some(WayOut { tr: *tr, clear, was: (npmin([prev.head, margin]), npmin([prev.rod, margin])), on: false, spent: false });
+            self.cs.leave = None;
+        }
+        let mut w = self.cs.way_out.unwrap();
+        // no step found: again after the same time, as the search costs more than a hold
+        let again = self.cs.held > 0 && self.cs.held % self.ticks_of(WAY_OUT_AFTER_S).max(1) as usize == 0;
+        if !(w.on || w.clear && !w.spent && again) {
+            return Ok(None);
+        }
+        let done = self.way_clear(&prev.t, tr)? && self.evaluate(tc, Some(hist), false)?.is_some_and(|e| e.slack >= 0.0);
+        if !w.on {
+            self.cs.leave_failed = 0;
+        }
+        let step = if done { None } else { self.leave_step(prev, hist, caps, true)? };
+        w.on = !done && self.cs.leave_failed < WAY_OUT_AXES.len() - 1;
+        w.spent |= done;
+        self.cs.way_out = Some(w);
+        Ok(step)
+    }
+
+    /// A slow step toward neutral, on all axes or on some of them (`WAY_OUT_AXES`): none goes away from neutral. It is judged on
+    /// the commanded pose: the joints stay in their limits, and the head gap and the rod distance do not go lower than before,
+    /// or than the target margin when they are above it, less `floor_tol_mm`, at the step's end and on the way to it. "Before" is
+    /// the best value since the start: the tolerance is given once, not at each step. With a `known` prediction, a distance
+    /// predicted inside its margin does not go lower either, less the tolerance (`WAY_OUT_DIP_MM` for the rods).
+    fn leave_step(&mut self, prev: &Ev, hist: &[Q6], caps: &Caps, known: bool) -> R<Option<Ev>> {
+        let clear = self.cfg.head_target_mm;
+        // a NaN (no distance) stays NaN and refuses every step
+        let mut keep = [npmin([prev.head, clear]), npmin([prev.rod, clear]), pymin(prev.pred_head, 0.0), pymin(prev.pred_rod, 0.0)];
+        if let Some(l) = self.cs.leave {
+            keep = std::array::from_fn(|i| pymax(keep[i], l[i]));
+        }
+        self.cs.leave = Some(keep);
+        let tol = self.cfg.floor_tol_mm;
+        let was = if known { self.cs.way_out.map(|w| w.was) } else { None };
+        let need = |keep: f64, now: f64, was: Option<f64>| pymax(keep - tol, was.map_or(f64::NEG_INFINITY, |w| pymin(w - tol, now)));
+        let need = (need(keep[0], prev.head, was.map(|w| w.0)), need(keep[1], prev.rod, was.map(|w| w.1)));
+        // all the axes, then one other set: the search is shared between ticks, as the time of a tick is limited. From an unknown
+        // prediction, all the axes only: the request can be unsafe, and more steps would come and go more often
+        let sets = [WAY_OUT_AXES[0], WAY_OUT_AXES[1 + self.cs.leave_failed % (WAY_OUT_AXES.len() - 1)]];
+        for axes in &sets[..if known { 2 } else { 1 }] {
+            for part in WAY_OUT_PARTS {
+                let t = self.toward_neutral(&prev.t, axes, part, caps);
+                if t == prev.t || !self.commanded_ok(&prev.t, &t, need)? {
+                    continue;
+                }
+                if let Some(e) = self.evaluate(&t, Some(hist), false)? {
+                    if !known || e.pred_head >= keep[2] - tol && e.pred_rod >= keep[3] - WAY_OUT_DIP_MM {
+                        self.cs.leave_failed = 0;
+                        return Ok(Some(e));
+                    }
+                }
+            }
+        }
+        self.cs.leave_failed += 1;
         Ok(None)
     }
 
-    /// A step from `t` toward neutral at `part` of the way-out speed, within the caps.
-    fn toward_neutral(&self, t: &M4, part: f64, caps: &Caps) -> M4 {
-        let (dl, da) = pose_delta(t, &NEUTRAL);
+    /// A step from `t` toward neutral on some axes at `part` of the way-out speed, within the caps; `t` if it is there.
+    fn toward_neutral(&self, t: &M4, axes: &[usize], part: f64, caps: &Caps) -> M4 {
+        let mut x = xyzrpy(t);
+        for i in axes {
+            x[*i] = 0.0;
+        }
+        let to = if axes.len() == 6 { NEUTRAL } else { pose6(&x) };
+        let (dl, da) = pose_delta(t, &to);
         let dt = self.dt();
         let whole = pymax(dl * 1e3 / (WAY_OUT_MM_S * dt), da.to_degrees() / (WAY_OUT_DEG_S * dt));
-        self.rate_limit(t, &interpolate(t, &NEUTRAL, pymin(part / whole, 1.0)), &Caps { detour: None, ..*caps }).0
+        if whole < 1e-3 {
+            return *t;
+        }
+        self.rate_limit(t, &interpolate(t, &to, pymin(part / whole, 1.0)), &Caps { detour: None, ..*caps }).0
     }
 
     /// The last output has an unknown prediction, so that even holding it is not certified (#95). Known at rest, it passes
@@ -2628,21 +2700,8 @@ impl PredictiveFilter {
         let hist = self.cs.hist.clone();
         let settled = hist.iter().all(|q| *q == prev.q);
         if self.cs.leave.is_some() || settled || self.at_rest(&prev.t)?.is_none_or(|e| e.unknown()) {
-            let clear = self.cfg.head_target_mm;
-            // a NaN (no distance) stays NaN and refuses every step
-            let (mut head, mut rod) = (npmin([prev.head, clear]), npmin([prev.rod, clear]));
-            if let Some((h, r)) = self.cs.leave {
-                (head, rod) = (pymax(head, h), pymax(rod, r));
-            }
-            self.cs.leave = Some((head, rod));
-            let need = (head - self.cfg.floor_tol_mm, rod - self.cfg.floor_tol_mm);
-            for part in WAY_OUT_PARTS {
-                let t = self.toward_neutral(&prev.t, part, caps);
-                if self.commanded_ok(&prev.t, &t, need)? {
-                    if let Some(e) = self.evaluate(&t, Some(&hist), false)? {
-                        return Ok((e, "leaving"));
-                    }
-                }
+            if let Some(e) = self.leave_step(prev, &hist, caps, false)? {
+                return Ok((e, "leaving"));
             }
         }
         if settled {
@@ -2687,12 +2746,17 @@ impl PredictiveFilter {
         if acc.unknown() {
             return Ok("unknown_prediction");
         }
+        Ok(if self.can_rest(tr, rh)? { "blocked" } else { "request_unsafe" })
+    }
+
+    /// Whether the head could rest on the request `tr`, whose head gap is `rh`.
+    fn can_rest(&mut self, tr: &M4, rh: f64) -> R<bool> {
         let rests = match self.cs.rests {
             Some((t, r)) if t == *tr => r,
             _ => rh >= self.cfg.head_target_mm && self.at_rest(tr)?.is_some_and(|e| e.slack >= 0.0),
         };
         self.cs.rests = Some((*tr, rests));
-        Ok(if rests { "blocked" } else { "request_unsafe" })
+        Ok(rests)
     }
 
     fn tick_fast_slide(&mut self, prev: &Ev, tc: &M4, ev: Option<Ev>, hist: &[Q6], caps: &Caps, floor: Floor) -> R<(Ev, &'static str)> {
@@ -2813,7 +2877,7 @@ impl PredictiveFilter {
             if c_goal > prev.head {
                 // the goal is higher: lift straight up. On the way out a contact can come to a region with a shallower limit,
                 // and the limit alone could hold the head there for good
-                for part in WAY_OUT_PARTS {
+                for part in [1.0, 0.5, 0.25] {
                     let mut up = prev.t;
                     up[2][3] += part * 1e-3 * cfg.release_mm_s * dt;
                     let up = self.rate_limit(&prev.t, &up, caps).0;
@@ -3879,7 +3943,7 @@ impl PredictiveFilter {
             // held right after a slow contact, and no budget left to predict it: not known, not clear
             (acc.pred_head, acc.pred_rod, acc.slack) = (f64::NAN, f64::NAN, f64::NAN);
         }
-        if allowed || !acc.unknown() {
+        if allowed || !acc.unknown() && cls != "leaving" {
             self.cs.leave = None;
         }
         // a hold forced by the budget keeps the last output as a whole: its pose and its yaw (the new request's
@@ -3931,8 +3995,6 @@ impl PredictiveFilter {
                 self.why_held(&acc, &tr, rh, gate_cut)?
             });
         }
-        let blocked = self.cs.held as i64 >= self.ticks_of(HOLD_REPORT_S) && t.hold == Some("blocked");
-        self.cs.inside = acc.slack < 0.0 && (self.cs.inside || blocked);
         self.cs.last_out = Some((t.pose, t.body_yaw));
         self.cs.tick += 1;
         Ok(t)
@@ -4205,7 +4267,7 @@ mod tests {
         for (h, r) in [(f64::NAN, 1.0), (1.0, f64::NAN), (f64::NAN, f64::NAN)] {
             let prev = ev(10.0, h, r);
             assert!(prev.unknown());
-            for f in [Floor::per_check(&prev, 3.0, 0.0), Floor::single(&prev)] {
+            for f in [Floor::per_check(&prev, 3.0), Floor::single(&prev)] {
                 assert!(f.min() == 0.0 && f.accepts(&ev(10.0, 0.0, 0.0), 3.0));
                 assert!(!f.accepts(&ev(10.0, -0.1, 0.0), 3.0) && !f.accepts(&ev(10.0, 0.0, -0.1), 3.0) && !f.accepts(&prev, 3.0));
             }
@@ -4217,7 +4279,7 @@ mod tests {
     #[test]
     fn a_rod_inside_its_margin_does_not_relax_the_head() {
         let prev = ev(10.0, 0.7, -0.6);
-        let f = Floor::per_check(&prev, 3.0, 0.0);
+        let f = Floor::per_check(&prev, 3.0);
         assert!(f.accepts(&ev(10.0, 0.0, -0.6), 3.0) && f.accepts(&ev(10.0, 0.1, -0.2), 3.0));
         assert!(!f.accepts(&ev(10.0, -0.5, -0.1), 3.0), "the head enters its margin");
         assert!(!f.accepts(&ev(2.9, 0.1, -0.1), 3.0), "the target enters its margin");

@@ -20,6 +20,10 @@
   change.
 - A head that turns past 180°, with the body on the same side, now stops at 180° (#41). The daemon would turn the body the long
   way round, by up to 275° in one tick, and the pose sent could jump by up to 116°.
+- The head leaves a hold when its target is clear (#99). There is now one way out for all holds, not only near the rods: slow steps
+  toward neutral, on all axes or on some of them. No step brings the head or a rod nearer to the shell than it was, or than 3 mm.
+  In simulation, 1 of 7,808 slow presses stays held, was 11, and 28 of 25,000 starts, was 268. The library moves do not change.
+  Most of the holds that remain are with a rod against the rim: `status` is then `"blocked"`.
 
 ## 0.1.0a5 (2026-12-29)
 

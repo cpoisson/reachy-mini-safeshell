@@ -27,7 +27,7 @@ from reachy_mini_safeshell._core._ext import native  # noqa: E402
 from reachy_mini_safeshell._core.frames import body_to_world, pose_delta, pose_from_xyzrpy, world_to_body  # noqa: E402
 from reachy_mini_safeshell._core.geometry import get_profile  # noqa: E402
 
-CLEAR, TOL = 3.0, 0.05  # mm: the target margin, floor_tol_mm
+CLEAR, TOL = 3.0, 0.055  # mm: the target margin, floor_tol_mm and the rounding
 ROD = 0.3  # mm: the rods' margin, which the ordinary gate keeps on the predicted poses, not on the commanded one
 KINDS = ("tilt", "joint limit", "head near the shell", "rods near the rim")
 
@@ -115,15 +115,16 @@ def reachable(t):
     return ok and not clamped
 
 
-def escape(f, sent, yaw, seconds=8.0, still=True):
+def escape(f, sent, yaw, seconds=12.0, still=True):
     """Ask for neutral from ``sent``, checking every tick; what happened. ``still``: the request was not moving before."""
     j, goal = judge(), body_to_world(np.eye(4), yaw)
     before = world_to_body(sent, yaw)
     at = (j.head(before), j.rods(before))
     unknown = "unknown_prediction" in f.last["flags"] if f.last else not j.predicted(before)
+    was_leaving = False
     since, (mm, rad) = None, pose_delta(before, np.eye(4))
     out = dict(start=at, ticks=None, classes=collections.Counter(), cost=0.0, left=0,
-               low=dict(head=0.0, rods=0.0, unknown_head=0.0, unknown_rods=0.0))
+               low=dict(head=0.0, rods=0.0, leaving_head=0.0, leaving_rods=0.0))
     for k in range(int(seconds * 50)):
         p, y = f.step(goal, yaw)
         last, now = f.last, world_to_body(p, y)
@@ -137,14 +138,13 @@ def escape(f, sent, yaw, seconds=8.0, still=True):
         if max(step) > 0:
             head, rods = j.head(now), j.rods(now)
             low = dict(head=min(at[0], CLEAR) - head, rods=min(at[1], ROD) - rods)
-            if leaving and unknown:  # judged on the commanded pose, from where this began
-                out["left"] += 1
-                since = since or (j.head(before), j.rods(before))
-                low.update(unknown_head=min(since[0], CLEAR) - head, unknown_rods=min(since[1], CLEAR) - rods)
-            else:
-                since = None
+            if leaving:  # judged on the commanded pose, from where this began
+                out["left"] += unknown
+                since = since if was_leaving else (j.head(before), j.rods(before))
+                low.update(leaving_head=min(since[0], CLEAR) - head, leaving_rods=min(since[1], CLEAR) - rods)
             for name, v in low.items():
                 out["low"][name] = max(out["low"][name], v)
+        was_leaving = leaving
         before, unknown = now, "unknown_prediction" in last["flags"]
         out["classes"][last["cls"]] += 1
         out["cost"] = max(out["cost"], last["cost_s"])
@@ -158,13 +158,13 @@ def escape(f, sent, yaw, seconds=8.0, still=True):
 def verify(o):
     """Back at neutral in time, or held with a true reason; never nearer to the shell than allowed."""
     if o["ticks"]:
-        assert o["late"] < 5.0, o  # over the time of the way at the release speed; 4.3 s is the longest of 25,000
+        assert o["late"] < 10.0, o  # over the time of the way at the release speed; 8.7 s is the longest of 25,000
     else:
         # neutral is safe: the reason can only be the way to it, and the prediction where the head is
         assert o["hold"] == ("blocked" if judge().predicted(o["end"]) else "unknown_prediction"), o
     low = o["low"]
-    assert max(low["head"], low["unknown_head"], low["unknown_rods"]) <= TOL, o
-    # the ordinary gate and the way out of #49 judge the rods on the predicted poses: the commanded ones go lower
+    assert max(low["head"], low["leaving_head"], low["leaving_rods"]) <= TOL, o
+    # the ordinary gate judges the rods on the predicted poses: the commanded ones go lower
     assert low["rods"] <= ROD + TOL, o
 
 
