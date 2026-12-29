@@ -609,6 +609,8 @@ enum SK {
     Predicted(f64),
     Rod(Q6),
     Gate(f64),
+    /// a slow contact's depth
+    Depth,
 }
 
 #[derive(Clone, Copy)]
@@ -644,9 +646,10 @@ pub struct PredictiveTick {
     pub flags: u32,
     pub error: Option<String>,
     /// live: why the head does not come to the request: on every tick of a failure, and once the head has stayed in place
-    /// for `HOLD_REPORT_S`. None: it moves, or it is there. "request_unsafe": the filter would not let the head rest on
-    /// the request, or it is out of reach; "blocked": the request is clear, the way to it is not; "unknown_prediction";
-    /// "budget"; "latched"; "error"
+    /// for `HOLD_REPORT_S`. None: it moves, or it is there. "no_slow_approach": the request is on the shell, and it did not
+    /// come there slowly (#92); "depth_limit": a slow contact at the depth limit, the request is deeper; "request_unsafe":
+    /// the filter would not let the head rest on the request for another reason, or it is out of reach; "blocked": the
+    /// request is clear, the way to it is not; "unknown_prediction"; "budget"; "latched"; "error"
     pub hold: Option<&'static str>,
 }
 
@@ -689,14 +692,15 @@ pub struct CausalState {
     pred_rod: Vec<(i64, Q6)>,
     /// whether the last tick followed the gentle-approach rule
     last_allowed: bool,
-    /// slow contact (#44): the request's head gaps of the last ticks (the window and one), the latch set by a fast
-    /// approach and whether the request came within the target margin (both kept until it leaves the band), and the
-    /// gap of `last_h` at `last_by`
+    /// slow contact (#44): the request's head gaps of the last ticks (the window and one), whether it came into the band
+    /// slowly and has stayed slow there (false until it is seen outside the band, or the head measured, #92), whether it
+    /// came within the target margin, and the gap of `last_h` at `last_by`
     gaps: Vec<f64>,
-    fast: bool,
-    calm: usize, // ticks since the last fast window
+    slow: bool,
     near: bool,
     req_gap: Option<f64>,
+    /// the request touches at the front, where there is no slow contact
+    req_front: bool,
     /// ticks held in a row, and the rod floor of the way out under way (#49)
     held: usize,
     way_out: Option<f64>,
@@ -723,6 +727,7 @@ pub struct PredictiveFilter {
     /// the head rule and its per-piece bounds (cascade)
     pub rule: HeadRule,
     nm: NeedMap,
+    pub depth: DepthRule,
     rod_hist: Vec<Q6>,
     /// predicted minimum head clearance at k+1 of the last accepted outputs (approach speeds)
     head_hist: Vec<f64>,
@@ -783,6 +788,29 @@ fn blend_table(values: &[(f64, f64)]) -> (Vec<f64>, Vec<f64>) {
     by.extend(&ys);
     by.push(ys[0]);
     (bx, by)
+}
+
+/// How deep a slow contact goes (#92): the head gap [mm] that each contact keeps at its azimuth, `slow_depth_mm` blended
+/// between the regions as the head rule.
+#[derive(Clone, Debug)]
+pub struct DepthRule {
+    az: Vec<f64>,
+    mm: Vec<f64>,
+    /// the shallowest level: a head above it is above every level
+    top: f64,
+}
+
+impl DepthRule {
+    pub fn new(cfg: &PredictiveConfig) -> DepthRule {
+        let (az, mm) = blend_table(&cfg.slow_depth_mm);
+        let top = mm.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        DepthRule { az, mm, top }
+    }
+
+    /// The deepest head gap [mm] of a contact at azimuth `a` [deg].
+    pub fn level(&self, a: f64) -> f64 {
+        interp(pymod360(a), &self.az, &self.mm)
+    }
 }
 
 /// The head rule on predicted poses: at a head witness of azimuth a [deg, body frame] and an approach speed v
@@ -1094,6 +1122,9 @@ const WAY_OUT_PARTS: [f64; 3] = [1.0, 0.5, 0.25];
 /// Rod distance [mm] that a request keeps, itself and on the straight way to neutral, for the head to leave a hold.
 const WAY_OUT_CLEAR_MM: f64 = 3.0;
 
+/// Steps of the projection of a request on the depth limit.
+const DEPTH_ITERS: usize = 8;
+
 const NEUTRAL: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
 
 /// A live hold is reported with its reason once the head has stayed this long within this much [mm, degrees], short of the
@@ -1234,6 +1265,7 @@ impl PredictiveFilter {
         let piece_az = core.pieces_body().iter().map(|v| piece_azimuths(v)).collect();
         let rule = HeadRule::new(&cfg);
         let nm = NeedMap::new(&rule, piece_az);
+        let depth = DepthRule::new(&cfg);
         let sat = cfg.saturate_targets;
         PredictiveFilter {
             core,
@@ -1253,6 +1285,7 @@ impl PredictiveFilter {
             head_w,
             rule,
             nm,
+            depth,
             rod_hist: vec![],
             head_hist: vec![],
             fk_failures: 0,
@@ -1757,6 +1790,7 @@ impl PredictiveFilter {
                 let Some(c) = self.rod_centres(&t, None) else { return Ok(f64::NAN) };
                 Ok(npmin((0..6).map(|i| c[i] - (req[i] + self.cfg.rod_margin_mm[i]))))
             }
+            SK::Depth => Ok(self.depth_slack(&t)?.0),
             SK::Gate(floor) => match self.evaluate(&t, hist, false)? {
                 Some(e) => Ok(e.slack - pymax(floor, 0.0)),
                 None => Ok(f64::NAN),
@@ -1939,6 +1973,55 @@ impl PredictiveFilter {
         Ok(best)
     }
 
+    /// How far above the depth limit of a slow contact a pose is [mm], and the contact that sets it: the smallest over the
+    /// pieces of gap - level(azimuth).
+    fn depth_slack(&mut self, t: &M4) -> R<(f64, Option<crate::Contact>)> {
+        self.check()?;
+        let d = &self.depth;
+        let r = self.core.best_contact(t, |_, lb, _| lb - d.top, |c| c.signed_mm - d.level(azimuth(&c.witness_head)));
+        Ok(r.map_or((f64::INFINITY, None), |(s, c)| (s, Some(c))))
+    }
+
+    /// Whether the nearest contact of a request with the head gap `gap`, in the slow-contact band, is where there is no slow
+    /// contact (`slow_none_deg`).
+    fn at_front(&mut self, t: &M4, gap: f64) -> R<bool> {
+        if !(gap < self.cfg.slow_band_mm) {
+            return Ok(false);
+        }
+        let a = azimuth(&self.contact(t)?.witness_head);
+        Ok(self.front(a))
+    }
+
+    fn front(&self, a: f64) -> bool {
+        let (lo, hi) = self.cfg.slow_none_deg;
+        pymod360(a - lo) <= hi - lo
+    }
+
+    /// Whether a pose with the head gap `gap` is at the depth limit or above it, less 1e-3 mm for the rounding.
+    fn depth_ok(&mut self, t: &M4, gap: f64) -> R<bool> {
+        Ok(gap >= self.depth.top || self.depth_slack(t)?.0 >= -1e-3)
+    }
+
+    /// Whether no contact beyond its depth limit at `b` is deeper than at `a`.
+    fn lifts(&mut self, a: &M4, b: &M4) -> R<bool> {
+        self.check()?;
+        let (was, now) = (self.core.contacts_body(a, f64::INFINITY), self.core.contacts_body(b, f64::INFINITY));
+        let before = |piece: i64| was.iter().find(|c| c.piece == piece).map_or(f64::INFINITY, |c| c.signed_mm);
+        Ok(now.iter().all(|c| c.signed_mm >= self.depth.level(azimuth(&c.witness_head)) || c.signed_mm >= before(c.piece)))
+    }
+
+    /// Slow contact: where to go for a request `a` (scaled axes) with a head gap `gap`: the request, or the nearest pose at
+    /// the depth limit when it is deeper, so that the head slides along the shell; and the head gap there.
+    fn depth_goal(&mut self, a: &Q6, gap: f64) -> R<(Q6, f64)> {
+        if !(gap < self.depth.top) || self.depth_slack(&unscale(a))?.0 >= 0.0 {
+            return Ok((*a, gap));
+        }
+        let d = self.correction_from(a, SK::Depth, [0.0; 6])?;
+        let goal = scaled(&self.reachable(&unscale(&add6(a, &d))));
+        let gap = self.contact(&unscale(&goal))?.signed_mm;
+        Ok((goal, gap))
+    }
+
     /// Slack and its analytic gradient in scaled axes (mm, deg; extrinsic xyz Euler angles) for the head
     /// kinds: translating along the contact normal, rotating about the pose origin (causal mode).
     fn slack_grad(&mut self, kind: SK, x: &Q6) -> R<(f64, Option<Q6>)> {
@@ -1952,6 +2035,7 @@ impl PredictiveFilter {
                 (c.signed_mm - self.cfg.head_target_mm, Some(c))
             }
             SK::Predicted(v) => self.regional_active(&t, v)?,
+            SK::Depth => self.depth_slack(&t)?,
             _ => return Ok((f64::NAN, None)),
         };
         let Some(c) = c else { return Ok((s, None)) };
@@ -1975,8 +2059,10 @@ impl PredictiveFilter {
 
     fn correction_from(&mut self, a: &Q6, kind: SK, d0: Q6) -> R<Q6> {
         let cfg = self.cfg.clone();
+        // a depth is a limit, not a margin: nearly no overshoot, as it would be a jump when the request crosses it
+        let (iters, overshoot) = if matches!(kind, SK::Depth) { (DEPTH_ITERS, 0.01) } else { (cfg.proj_iters, cfg.overshoot_mm) };
         let mut d = d0;
-        for _ in 0..cfg.proj_iters {
+        for _ in 0..iters {
             let x = add6(a, &d);
             let (s, g) = self.slack_grad(kind, &x)?;
             if !s.is_finite() || s >= 0.0 {
@@ -1996,7 +2082,7 @@ impl PredictiveFilter {
             let step: Q6 = std::array::from_fn(|i| g[i] / w[i]);
             let gs: f64 = (0..6).map(|i| g[i] * step[i]).sum();
             for i in 0..6 {
-                d[i] += (-s + cfg.overshoot_mm) * step[i] / gs;
+                d[i] += (-s + overshoot) * step[i] / gs;
             }
         }
         Ok(d)
@@ -2323,7 +2409,7 @@ impl PredictiveFilter {
             }
         }
         if allowed {
-            return match self.g6(prev, &tc, rh) {
+            return match self.g6(prev, &tc, rh, caps) {
                 Ok(e) => Ok((e, "allowed")),
                 Err(Abort::Budget) => {
                     self.budget_hit = true;
@@ -2638,9 +2724,9 @@ impl PredictiveFilter {
         Ok((held, "held"))
     }
 
-    /// Slow contact: the gentle-approach rule (reference _g6), its approach capped at `slow_mm_s`. `c_goal`: the
-    /// request's head gap.
-    fn g6(&mut self, prev: &Ev, tc: &M4, c_goal: f64) -> R<Ev> {
+    /// Slow contact: the gentle-approach rule (reference _g6), its approach capped at `slow_mm_s`, down to the depth limit
+    /// (#92). `c_goal`: the head gap of the goal.
+    fn g6(&mut self, prev: &Ev, tc: &M4, c_goal: f64, caps: &Caps) -> R<Ev> {
         let mut prev = *prev;
         if !prev.head_w.iter().all(|v| v.is_finite()) {
             // the previous output only has its cascade bound: the rule needs its exact distance and witness
@@ -2650,6 +2736,15 @@ impl PredictiveFilter {
         let prev = &prev;
         let cfg = self.cfg.clone();
         let dt = self.dt();
+        // beyond the depth limit (after a lift, or from a measured pose), no contact beyond it may go deeper; and the head
+        // does not slide to the front inside the target margin, or goes no deeper there
+        let front = |s: &Self, e: &Ev| e.head < s.cfg.head_target_mm && s.front(azimuth(&e.head_w));
+        let deep = |s: &mut Self, e: &Ev| -> R<bool> {
+            if front(s, e) && !(front(s, prev) && e.head >= prev.head) {
+                return Ok(true);
+            }
+            Ok(!s.depth_ok(&e.t, e.head)? && !s.lifts(&prev.t, &e.t)?)
+        };
         let fine = |s: &mut Self, t: &M4| -> R<Option<Ev>> {
             let Some(e) = s.evaluate(t, None, true)? else { return Ok(None) };
             let (c0, c1) = (pymin(prev.head, prev.rod), pymin(e.head, e.rod));
@@ -2669,11 +2764,40 @@ impl PredictiveFilter {
                     return Ok(None);
                 }
             }
-            Ok(Some(e))
+            Ok(if deep(s, &e)? { None } else { Some(e) })
         };
         if let Some(e) = fine(self, tc)? {
             return Ok(e);
         }
+        let mut tc = *tc;
+        let at_limit = match self.evaluate(&tc, None, true)? {
+            Some(e) => deep(self, &e)?,
+            None => false,
+        };
+        if at_limit {
+            // slide along the limit
+            let x = scaled(&tc);
+            let d = self.correction_from(&x, SK::Depth, [0.0; 6])?;
+            tc = self.rate_limit(&prev.t, &unscale(&add6(&x, &d)), caps).0;
+            if let Some(e) = fine(self, &tc)? {
+                return Ok(e);
+            }
+            if c_goal > prev.head {
+                // the goal is higher: lift straight up. On the way out a contact can come to a region with a shallower limit,
+                // and the limit alone could hold the head there for good
+                for part in WAY_OUT_PARTS {
+                    let mut up = prev.t;
+                    up[2][3] += part * 1e-3 * cfg.release_mm_s * dt;
+                    let up = self.rate_limit(&prev.t, &up, caps).0;
+                    if let Some(e) = self.evaluate(&up, None, true)? {
+                        if self.lifts(&prev.t, &up)? {
+                            return Ok(e);
+                        }
+                    }
+                }
+            }
+        }
+        let tc = &tc;
         let (mut lo, mut hi) = (0.0, 1.0);
         let mut best = None;
         for _ in 0..cfg.bisect_iters + 2 {
@@ -2690,7 +2814,10 @@ impl PredictiveFilter {
             return Ok(b);
         }
         let t = interpolate(&prev.t, tc, 2f64.powi(-((cfg.bisect_iters + 2) as i32)));
-        Ok(self.evaluate(&t, None, true)?.unwrap_or(*prev))
+        match self.evaluate(&t, None, true)? {
+            Some(e) if !deep(self, &e)? => Ok(e),
+            _ => Ok(*prev),
+        }
     }
 
     // ---------------------------------------------------------------- effective request
@@ -2967,7 +3094,10 @@ impl PredictiveFilter {
         }
         // the request's head gaps: the decision, then the report of each tick (the same query)
         let gaps: Vec<f64> = req_t.iter().map(|t| self.contact(t).map(|c| c.signed_mm)).collect::<R<_>>()?;
-        let allowed = slow_contact(&cfg, &gaps);
+        let mut allowed = slow_contact(&cfg, &gaps);
+        for (t, g) in req_t.iter().zip(&gaps) {
+            allowed = allowed && !self.at_front(t, *g)?;
+        }
         let a: Vec<Q6> = req_t.iter().map(scaled).collect();
         let mut steps: Vec<(f64, f64)> = req_t.windows(2).map(|w| pose_delta(&w[0], &w[1])).collect();
         if steps.is_empty() {
@@ -2981,7 +3111,12 @@ impl PredictiveFilter {
         let wcaps = self.world_caps(&wsteps);
         // shaping
         let mut d = a.clone();
-        if !allowed {
+        let mut goal_gap = gaps.clone();
+        if allowed {
+            for k in 0..n {
+                (d[k], goal_gap[k]) = self.depth_goal(&a[k], gaps[k])?;
+            }
+        } else {
             let mut ct = vec![];
             for x in &a {
                 ct.push(self.correction(x, SK::Target, None)?);
@@ -3057,7 +3192,7 @@ impl PredictiveFilter {
                 }
                 Some((p, pby)) => {
                     let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, pby), by };
-                    self.tick(&p, &td, &td, &hist, allowed, &caps, gaps[k])?
+                    self.tick(&p, &td, &td, &hist, allowed, &caps, goal_gap[k])?
                 }
             };
             hist.remove(0);
@@ -3135,6 +3270,7 @@ impl PredictiveFilter {
         // the measured pose starts the request's gap history, held over the window as the lag history is: a jump
         // from it into the shell is a fast approach
         self.cs.gaps = vec![ev.head; slow_ticks(&self.cfg) + 1];
+        self.cs.slow = true;
         self.cs.last = last;
         self.cs.hist = hist;
         self.cs.prev = Some(ev);
@@ -3148,7 +3284,11 @@ impl PredictiveFilter {
     /// steps (the speed rule's reference) and its extrapolation restart, so the jump between the requests before
     /// and after the gap neither widens the rate limit nor is extrapolated.
     pub fn mark_gap(&mut self) {
-        self.cs.gaps.clear(); // slow contact: no speed across the gap (a latch stays)
+        // slow contact: the last request's gap, held until now: a request that came nearer meanwhile was not seen to do it
+        // slowly
+        if let Some(g) = self.cs.gaps.last().copied() {
+            self.cs.gaps = vec![g; slow_ticks(&self.cfg) + 1];
+        }
         self.cs.steps.clear();
         self.cs.wsteps.clear();
         self.cs.req.clear();
@@ -3461,10 +3601,10 @@ impl PredictiveFilter {
     /// Slow contact, live (#44): adds the request's head gap of this tick and returns whether the tick follows the
     /// gentle-approach rule: once the request has come within the target margin, until it leaves the band, as the
     /// whole-move rule asks the move to come within it (a fast move's turning point just inside the band, fear1's at
-    /// 5.4 mm, keeps its margins). A window that ends in the band and closes faster than `slow_mm_s` latches until
-    /// the request leaves the band, has stayed slow for `slow_rearm_s`, or a reset: a fast approach keeps its margins
-    /// through a reversal, and a head left low, or a slow move that follows, then settles gently. Never allowed before a whole window of gaps (no history: the first tick after a reset without a
-    /// measured seed, or after a gap in the calls).
+    /// 5.4 mm, keeps its margins). A window that ends in the band and closes faster than `slow_mm_s` ends it until the
+    /// request leaves the band: a fast approach keeps its margins through a reversal and through a stop, however long
+    /// (#92). A request first seen in the band was not seen to come slowly: margins too, unless the head was measured
+    /// (`seed_measured`): then the request's speed from there counts.
     fn slow_tick(&mut self, gap: f64) -> bool {
         let n = slow_ticks(&self.cfg);
         let dt = self.dt();
@@ -3475,7 +3615,7 @@ impl PredictiveFilter {
             g.drain(..g.len() - n - 1);
         }
         if gap >= band {
-            (self.cs.fast, self.cs.near) = (false, false);
+            (self.cs.slow, self.cs.near) = (true, false);
             // lifting off: the gentle rule until the head itself is clear, as the margins' gate, which refuses any step
             // that lowers the clearance, could hold it on the shell for good
             return self.cs.last_allowed && self.cs.prev.as_ref().is_some_and(|p| p.head < self.cfg.head_target_mm);
@@ -3488,16 +3628,10 @@ impl PredictiveFilter {
         }
         // a gap of the window above the cascade's report band (13 mm) is a lower bound: the speed is then at least
         // (13 - 6) / 0.06 s, far above slow_mm_s, so the bound cannot hide a fast approach
-        if closing_speed(g, g.len() - 1, n, dt).is_some_and(|v| !(v <= slow)) {
-            self.cs.fast = true;
-            self.cs.calm = 0;
-        } else {
-            self.cs.calm += 1;
-            if self.cs.calm as f64 * dt >= self.cfg.slow_rearm_s {
-                self.cs.fast = false;
-            }
+        if self.cs.req_front || closing_speed(g, g.len() - 1, n, dt).is_some_and(|v| !(v <= slow)) {
+            self.cs.slow = false;
         }
-        !self.cs.fast && self.cs.near && g.len() > n && self.cs.prev.is_some()
+        self.cs.slow && self.cs.near && g.len() > n && self.cs.prev.is_some()
     }
 
     fn step_inner(&mut self, h: &M4, body_yaw: f64) -> R<PredictiveTick> {
@@ -3529,6 +3663,12 @@ impl PredictiveFilter {
             }
         };
         self.cs.req_gap = Some(rh);
+        if cached.is_none() {
+            let outer = self.limit.take();
+            let front = self.at_front(&tr, rh);
+            self.limit = outer;
+            self.cs.req_front = front?;
+        }
         let allowed = match decided {
             Some(a) => a,
             None => self.slow_tick(rh),
@@ -3582,7 +3722,17 @@ impl PredictiveFilter {
             let q = self.queries();
             self.limit = Some(q + ((l.saturating_sub(q)) as f64 * self.cfg.shape_share) as u64);
         }
-        let d0 = if allowed || left.is_some() {
+        let mut goal_gap = rh;
+        let d0 = if allowed {
+            match self.depth_goal(&a, rh) {
+                Ok((goal, gap)) => {
+                    goal_gap = gap;
+                    goal
+                }
+                Err(Abort::Budget) => a, // the gate keeps the limit
+                Err(e) => return Err(e),
+            }
+        } else if left.is_some() {
             a
         } else if self.cs.prev.is_none() {
             match self.correction(&a, SK::Target, None) {
@@ -3603,7 +3753,7 @@ impl PredictiveFilter {
             (Some(l), ..) => l,
             (None, Some(p), Some(caps)) => {
                 let hist = self.cs.hist.clone();
-                self.tick(&p, &td, &tr, &hist, allowed, &caps, rh)?
+                self.tick(&p, &td, &tr, &hist, allowed, &caps, if allowed { goal_gap } else { rh })?
             }
             _ => {
                 let (mut acc, mut h) = self.first(&td, &tr, allowed)?;
@@ -3697,7 +3847,15 @@ impl PredictiveFilter {
             _ => Some((acc.t, 0)),
         };
         if self.cs.still.is_some_and(|(_, n)| n >= self.ticks_of(HOLD_REPORT_S)) {
-            t.hold = Some(if un { "request_unsafe" } else { self.why_held(&acc, &tr, rh, gate_cut)? });
+            t.hold = Some(if un {
+                "request_unsafe"
+            } else if allowed && d0 != a {
+                "depth_limit"
+            } else if !allowed && !self.cs.slow && rh < self.cfg.head_target_mm && !acc.unknown() && !gate_cut {
+                "no_slow_approach"
+            } else {
+                self.why_held(&acc, &tr, rh, gate_cut)?
+            });
         }
         let blocked = self.cs.held as i64 >= self.ticks_of(HOLD_REPORT_S) && t.hold == Some("blocked");
         self.cs.inside = acc.slack < 0.0 && (self.cs.inside || blocked);
@@ -3869,6 +4027,18 @@ mod tests {
         assert!((r.need(15.0, 0.0) - 0.0).abs() < 1e-12 && (r.need(30.0, 0.0) - 1.1).abs() < 1e-12);
         // periodic
         assert!((r.need(-45.0, 60.0) - r.need(315.0, 60.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_depth_limit_has_no_step_between_regions() {
+        let c = PredictiveConfig::shipped().unwrap();
+        let d = DepthRule::new(&c);
+        for (az, mm) in &c.slow_depth_mm {
+            assert_eq!(d.level(*az), *mm);
+        }
+        assert_eq!(d.top, -2.0);
+        assert!((0..3600).all(|k| (d.level(k as f64 * 0.1) - d.level(k as f64 * 0.1 + 0.1)).abs() < 0.031));
+        assert_eq!(d.level(-45.0), d.level(315.0));
     }
 
     #[test]

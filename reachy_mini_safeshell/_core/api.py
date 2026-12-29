@@ -195,8 +195,8 @@ def adjust(move, *, filter: str = "predictive", geometry: str = "pollen-fine", c
 
     A slow contact rests on the shell as the move asks, whatever its name: with Predictive clearance, a move whose
     head comes within 3 mm of the shell and never approaches it faster than 20 mm/s once within 6 mm (judged on the
-    whole move) is followed down to the shell gently instead of being held at the margins; its frames are flagged
-    ``allowed``. SafeShell does not limit how hard a slow move presses on the shell. Raises ``ValueError`` for a
+    whole move) is followed down to the shell gently instead of being held at the margins, no deeper than a limit for
+    each side of the shell; its frames are flagged ``allowed``. SafeShell does not know how hard it presses. Raises ``ValueError`` for a
     non-finite pose, body yaw or time in a frame that is not missing, and ``NoSafeCopy`` (nothing cached) when the
     filtered copy would still reach into the model (for a slow contact: deeper than the move itself).
     """
@@ -214,8 +214,8 @@ def adjust(move, *, filter: str = "predictive", geometry: str = "pollen-fine", c
     prof = _profile(geometry)
     pin = prof.sha256
     settings = _predictive_settings_hash() if filter == "predictive" else f"margin_mm={_target_margin(geometry)}"
-    # "meta5": entries cached before the slow-contact rule (#44) are made again
-    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta5"
+    # "meta6": entries cached before the depth limit of a slow contact (#92) are made again
+    key = hashlib.sha256(f"{_content_hash(tr)}|{filter}{settings}|{geometry}|{pin}|{_version()}|{_reachy_mini()}|meta6"
                          .encode()).hexdigest()[:32]
     path = None
     if cache:
@@ -357,10 +357,12 @@ class SafePoseFilter:
 
     A slow contact rests on the shell, whatever the move (``tag`` is not used). Once a target has come within 3 mm of
     the shell without approaching it faster than 20 mm/s (over 60 ms, within 6 mm of it), the head follows it down
-    gently instead of being held at the margins, until the target leaves the 6 mm band. A faster approach keeps the
-    margins until then, through a stop or a reversal. The speed needs the targets' history: after ``reset()`` the
-    first ticks keep the margins; after ``reset(measured_pose)``, a jump from the measured pose counts as an approach.
-    SafeShell does not limit how hard a slow contact presses on the shell.
+    gently instead of being held at the margins, until the target leaves the 6 mm band. It goes no deeper than a limit
+    for each side of the shell (``slow_depth_mm`` in the parameter file), then holds or slides along the shell. There is
+    no slow contact at the front (``slow_none_deg``). A faster approach keeps the margins until the target has left the
+    band, however long it stops there. So does a target first seen in the band, after ``reset()``; after
+    ``reset(measured_pose)``, a jump from the measured pose counts as an approach. SafeShell does not know
+    how hard a slow contact presses on the shell.
 
     ``last`` holds the last tick's report. ``last["hold"]`` says why the head has stayed in place, short of the target,
     for 0.5 s (see ``SafeShell.status``); else None. With the flag ``unknown_prediction``, the tracking model has no
@@ -472,7 +474,12 @@ class SafeShell:
     ``status``: "ok", or why the head has stayed in place, short of the target, for 0.5 s; at once when the filter has
     no pose to send or fails:
 
-    * "request_unsafe": the head could not rest on the target: too near the shell or the rods, or out of reach;
+    * "no_slow_approach": the target is on the shell, and it did not come there slowly, or it is at the front of the
+      shell, where the head never rests: the head stays clear until the target has gone 6 mm away and comes back slowly
+      on another side;
+    * "depth_limit": the head rests on the shell as deep as it may, and the target is deeper;
+    * "request_unsafe": the head could not rest on the target for another reason: too near the shell or the rods, or out
+      of reach;
     * "blocked": the target is clear, but the filter finds no way to it;
     * "unknown_prediction": the tracking model has no solution for the pose held, and the way to neutral is not clear;
     * "budget": the tick's work budget ran out;
@@ -581,8 +588,8 @@ def play(traj, mini=None, *, goto_start_s: float = 1.0, antennas: bool = True,
     a warning. ``mini``: a connected ``ReachyMini``; if None, one is opened (and closed)
     with the default settings. The pose approached first goes through the filter like any frame (no approach when
     it has nothing checked), but the SDK's interpolation to it is not filtered: start from a neutral pose. Through
-    the filter, that first pose is never let down to the shell (there is no speed history yet): a move that rests on
-    the shell slowly (``waiting``) starts at the margins and settles on the shell within a few seconds. An adjusted
+    the filter, a move that starts on the shell (``waiting``) is kept clear of it: nothing shows that the head came there
+    slowly. An adjusted
     copy plays as it is.
     """
     if mini is None:

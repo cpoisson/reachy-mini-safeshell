@@ -7,9 +7,21 @@
 - `SafeShell.status` says why the head stays short of its target: `"ok"`, or `"request_unsafe"`, `"blocked"`,
   `"unknown_prediction"`, `"budget"`, `"latched"`, `"error"` or `"inactive"` (#95). `SafePoseFilter` gives the same reason in
   `last["hold"]`.
+- Two more values: `"no_slow_approach"` (the target is on the shell and did not come there slowly) and `"depth_limit"` (the
+  target is deeper than the head may go) (#92).
 
 **Changed**
 
+- Live, only a slow approach may touch the shell (#92). After a fast approach, the head stays clear until the target has
+  gone 6 mm away, however long it waits. Before, the head went down to the target after 2 s. A target first seen on
+  the shell is not followed down either, unless the head is measured there. The setting `slow_rearm_s` is gone; a parameter
+  file that has it still loads.
+  - `waiting`, `mini-deep-sleep`, `toc-toc-toc` and `wake-mini-up` start on the shell. Live, they rest only if the head is
+    measured near their first pose. `adjust` is as before.
+- There is no slow contact at the front of the shell, live and in `adjust` (#92): leaning forward or turning, the head keeps the
+  normal margins. The new setting `slow_none_deg` gives the range. The resting moves do not change: they rest on the sides.
+- A slow contact stops at a depth limit for each side of the shell, live and in `adjust` (#92): the new setting
+  `slow_depth_mm`. The limit at the back comes from one reading on one robot. Not tested on a robot yet.
 - Live, for a pose where the tracking model has no solution, `last` gives NaN for the predicted distances and the slack,
   with the new flag `unknown_prediction` (#95). Before, it gave −∞ without a flag.
 - The package supports Python 3.11 (#90). The wheel is built for 3.11 (`abi3-py311`) and works on newer versions.

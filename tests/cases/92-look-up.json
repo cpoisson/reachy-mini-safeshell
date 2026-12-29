@@ -1,0 +1,19 @@
+{
+ "what": "#92, on the robot: the target goes quickly to 'look up', 15.8 mm into the shell in the model, and stays there. The head waited, then went down to it. The height is a guess that gives this depth: it was not recorded.",
+ "press": [
+  [
+   [
+    0,
+    0,
+    -15.6,
+    -3,
+    -40,
+    0
+   ],
+   0.4,
+   30.0
+  ]
+ ],
+ "keeps": 3.0,
+ "ends": "neutral"
+}

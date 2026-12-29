@@ -79,7 +79,9 @@ if sent is not None:
 
   | `status` | Meaning | What the app can do |
   |---|---|---|
-  | `request_unsafe` | The head could not rest on the target: too near the shell or the rods, or out of reach | Send another target |
+  | `no_slow_approach` | The target is on the shell, and it did not come there slowly: the head stays clear ([slow contact](#slow-contact)) | Nothing, or go 6 mm away and come back slowly |
+  | `depth_limit` | The head rests on the shell as deep as it may, and the target is deeper | Nothing |
+  | `request_unsafe` | The head could not rest on the target for another reason: too near the shell or the rods, or out of reach | Send another target |
   | `blocked` | The target is clear, but the filter finds no way to it | Go through another pose, for example neutral |
   | `unknown_prediction` | The tracking model has no solution where the head is, and the way to neutral is not clear | Stop, and free the head by hand |
   | `budget` | The filter ran out of work for this tick | Report it as a bug if it lasts |
@@ -105,20 +107,34 @@ onto the shell and stay there. SafeShell lets any move do this, whatever its nam
   6 mm counts.
 
 The head is then followed down gently, at most 20 mm/s toward the shell and 10 mm/s along it, instead of being held
-at the margins. When the target leaves, the head lifts off with it. Any faster approach keeps the margins until the head is 6 mm away again. Live, it
-also ends once the target has been slow for 2 s: a head left low, or a resting move played right after another one,
-then settles gently. On one robot, the moves that touched gently closed at 13 to 18 mm/s, the slowest one that hit at 37 to
-50 mm/s.
+at the margins. When the target leaves, the head lifts off with it. After any faster approach, the head stays clear until the target is
+6 mm away again. Waiting does not change this: a target that comes fast and stops on the shell is never followed down. On one
+robot, the moves that touched gently closed at 13 to 18 mm/s, the slowest one that hit at 37 to 50 mm/s.
 
-SafeShell judges speed, not force. It does not limit how hard or how deep a slow move presses on the shell. Whether
-the daemon or the motors limit a sustained press has not been checked: if they do not, nothing stops a slow, strong
-press.
+There is no slow contact at the front of the shell (45° on each side): leaning forward or turning the head there, it stays at the
+margins. On one robot, it ended 2 to 5 mm closer to the front than the pose sent, so it can still touch there.
+
+Elsewhere, the head goes down to a limit, then holds or slides along the shell. The limit depends on the side of the shell, and it is a gap in
+the collision model, not a real depth:
+
+| Side | Limit | Source |
+|---|---|---|
+| Left, right, and the back right | -6.5 mm | Pollen's resting moves; `waiting` measured on one robot |
+| Back | -2.0 mm | Provisional: one reading on one robot |
+| Back left | -2.0 mm | No measurement, the careful value |
+
+The exact sectors are in [decision 0004](decisions/0004-slow-contact-depth.md) (proposed). To change the values, see
+`slow_depth_mm` in the [parameter file](#settings).
+
+SafeShell judges speed and depth, not force. Whether the daemon or the motors limit a sustained press has not been checked.
 
 * `adjust` judges the whole move: a slow move is followed down on every frame, and any other move is filtered as
-  before. Its copy goes no deeper than the move.
-* Live (`SafeShell`, `SafePoseFilter`, the daemon hook), the speed needs the last 60 ms of targets. After a restart
-  without a measured pose, the first targets keep the margins. `play` has no measured pose: a move that starts on
-  the shell starts at the margins and settles onto it within a few seconds. `play(adjust(move))` plays it as it is.
+  before. Its copy goes no deeper than the move or the limit.
+* Live (`SafeShell`, `SafePoseFilter`, the daemon hook), the filter must see the target come slowly through the 6 mm.
+  A move that starts on the shell, like `waiting`, rests only if the head is measured within about 1 mm of its first pose when the
+  filter starts. `play` with a `safe_filter` has no measured pose: it keeps such a move clear of the shell. `play(adjust(move))`
+  plays it as it is.
+* `check` with `allow_retract=True` accepts a slow move at any depth: it does not apply the limit.
 * Target clearance has no such rule: it keeps its margin on every move.
 
 ## Verify your setup

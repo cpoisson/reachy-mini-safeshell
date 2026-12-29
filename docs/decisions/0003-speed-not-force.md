@@ -17,7 +17,7 @@ without moving (a strong static press). A gentle contact is wanted: some moves r
 - **SafeShell handles speed**: impacts and rubbing. A slow contact and a resting head are let through, to keep the
   move expressive.
 - **A strong static press is handled first by motor control**, as the safety net. SafeShell is best effort there: it
-  adds no limit on depth or force for it.
+  adds no limit on depth or force for it. *(A change is proposed: [0004](0004-slow-contact-depth.md) adds a limit on depth.)*
 
 ## Evidence
 

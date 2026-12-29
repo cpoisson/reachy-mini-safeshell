@@ -334,7 +334,8 @@ The class of the output tells you which step gave it: `ordinary`, `shaped`, `pro
 
 When the head stays in place for 0.5 s and is not at the request, `hold` gives the reason (`why_held`). The filter calculates if
 the head could rest on the request. If not, the reason is `request_unsafe`. If yes, it is `blocked`: the search is local, and it
-found no way. After a `blocked` hold in a predicted margin, the gate ignores differences of 0.000001 mm until the head is out: a
+found no way. Two reasons come from slow contact: `no_slow_approach` (the request is on the shell and did not come there slowly)
+and `depth_limit` (the head is at the limit and the request is deeper). After a `blocked` hold in a predicted margin, the gate ignores differences of 0.000001 mm until the head is out: a
 rounding error could refuse each step out.
 
 ### Fail-safe procedure
@@ -363,9 +364,23 @@ the shell, it must never close at more than 20 mm/s. If the request obeys the ru
 These ticks have the flag `allowed`.
 
 Full mode applies the rule one time, to the full move (`slow_contact`). Causal mode applies it on each tick, from
-the recent gaps of the request (`slow_tick`). In causal mode, a fast approach locks the margins. The lock stops when one of these
-conditions occurs: the request goes out of the 6 mm band, the request stays slow for 2 s (`slow_rearm_s`), or a
-reset.
+the recent gaps of the request (`slow_tick`). In causal mode, the filter must see the request come through the band slowly. A
+fast approach locks the margins until the request goes out of the 6 mm band, however long it stays there. The margins also apply
+to a request that is in the band at the first tick. If the filter starts from a measured pose, the speed counts from there.
+
+**Front** (`at_front`). There is no slow contact when the nearest contact of the request is at the front (`slow_none_deg`). The
+margins apply until the request goes out of the band. In full mode, one such frame is sufficient to apply the margins to the full move.
+`g6` also refuses a step that brings the nearest contact of the head there, if the head is less than 3 mm from the shell.
+
+**Depth limit** ([decision 0004](decisions/0004-slow-contact-depth.md), proposed). A slow contact cannot go deeper than
+`slow_depth_mm`, which has a value for each 45° sector, as the head rule (`DepthRule`). The test uses the contact with each
+shell block, at its own azimuth.
+
+1. If the request is deeper, `depth_goal` moves it to the nearest pose at the limit. The head goes there.
+2. `g6` refuses each step that goes beyond the limit. It then tries the same step moved to the limit. Thus the head slides
+   along the shell.
+3. If the goal is higher than the head, `g6` can also lift the head vertically. In this case only, a contact can be beyond the
+   limit of a new sector, if it does not become deeper. If not, the limit could hold the head on the shell for good.
 
 ### Parameters: `config.rs`, `data/`
 
