@@ -9,6 +9,8 @@
   `last["hold"]`.
 - Two more values: `"no_slow_approach"` (the target is on the shell and did not come there slowly) and `"depth_limit"` (the
   target is deeper than the head may go) (#92).
+- One more value: `"unknown_pose"` (the robot reports a head pose that the head cannot have, and its motors give no other). No
+  head is sent (#101).
 
 **Changed**
 
@@ -40,6 +42,12 @@
 
 **Fixed**
 
+- `SafeShell` no longer starts from a wrong head pose (#101). The daemon can report one: the same motor angles fit more than one
+  assembly of the platform. On one robot with daemon 1.16.0, it reported yaw -179° and z -58 mm for a head near neutral, and
+  the first pose sent would have been a jump down into the shell. `SafeShell` now checks the reported pose against the motors.
+  If they do not match, it starts from the pose of the motors.
+  - `SafePoseFilter.reset` and `unlatch` raise `ValueError` for a measured pose that the head cannot have. The daemon hook does
+    not use such a pose.
 - Live, the head no longer stays held for good on a strong tilt (#95). The tracking model has no solution for some of these
   poses, and the filter then refused every step. It now moves the head slowly toward neutral until the model has a
   solution. It checks the joint limits, the head and the rods at each step.

@@ -71,6 +71,8 @@ pub struct PredictiveHook {
     pub calls: u64,
     pub reseeds: u64,
     pub late: u64,
+    /// measured poses the head cannot have: not used (#101)
+    pub refused: u64,
 }
 
 fn no_safe(t: &PredictiveTick) -> bool {
@@ -96,7 +98,7 @@ impl PredictiveHook {
                 .expect("worker thread");
             Worker { jobs: Some(tx), thread: Some(thread) }
         });
-        PredictiveHook { filter, worker, enforce, last_now: None, pending: None, held: None, calls: 0, reseeds: 0, late: 0 }
+        PredictiveHook { filter, worker, enforce, last_now: None, pending: None, held: None, calls: 0, reseeds: 0, late: 0, refused: 0 }
     }
 
     pub fn pipelined(&self) -> bool {
@@ -156,20 +158,23 @@ impl PredictiveHook {
 
     /// One daemon call: (request pose, body yaw, daemon monotonic time [s]) -> what to send, or an error (enforce,
     /// nothing accepted to send).
-    /// `measured`: the measured head pose (world) and body yaw when the caller has them (used on a gap only).
+    /// `measured`: the measured head pose (world) and body yaw when the caller has them (used on a gap only). A pose the
+    /// head cannot have counts as none.
     pub fn call(&mut self, pose: &M4, body_yaw: f64, now: f64, measured: Option<(M4, f64)>) -> Result<HookOut, String> {
         let gap = self.last_now.is_none_or(|l| now - l > GAP_S);
         self.last_now = Some(now);
         if gap {
             self.drain(); // pipelined: the filter is the worker's until its step returns
-            if let Some((m, b)) = measured {
-                let mut f = self.filter.lock().unwrap_or_else(|e| e.into_inner());
+            let mut f = self.filter.lock().unwrap_or_else(|e| e.into_inner());
+            let seed = measured.and_then(|(m, b)| f.measured_pose(&m, b, None).map(|m| (m, b)));
+            self.refused += (measured.is_some() && seed.is_none()) as u64;
+            if let Some((m, b)) = seed {
                 if f.seed_measured(&m, b).is_err() {
                     f.reset(); // the measured pose is out of reach: the request seeds (outside the margins only)
                 }
                 self.reseeds += 1;
             } else {
-                self.filter.lock().unwrap_or_else(|e| e.into_inner()).mark_gap();
+                f.mark_gap();
             }
         }
         if self.worker.is_none() || gap {

@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- The daemon can report a wrong head pose, and SafeShell checks it against the motors: integration.md, architecture.md,
+  CHANGELOG (#101).
 - Larger margins at the front of the shell and for the rods, from the robot: architecture.md, CHANGELOG (#98). Decision 0004
   accepted.
 - Decision 0004 (proposed): a slow contact has a depth limit, and there is no contact by waiting. Note in decision 0003;

@@ -74,7 +74,7 @@ if sent is not None:
 * `None` means no head was sent this tick: there was no safe pose. The antennas were sent alone.
 * It never raises for SafeShell; errors from the robot do. If SafeShell can't load, it logs one error and passes the targets unfiltered: `safe.active` is False. Check it to fail instead.
 * When it has sent no checked pose for 0.5 s (start, a `goto_target`, a latch), it starts again from the measured
-  head pose and body yaw; a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.
+  head pose and body yaw ([when this pose is wrong](#wrong-measured-pose)); a shorter `goto_target` is not noticed. A hold that lasts over 0.5 s is logged, at most every 5 s.
 * `safe.status` is `"ok"`, or says why the head has stayed short of its target for 0.5 s:
 
   | `status` | Meaning | What the app can do |
@@ -86,16 +86,36 @@ if sent is not None:
   | `unknown_prediction` | The tracking model has no solution where the head is, and the way to neutral is not clear | Stop, and free the head by hand |
   | `budget` | The filter ran out of work for this tick | Report it as a bug if it lasts |
   | `latched` | Three failures in a row. `SafeShell` starts again after 0.5 s | Wait |
+  | `unknown_pose` | The robot reports a pose that the head cannot have, and its motors give no other: no head is sent ([wrong measured pose](#wrong-measured-pose)) | Restart the daemon |
   | `error` | The filter failed on this target, for example a NaN | Correct the target |
   | `inactive` | SafeShell did not load: the targets pass unfiltered | Stop, or accept it |
 * `SafePoseFilter(rate_hz=...).step(pose, body_yaw)` is the filter underneath, for other loops: it raises
   `NoSafeOutput` when it has nothing checked to send; `reset(measured_pose, body_yaw)` after unfiltered motion; a
-  latch holds until `unlatch(measured_pose, body_yaw)`; `filter="target"` selects Target clearance;
+  latch holds until `unlatch(measured_pose, body_yaw)`; both raise `ValueError` for a pose the head cannot have; `filter="target"` selects Target clearance;
   `adjusted=True` (or `play(traj, mini, safe_filter=f)`) passes an adjusted copy's frames without filtering them
   twice; `f.last` holds the tick's class and slack, and the reason of a hold in `f.last["hold"]`.
 * `play` skips the filter only for an adjusted copy made with the same filter, geometry, settings and versions as
   `safe_filter`, and unchanged since; otherwise it filters every frame and logs why. `step(..., adjusted=True)` checks
   nothing.
+
+## Wrong measured pose
+
+The daemon can report a wrong head pose. It computes the pose from the motor angles, and the same angles fit more than one
+assembly of the platform. If it takes the wrong one, it can stay there. This was seen on one robot, with daemon 1.16.0: it
+reported the head at yaw -179° and z -58 mm, and the head was near neutral.
+
+When `SafeShell` starts or starts again, it checks the reported pose:
+
+* The robot gives the motor angles: `SafeShell` computes the pose from them, starting from neutral. If the reported pose is a
+  different one, it does not use it. It starts from the pose of the motors, and `status` stays `"ok"`.
+* The robot gives no motor angles: `SafeShell` refuses a pose that the head cannot have: turned more than 80° from the body, not
+  upright, past the motors' limits, or in another assembly of the platform. Then it sends the antennas only, `status` is
+  `"unknown_pose"`, and it tries again every 0.5 s. Some wrong poses cannot be seen without the motors.
+
+Both cases are logged once. To correct the daemon, put the head near neutral and restart the daemon.
+
+Until then, do not call `goto_target`, or `play` with `goto_start_s` above 0. The daemon starts these motions from the wrong
+pose, so the head can jump. SafeShell does not filter them.
 
 ## Slow contact
 

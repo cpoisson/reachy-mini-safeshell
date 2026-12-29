@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .frames import pose_delta
 from .moves import DT, Trajectory
 
 FILTERS = ("predictive", "target")  # Predictive clearance, Target clearance
@@ -415,7 +416,16 @@ class SafePoseFilter:
     def reset(self, measured_pose=None, body_yaw: float = 0.0) -> None:
         """Forget the filter's state. With the measured head pose (and body yaw) the filter continues from there, and
         a target far from it is an approach at that speed; without it, the next target seeds (accepted only outside
-        the margins). A latch stays: see ``unlatch``."""
+        the margins). A latch stays: see ``unlatch``. Raises ValueError, and changes nothing, for a pose the head cannot
+        have (the daemon can report one)."""
+        self._check_measured(measured_pose, body_yaw)
+        self._seed(measured_pose, body_yaw)
+
+    def _check_measured(self, pose, body_yaw):
+        if pose is not None and self._f.measured_pose(np.ascontiguousarray(pose, float), float(body_yaw)) is None:
+            raise ValueError("the head cannot have the measured pose")
+
+    def _seed(self, measured_pose, body_yaw):
         self._after_adjusted = None
         if self.filter == "predictive":
             if measured_pose is None:
@@ -428,7 +438,9 @@ class SafePoseFilter:
             raise ValueError("Target clearance seeds from a pose: pass the measured head pose")
 
     def unlatch(self, measured_pose=None, body_yaw: float = 0.0) -> None:
-        """Clear a latch (after repeated failures: deadline, error) and reset. An explicit decision: logged."""
+        """Clear a latch (after repeated failures: deadline, error) and reset. An explicit decision: logged. Raises
+        ValueError, and changes nothing, for a pose the head cannot have."""
+        self._check_measured(measured_pose, body_yaw)
         log.warning("safeshell: SafePoseFilter unlatched by the caller (%s)", self.filter)
         if self.filter == "predictive":
             self._f.unlatch()
@@ -451,7 +463,7 @@ class SafePoseFilter:
         if self._after_adjusted is not None:
             p, b = self._after_adjusted
             self._after_adjusted = None
-            self.reset(p, b)
+            self._seed(p, b)  # a pose sent, not measured
         out_pose, out_by, cls, slack, flags = self._f.step(pose, float(body_yaw), time.monotonic())
         self.last = dict(self._f.last or {}, cls=cls, slack_mm=float(slack), flags=list(flags))
         if "no_safe_output" in flags:
@@ -468,7 +480,8 @@ class SafeShell:
 
     Never raises for SafeShell (the robot's own errors do): if the filter cannot load, one error is logged,
     ``active`` is False and targets pass unfiltered. After 0.5 s without a checked pose (first call, a
-    ``goto_target``, a latch, no safe pose) the filter restarts from the measured head pose and body yaw. With no
+    ``goto_target``, a latch, no safe pose) the filter restarts from the measured head pose and body yaw. The daemon can
+    report a wrong pose: if it does not match the motors, SafeShell starts from the pose of the motors. With no
     safe pose, the antennas alone are sent. A hold or a missing output that lasts over 0.5 s is logged, every 5 s.
 
     ``status``: "ok", or why the head has stayed in place, short of the target, for 0.5 s; at once when the filter has
@@ -484,6 +497,8 @@ class SafeShell:
     * "unknown_prediction": the tracking model has no solution for the pose held, and the way to neutral is not clear;
     * "budget": the tick's work budget ran out;
     * "latched": three failures in a row; it restarts after 0.5 s;
+    * "unknown_pose": the robot reports a pose the head cannot have, and its motors give no other: no head is sent. It tries
+      again every 0.5 s;
     * "error": the filter failed on this target (a target that is not finite, for example);
     * "inactive": the filter did not load, and targets pass unfiltered.
 
@@ -501,6 +516,7 @@ class SafeShell:
     def __init__(self, robot, rate_hz: float = 50.0):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
         self._yaw = 0.0  # the body yaw sent last, or measured at a restart
+        self._wrong, self._retry = False, -1e9  # the robot reports a wrong pose (logged once); no head is sent before this time
         self.status = "ok"
         self._rate, self._timing, self._t0, self._last, self._n = rate_hz, True, None, -1e9, 0
         try:
@@ -532,6 +548,29 @@ class SafeShell:
                 log.warning("safeshell: the loop runs at about %.0f Hz, not %g: pass rate_hz=%.0f to SafeShell",
                             rate, self._rate, rate)
 
+    def _measured(self):
+        """(head pose, body yaw) to restart from. The pose is None when the robot reports one the head cannot have, and its
+        motors give no other. Raises when the robot gives no measurement."""
+        told = np.ascontiguousarray(self.robot.get_current_head_pose(), float)
+        try:
+            joints = np.asarray(self.robot.get_current_joint_positions()[0], float)
+            yaw = float(joints[0])
+        except Exception:  # no body yaw: only a wrong pose is worth a hold
+            if self._f._f.measured_pose(told, self._yaw) is not None: raise
+            pose, yaw = None, self._yaw
+        else:
+            motors = joints[1:7]  # six zeros are a placeholder: near neutral they are about +-34 degrees
+            pose = self._f._f.measured_pose(told, yaw, motors if len(motors) == 6 and motors.any() else None)
+        far = (np.inf, 0) if pose is None else pose_delta(pose, told)
+        wrong = not (far[0] < 0.02 and far[1] < 0.35)  # nearer: read while the head moves
+        if wrong and not self._wrong:
+            log.warning("safeshell: the robot reports a wrong head pose (z %.0f mm, yaw %.0f deg): %s. Restart the daemon to "
+                        "correct it; until then, goto_target can make the head jump", 1e3 * told[2, 3],
+                        np.degrees(np.arctan2(told[1, 0], told[0, 0])),
+                        "no head is sent" if pose is None else "SafeShell starts from the pose of the motors")
+        self._wrong = wrong
+        return pose, yaw
+
     def set_target(self, head, antennas=None, body_yaw: float | None = None):
         f, now = self._f, time.monotonic()
         if f is None:
@@ -540,13 +579,21 @@ class SafeShell:
         if self._timing: self._time_loop(now)
         if now - self._ok > 0.5:  # restart from where the head is, never from the request
             try:
-                pose, yaw = self.robot.get_current_head_pose(), float(self.robot.get_current_joint_positions()[0][0])
-                if f.latched: f._f.unlatch()  # the logged SafePoseFilter.unlatch would repeat every 0.5 s
-                f.reset(pose, yaw)
-                self._yaw = yaw
+                if now >= self._retry:
+                    pose, yaw = self._measured()
+                    if pose is None:
+                        self._retry = now + 0.5
+                    else:
+                        if f.latched: f._f.unlatch()  # the logged SafePoseFilter.unlatch would repeat every 0.5 s
+                        f._seed(pose, yaw)
+                        self._yaw = yaw
             except Exception as e:  # noqa: BLE001
                 self._warn(now, "no measured pose to restart from (%s)", e)
                 if not f.latched: f.reset()
+            if now < self._retry:  # nobody knows where the head is: it stays there
+                self.status, self._stuck = "unknown_pose", None
+                if antennas is not None: self.robot.set_target(antennas=antennas)
+                return None
         if body_yaw is None: body_yaw = self._yaw
         try:
             head, body_yaw = f.step(head, body_yaw)

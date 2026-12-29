@@ -444,6 +444,10 @@ Apps use `SafeShell(mini)`. It wraps `mini.set_target` and adds these rules:
 - If no tested output occurs for 0.5 s, `SafeShell` starts the filter again from the **measured** head pose. This occurs
   on the first call, after a `goto_target` or after a latch. Thus the filter starts from the real position of the
   head, not from the request.
+- The daemon can report a wrong pose, because the same motor angles fit more than one assembly of the platform. Thus
+  `SafeShell` solves the motor angles again (`measured.rs`) and uses the result if the reported pose is different. The solver goes
+  from neutral to the measured angles in steps. One solve from neutral is not sufficient: it finds a wrong assembly for some
+  large turns. A solution is correct if the determinant of the six rod lines has the same sign as at neutral.
 - If no safe pose is available, `SafeShell` sends the antennas only.
 - If `body_yaw` is `None`, the body stays at the yaw sent last, or at the measured yaw after a restart.
 - `SafeShell` measures the loop rate. If the rate is more than 10 % different from `rate_hz`, it writes one warning.
@@ -456,7 +460,7 @@ filter in the daemon, immediately before the IK, so that the filter sees the fin
 
 `hook::PredictiveHook` monitors the gaps between calls. A gap is a time of more than 0.1 s with no call: the daemon
 did not run the IK. After a gap, if the daemon gives the measured head pose, the hook starts the filter again from
-this pose. If not, the filter continues from its last accepted output, because the motors kept the last joints. It
+this pose. It does not use a pose that the head cannot have. Without a pose, the filter continues from its last accepted output, because the motors kept the last joints. It
 only starts the history of the requests again. It can also run **pipelined**: the filter runs on a worker thread, one tick after the control loop. If a tick
 is slow, the hook holds the last output and does not delay the loop. The Python side reads the `SAFESHELL_*`
 settings and writes the log summaries only.
