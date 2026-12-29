@@ -29,7 +29,7 @@ fn joints7(q: &Q6) -> [f64; 7] {
     [0.0, q[0], q[1], q[2], q[3], q[4], q[5]]
 }
 
-fn pose(z: f64, yaw: f64) -> M4 {
+pub(crate) fn pose(z: f64, yaw: f64) -> M4 {
     let (s, c) = yaw.sin_cos();
     make(&[[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]], &[0.0, 0.0, z])
 }
@@ -42,7 +42,7 @@ fn same(a: &M4, b: &M4) -> bool {
 impl Kin {
     /// The six rods' lines as a determinant (Plucker coordinates, lengths over 40 mm). It is zero where two assemblies
     /// meet: neutral's assembly keeps neutral's sign, and the wrong ones next to it have the other sign.
-    fn assembly(&self, t_body: &M4, q: &Q6) -> f64 {
+    pub(crate) fn assembly(&self, t_body: &M4, q: &Q6) -> f64 {
         let (r, mut p) = (rot(t_body), pos(t_body));
         p[2] += self.p.head_z_offset;
         let mut m = nalgebra::Matrix6::<f64>::zeros();
@@ -62,6 +62,12 @@ impl Kin {
         m.determinant()
     }
 
+    /// How far a body pose with the motor angles `q` is from the point where two assemblies meet (`assembly`): 1 at
+    /// neutral, 0 at that point, negative past it.
+    pub(crate) fn side(&self, t_body: &M4, q: &Q6) -> f64 {
+        self.assembly(t_body, q) / self.neutral
+    }
+
     /// The six motor angles of a body pose the head can have, else None: in reach, within the limits, and in neutral's
     /// assembly.
     fn possible(&mut self, t_body: &M4) -> Option<Q6> {
@@ -78,10 +84,7 @@ impl Kin {
             return None;
         }
         let q: Q6 = std::array::from_fn(|i| j[i + 1]);
-        let neutral = pose(0.0, 0.0);
-        let j0 = self.ik_fixed(&neutral, 0.0);
-        let q0: Q6 = std::array::from_fn(|i| j0[i + 1]);
-        (self.assembly(t_body, &q) * self.assembly(&neutral, &q0) > 0.0).then_some(q)
+        (self.side(t_body, &q) > 0.0).then_some(q)
     }
 
     /// The body pose the head can have with six motor angles, None if none is found; an error if there are several: nothing

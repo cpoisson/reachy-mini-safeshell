@@ -176,3 +176,36 @@ def test_reset_and_unlatch_refuse_a_pose_the_head_cannot_have(kind):
         with pytest.raises(ValueError, match="cannot have"):
             call(REPORTED, 0.0)
     assert f._f.has_output
+
+
+TWO = [(38.49, 1.42, -10.41, -24.38, -40.38, 35.14), (-43.84, 39.06, -18.69, 32.21, 38.21, 16.33),
+       (-36.97, -44.22, -23.07, -28.35, 36.36, 1.79)]  # slow requests past the point where two assemblies meet (#104)
+
+
+@pytest.mark.parametrize("goal", TWO)
+def test_a_start_from_the_motors_takes_the_pose_sent(goal, clock):
+    """Two poses fit the same motors near that point: 3 to 8 mm and 7 to 17 degrees apart on the poses sent before."""
+    f = safeshell.SafePoseFilter()
+    f.reset(np.eye(4))
+    for k in range(250):
+        p, _ = f.step(mm_deg(*np.asarray(goal) * min(1.0, (k + 1) / 200)))
+        if k % 10 == 9:
+            start = f._f.measured_pose(np.ascontiguousarray(p), 0.0, motors(p))
+            assert start is not None and near(start, p, 0.1, 0.1), k
+    g = safeshell.SafeShell(Robot(p, [0.0, *motors(p)]))
+    assert near(run(g, clock, p)[0], p, 1.0, 1.0)
+
+
+def test_the_head_comes_back_from_past_the_point_where_two_assemblies_meet():
+    """Only an adjusted copy, sent without a check, can bring the head there."""
+    f = safeshell.SafePoseFilter()
+    past = mm_deg(-23.68, -30.35, -10.62, -33.2, 35.6, -2.64)
+    assert f._f.measured_pose(past, 0.0) is None
+    f.step(past, adjusted=True)
+    back = False
+    for _ in range(150):
+        p, _ = f.step(np.eye(4))
+        ok = f._f.measured_pose(np.ascontiguousarray(p), 0.0) is not None
+        assert ok or not back
+        back = ok
+    assert back and np.allclose(p, np.eye(4), atol=1e-3)

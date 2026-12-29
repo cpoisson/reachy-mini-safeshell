@@ -292,6 +292,12 @@ The **slack** of a candidate is the smallest of the three terms (`gate_slack`). 
 more. If the last output was already in the margins, the gate also accepts a slack that is not worse than before
 (`Floor`).
 
+**Two assemblies.** Near the motors' limits, two poses of the head can fit the same motor angles. In causal mode, the gate refuses
+a pose near the point where the two meet, or past it (`Kin::side`: 1 at neutral, 0 at this point, `SIDE_MIN` is 0.02). Thus a
+start from the motor angles finds the pose that was sent (#104). If the last output is already nearer to this point, or past it, a
+step must not go farther. Then the head leaves by the usual steps toward its request. Only an adjusted copy can bring the head
+there, because the filter does not check these copies. Full mode does not have this test.
+
 **Unknown prediction.** For some poses with a strong tilt, the tracking model gives joints that the platform cannot have. The
 prediction then has no solution. It is not clear, and it is not a depth: its terms and its slack are NaN, and the output
 has the flag `unknown_prediction`. The gate never accepts such a candidate and never uses it as a floor.
