@@ -38,6 +38,8 @@ def test_replay_keeps_the_references_verdict(name):
     except Exception:  # noqa: BLE001
         pytest.skip("emotions dataset not available")
     f = safeshell.SafePoseFilter()
+    if name in RETRACT | RESTING_NOW:  # they start on the shell: only a head measured there rests (#92)
+        f.reset(move.head[0], float(move.body_yaw[0]))
     body = []
     for head, yaw in zip(move.head, move.body_yaw):
         f.step(head, float(yaw))

@@ -1,7 +1,8 @@
 """The live filter must come back to neutral from any pose it can be in, or say why not (#95).
 
 Random starts with a fixed seed, and the stored cases of ``tests/cases/``: one JSON file for each fault found, with the pose
-where the filter starts (``start``, or neutral) and the slow presses that follow (``press``). To add one, copy a file.
+where the filter starts (``start``, or neutral), the presses that follow (``press``: pose, seconds to go there, seconds there)
+and the head gap to keep meanwhile (``keeps``). To add one, copy a file.
 
 A larger search, by hand: ``python tests/test_escape.py 5000`` prints the counts and every start that stays held.
 """
@@ -172,11 +173,12 @@ def seeded(i):
     return dict(escape(f, body_to_world(pose(x), yaw), yaw), kind=kind, x=x.round(2).tolist(), yaw=round(float(np.degrees(yaw))))
 
 
-def press(f, x, yaw, ramp, hold):
-    """Lower the request from neutral to x [mm, degrees] in ``ramp`` seconds, then keep it there; the last pose sent."""
+def press(f, x, yaw, ramp, hold, keeps=-np.inf):
+    """Lower the request from neutral to x [mm, degrees] in ``ramp`` seconds, then keep it there; the last pose sent.
+    ``keeps``: the head gap [mm] that must stay."""
     for k in range(int((ramp + hold) * 50)):
         p, _ = f.step(body_to_world(pose(np.asarray(x) * min(1.0, (k + 1) / 50 / ramp)), yaw), yaw)
-        reported(f.last)
+        assert reported(f.last)["target_head_mm"] >= keeps, k
     return p
 
 
@@ -219,7 +221,7 @@ def test_stored_case(path):
     sent = body_to_world(pose(case.get("start", [0.0] * 6)), yaw)
     f.reset(sent, yaw)
     for x, ramp, hold in case.get("press", []):
-        sent = press(f, x, yaw, ramp, hold)
+        sent = press(f, x, yaw, ramp, hold, case.get("keeps", -np.inf))
     o = escape(f, sent, yaw, still="press" not in case)
     verify(o)
     assert (o["hold"] or "neutral") == case["ends"], o

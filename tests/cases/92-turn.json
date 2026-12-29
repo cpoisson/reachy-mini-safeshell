@@ -1,0 +1,19 @@
+{
+ "what": "#92, on the robot: turned slowly to 60 degrees, a cheek touched the front of the shell (pose sent at 3.0 mm in the model, measured at 0.8 to 1.1 mm).",
+ "press": [
+  [
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    60
+   ],
+   8.0,
+   5.0
+  ]
+ ],
+ "keeps": 3.0,
+ "ends": "neutral"
+}

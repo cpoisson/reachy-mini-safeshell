@@ -78,10 +78,11 @@ pub struct PredictiveConfig {
     pub slow_mm_s: f64,
     pub slow_band_mm: f64,
     pub slow_window_s: f64,
-    /// live: a fast approach keeps the margins until the request leaves the band, or has not closed faster than
-    /// slow_mm_s for this long (it stopped, or a slow move took over). 1 s let lonely1 and four other library moves
-    /// back down to the shell; 2 s changes none
-    pub slow_rearm_s: f64,
+    /// how deep a slow contact goes, per region (azimuth [deg], head gap [mm]) (#92): -6.5 where the resting moves touch most,
+    /// about -2 elsewhere (see `_doc` of the shipped file for the source of each value)
+    pub slow_depth_mm: Vec<(f64, f64)>,
+    /// no slow contact where the request's nearest contact is between these azimuths [deg] (the front): the normal margins
+    pub slow_none_deg: (f64, f64),
     pub g6_ref_mm: f64,
     pub g6_rate_per_s: f64,
     pub g6_creep_mm_s: f64,
@@ -168,7 +169,8 @@ impl Default for PredictiveConfig {
             slow_mm_s: 20.0,
             slow_band_mm: 6.0,
             slow_window_s: 0.06,
-            slow_rearm_s: 2.0,
+            slow_none_deg: (-45.0, 45.0),
+            slow_depth_mm: az([-2.3, -6.5, -6.5, -2.0, -2.0, -6.5, -6.5, -6.5]),
             g6_ref_mm: 5.0,
             g6_rate_per_s: 4.0,
             g6_creep_mm_s: 3.0,
@@ -334,7 +336,8 @@ impl PredictiveConfig {
 
     /// Applies the keys of a JSON object (a parameter file, or overrides). Keys starting with "_" are comments;
     /// `head_bias_mm` (the static regional bias of #30, replaced by the speed rule) and `allow_tags` (the list of move
-    /// names let down to the shell, replaced by the slow-contact rule, #44) are accepted and ignored.
+    /// names let down to the shell, replaced by the slow-contact rule, #44) and `slow_rearm_s` (slow contact after a wait,
+    /// removed in #92) are accepted and ignored.
     pub fn apply_json(&mut self, text: &str, base: Option<&Path>) -> Result<(), String> {
         let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
         let m = v.as_object().ok_or("a JSON object expected")?;
@@ -344,7 +347,7 @@ impl PredictiveConfig {
     pub fn apply(&mut self, m: &Map<String, Value>, base: Option<&Path>) -> Result<(), String> {
         for (k, v) in m {
             let k = k.as_str();
-            if k.starts_with('_') || k == "head_bias_mm" || k == "allow_tags" {
+            if k.starts_with('_') || matches!(k, "head_bias_mm" | "allow_tags" | "slow_rearm_s") {
                 continue;
             }
             match k {
@@ -382,7 +385,8 @@ impl PredictiveConfig {
                 "seg_max_samples" => self.seg_max_samples = uint(v, k)?,
                 "slow_mm_s" => self.slow_mm_s = f(v, k)?,
                 "slow_band_mm" => self.slow_band_mm = f(v, k)?,
-                "slow_rearm_s" => self.slow_rearm_s = f(v, k)?,
+                "slow_none_deg" => self.slow_none_deg = pair(v, k)?,
+                "slow_depth_mm" => self.slow_depth_mm = regional(v, k)?,
                 "slow_window_s" => self.slow_window_s = f(v, k)?,
                 "g6_ref_mm" => self.g6_ref_mm = f(v, k)?,
                 "g6_rate_per_s" => self.g6_rate_per_s = f(v, k)?,
@@ -435,8 +439,8 @@ impl PredictiveConfig {
         if !(self.rate_hz >= 1.0) || self.proj_iters > 64 || self.bisect_iters > 32 || self.seg_max_samples > 4096 || self.shape_smooth_ticks > 50 {
             return Err("rate_hz >= 1, proj_iters <= 64, bisect_iters <= 32, seg_max_samples <= 4096, shape_smooth_ticks <= 50".into());
         }
-        if !(self.slow_window_s > 0.0) || !(self.slow_rearm_s >= 0.0) || !(self.slow_mm_s >= 0.0) || self.slow_band_mm.is_nan() {
-            return Err("slow_window_s > 0, slow_rearm_s >= 0, slow_mm_s >= 0, slow_band_mm a number".into());
+        if !(self.slow_window_s > 0.0) || !(self.slow_mm_s >= 0.0) || self.slow_band_mm.is_nan() {
+            return Err("slow_window_s > 0, slow_mm_s >= 0, slow_band_mm a number".into());
         }
         let tau_ok = self.head_tau_s.iter().all(|x| x.1 >= 0.0) && self.head_cap_mm.iter().all(|x| x.1 >= 0.0);
         if !tau_ok {
@@ -445,6 +449,9 @@ impl PredictiveConfig {
         let az = |t: &Vec<(f64, f64)>| t.iter().map(|x| x.0).collect::<Vec<_>>();
         if az(&self.head_static_mm) != az(&self.head_tau_s) || az(&self.head_static_mm) != az(&self.head_cap_mm) {
             return Err("head_static_mm, head_tau_s and head_cap_mm: the same regions".into());
+        }
+        if az(&self.slow_depth_mm) != az(&self.head_static_mm) || !self.slow_depth_mm.iter().all(|x| x.1 <= self.head_target_mm) {
+            return Err("slow_depth_mm: the regions of head_static_mm, each value head_target_mm or less".into());
         }
         Ok(())
     }

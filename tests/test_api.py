@@ -193,7 +193,7 @@ def test_latch_is_cleared_only_by_unlatch_and_logged(caplog):
 
 def test_a_name_lets_no_move_down_to_the_shell(cache):
     """#44: Pollen's sleep motion (min-jerk over 2 s, 27 mm/s near the shell) is not a slow contact: held at the
-    margin, whatever its tag. Live, the head left there settles onto the shell after 2 s."""
+    margin, whatever its tag, and however long it stays there (#92)."""
     from reachy_mini_safeshell._core.moves import sdk_sleep_trajectory
 
     tr = sdk_sleep_trajectory()
@@ -204,9 +204,10 @@ def test_a_name_lets_no_move_down_to_the_shell(cache):
         for H, by in zip(list(tr.head) + [end] * 50, list(tr.body_yaw) + [0.0] * 50):
             out, _ = f.step(H, by, tag)
         assert pose_delta(out, end)[0] > 1e-3 and "allowed" not in f.last["flags"]
-        for _ in range(250):
-            out, _ = f.step(end, 0.0, tag)
-        assert pose_delta(out, end)[0] < 1e-4 and "allowed" in f.last["flags"]
+        for _ in range(500):
+            f.step(end, 0.0, tag)
+            assert f.last["target_head_mm"] >= 3.0 - 1e-6 and "allowed" not in f.last["flags"]
+        assert f.last["hold"] == "no_slow_approach"
     assert safeshell.check(safeshell.adjust(tr, cache=False)).min_clearance_mm >= 0.0
 
 
@@ -225,19 +226,16 @@ def test_play_filters_live_moves_and_bypasses_adjusted_copies(cache):
     assert not all(np.allclose(h, raw.head[k]) for k, (h, _) in enumerate(mini.sent))  # the live move is filtered
 
 
-def test_play_lets_a_slow_contact_rest_after_its_start(cache):
-    """#44: play has no measured pose to seed from: the start is held at the margins, then the move's own requests show
-    a slow contact and it settles on the shell as main sent it with its name as tag."""
+def test_play_keeps_a_move_that_starts_on_the_shell_clear_of_it(cache):
+    """#92: play has no measured pose to seed from: nothing shows that the head came to the shell slowly. The adjusted
+    copy rests (test_resting_moves_are_adjusted_as_with_their_names)."""
     _dataset()
     raw = _renamed("waiting")
     raw.t = raw.t * 0.0  # no waiting in the test
     mini = Mini()
     safeshell.play(raw, mini, goto_start_s=0.0, safe_filter=safeshell.SafePoseFilter())
-    sent = np.asarray([h for h, _ in mini.sent])
     env = safeshell.Envelope("pollen-fine")
-    assert env.clearance(sent[0]).signed_mm > 2.0 and env.clearance(sent[-1]).signed_mm < 0.0
-    dev = np.linalg.norm(sent[:, :3, 3] * 1e3 - np.asarray(BASELINE["waiting"]["live"]["xyz"]), axis=1)
-    assert dev[150:].max() < 0.05, dev[150:].max()  # settled within 3 s
+    assert min(env.clearance(h, yaw).signed_mm for h, yaw in mini.sent) > 2.0
 
 
 def _play_adjusted(tr, caplog, **filter_kwargs):
@@ -428,10 +426,6 @@ def test_adjust_corrects_a_first_pose_it_cannot_accept(cache, filter_, case):
     assert v0.plain_verdict == "hits the model"
     out = safeshell.adjust(tr, filter=filter_, cache=False)
     v = safeshell.check(out)
-    if filter_ == "predictive" and case == "held":
-        # never approaches the shell: a slow contact (#44), it rests where it is asked, no deeper
-        assert abs(v.min_clearance_mm - v0.min_clearance_mm) < 0.1 and safeshell.check(out, allow_retract=True).ok
-        return
     assert out.meta["adjusted"] and v.plain_verdict != "hits the model" and v.min_clearance_mm >= 0.0, v.min_clearance_mm
 
 
@@ -468,13 +462,14 @@ def test_moves_that_are_not_slow_are_adjusted_as_before(cache, name):
     assert dev.max() < 0.05, dev.max()
 
 
-def test_a_slow_contact_rests_as_deep_as_asked_and_target_clearance_keeps_its_margin(cache):
-    """No depth limit for a slow contact (motor control bounds a static press); the copy is no deeper than the move."""
+def test_a_slow_contact_stops_at_the_depth_limit_and_target_clearance_keeps_its_margin(cache):
+    """#92: a slow move that asks for more rests at the limit, and does not jump there."""
     _dataset()
     deep = _renamed("waiting", dz_mm=-5.0)  # 5 mm lower, at the same speeds
     low = safeshell.check(deep).min_clearance_mm
     out = safeshell.adjust(deep, cache=False)
-    assert abs(safeshell.check(out).min_clearance_mm - low) < 0.1 and low < -8.0
+    assert -6.51 < safeshell.check(out).min_clearance_mm < -6.0 and low < -8.0
+    assert np.linalg.norm(np.diff(out.head[:, :3, 3], axis=0), axis=1).max() < 1e-3
     assert safeshell.check(safeshell.adjust(_renamed("waiting"), filter="target", cache=False)).min_clearance_mm >= 0.0
 
 

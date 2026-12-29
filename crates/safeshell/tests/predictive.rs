@@ -293,16 +293,16 @@ fn full_mode_corrects_a_first_pose_it_cannot_accept() {
     let mut f = PredictiveFilter::build(&a, &p, PredictiveConfig::shipped().unwrap()).unwrap();
     let held = pose(-10.131, -3.512, -9.469, 30.0, 22.5, 45.0);
     let depth = f.core.distance_body(&held);
-    assert!(depth < 0.0, "the request must hit the model");
+    assert!(depth < -20.0, "the request must hit the model");
     let far = pose(0.0, 0.0, 80.0, 0.0, 0.0, 0.0); // out of reach
     let m = [vec![far], vec![held; 49]].concat();
     let (ticks, _) = f.run(&m, &vec![0.0; m.len()], None).unwrap();
     let low = ticks.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
     assert!(low >= f.cfg.head_target_mm - 0.05, "target clearance {low}");
     assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED == 0));
-    // the same pose held from the start never approaches the shell: a slow contact (#44), it rests where it is asked
+    // the same pose held from the start touches at the front: no slow contact there (#92)
     let (ticks, _) = f.run(&vec![held; 50], &[0.0; 50], None).unwrap();
-    assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED != 0 && (t.target_head - depth).abs() < 1e-6));
+    assert!(ticks.iter().all(|t| t.flags & flag::ALLOWED == 0 && t.target_head >= f.cfg.head_target_mm - 0.05));
 }
 
 /// Straight down (or up) from z0 to z1 mm in `seconds`, at 50 Hz, without its first pose. From 20 mm below neutral to 40
@@ -368,17 +368,11 @@ fn live_a_slow_descent_rests_on_the_shell_the_same_one_fast_is_held_back() {
         let first = t.iter().position(allowed).expect("allowed");
         assert!(t[first].request_head < f.cfg.head_target_mm && t[first..].iter().all(allowed));
         assert!((t.last().unwrap().target_head - end).abs() < 0.05, "rests where asked: {}", t.last().unwrap().target_head);
-        // fast, then parked deep: at the margins for slow_rearm_s, then down gently
-        let m = [descent(0.2), still(-40.0, 5.0)].concat();
+        // fast, then parked deep: at the margins, however long (#92)
+        let m = [descent(0.2), still(-40.0, 30.0)].concat();
         let t = live(&mut f, &m, true, tag);
-        let first = t.iter().position(allowed).expect("settles");
-        let parked = (first - descent(0.2).len()) as f64 * 0.02 + 1.0; // descent holds 1 s
-        assert!((parked - f.cfg.slow_rearm_s).abs() < 0.1, "{parked}");
-        assert!((t.last().unwrap().target_head - end).abs() < 0.05, "rests where asked: {}", t.last().unwrap().target_head);
-        for w in t[first - 1..].windows(2) {
-            assert!(w[0].target_head - w[1].target_head <= f.cfg.slow_mm_s * 0.02 + 0.05, "gently");
-        }
-        let low = t[..first].iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
+        assert!(!t.iter().any(allowed) && t.last().unwrap().hold == Some("no_slow_approach"));
+        let low = t.iter().map(|t| t.target_head).fold(f64::INFINITY, f64::min);
         assert!(low >= f.cfg.head_target_mm - 0.05, "held at the margins: {low}");
     }
 }
@@ -414,14 +408,12 @@ fn live_a_resting_head_lifts_off_when_asked() {
 }
 
 #[test]
-fn live_no_slow_contact_without_history() {
+fn live_no_slow_contact_without_a_slow_approach() {
     let Some(mut f) = causal("{}") else { return };
     let deep = still(-40.0, 0.5);
-    // no measured seed: the first tick is never allowed (it starts outside the margins), the next ones only after a
-    // whole window of the request's own gaps
-    let t = live(&mut f, &deep, false, None);
-    assert!(!allowed(&t[0]) && t[0].target_head >= f.cfg.head_target_mm - 0.05, "{}", t[0].target_head);
-    assert!(!t[..3].iter().any(allowed) && t[3..].iter().all(allowed));
+    // no measured seed, first seen on the shell: nobody saw it come slowly, at the margins however long (#92)
+    let t = live(&mut f, &still(-40.0, 10.0), false, None);
+    assert!(!t.iter().any(allowed) && t.iter().all(|t| t.target_head >= f.cfg.head_target_mm - 0.05));
     // measured there: allowed from the first tick; measured 20 mm higher: a jump into the shell, latched
     assert!(live(&mut f, &deep, true, None).iter().all(allowed));
     f.reset();
@@ -430,8 +422,34 @@ fn live_no_slow_contact_without_history() {
     // a reset clears the latch: measured where it rests, the request is a slow contact again
     f.seed_measured(&deep[0], 0.0).unwrap();
     assert!(deep.iter().all(|h| allowed(&f.step(h, 0.0, 0.0, None))));
-    // a gap in the calls: no speed across it, a whole window first
+    // a gap in the calls: the same request rests on; one that came down meanwhile was not seen to do it slowly
     f.mark_gap();
-    let t: Vec<_> = deep.iter().map(|h| f.step(h, 0.0, 0.0, None)).collect();
-    assert!(!t[..3].iter().any(allowed) && t[3..].iter().all(allowed));
+    assert!(deep.iter().all(|h| allowed(&f.step(h, 0.0, 0.0, None))));
+    f.seed_measured(&pose(0.0, 0.0, -20.0, 0.0, 0.0, 0.0), 0.0).unwrap();
+    f.step(&pose(0.0, 0.0, -20.0, 0.0, 0.0, 0.0), 0.0, 0.0, None);
+    f.mark_gap();
+    assert!(deep.iter().all(|h| !allowed(&f.step(h, 0.0, 0.0, None))));
+}
+
+#[test]
+fn a_slow_contact_stops_at_its_depth_limit() {
+    // #92: straight down slowly, far beyond the limit, live and whole move known
+    let Some(mut f) = causal("{}") else { return };
+    let Some((a, p)) = fixtures() else { return };
+    let mut full = PredictiveFilter::build(&a, &p, PredictiveConfig::shipped().unwrap()).unwrap();
+    let m = [line(0.0, -54.0, 6.0), still(-54.0, 1.0), line(-54.0, 0.0, 6.0)].concat();
+    assert!(f.core.distance_body(&m[300]) < -9.0);
+    let t = live(&mut f, &m, true, None);
+    let (u, _) = full.run(&m, &vec![0.0; m.len()], None).unwrap();
+    assert_eq!(t[340].hold, Some("depth_limit"));
+    for t in [&t, &u] {
+        for (k, o) in t.iter().enumerate() {
+            for c in f.core.contacts_body(&o.body_pose, f64::INFINITY) {
+                let az = c.witness_head[1].atan2(c.witness_head[0]).to_degrees();
+                assert!(c.signed_mm >= f.depth.level(az) - 2e-3, "{k}: {} at {az}", c.signed_mm);
+            }
+        }
+        assert!(t[340].target_head < -1.0 && pose_delta(&t.last().unwrap().pose, &eye()).0 < 1e-4);
+        assert!(t.windows(2).all(|w| pose_delta(&w[0].pose, &w[1].pose).0 < 0.7e-3), "no jump");
+    }
 }

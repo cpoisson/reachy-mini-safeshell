@@ -135,6 +135,7 @@ def test_a_filter_error_does_not_reach_the_loop(clock, caplog):
 @pytest.mark.parametrize("start, target, why", [
     (np.eye(4), pose_from_xyzrpy(-0.045, 0.0, 0.0, 0.0, 0.0, 0.0), "blocked"),  # clear, but past the rim, for the rods
     (np.eye(4), pose_from_xyzrpy(0.0, 0.0, 0.2, 0.0, 0.0, 0.0), "request_unsafe"),  # out of reach
+    (np.eye(4), pose_from_xyzrpy(0.0, 0.0, 0.0, 0.0, np.radians(-40), 0.0), "no_slow_approach"),  # on the shell, at once
     # inside a head margin with a rod against the rim (tests/cases/95-blocked.json, without the body yaw)
     (pose_from_xyzrpy(-0.01328, -0.03613, -0.01565, *np.radians([14.32, -6.69, -14.57])), np.eye(4), "blocked"),
 ])
@@ -198,8 +199,8 @@ def test_pauses_are_not_counted_in_the_loop_rate(clock, caplog):
 @pytest.mark.parametrize("name", ["waiting", "mini-deep-sleep", "toc-toc-toc"])
 def test_resting_moves_through_safeshell_as_with_their_names(name, clock):
     """#44: the robot measured at the move's start, Pollen's resting moves rest on the shell live as main sent them with
-    their names as tags. Measured elsewhere, the jump to the start is a fast approach: held at the margins for
-    2 s, then let down gently (a resting move played right after another one)."""
+    their names as tags. Measured elsewhere, the jump to the start is a fast approach: held at the margins to the end
+    (#92)."""
     import json
 
     try:
@@ -220,8 +221,7 @@ def test_resting_moves_through_safeshell_as_with_their_names(name, clock):
             # a few frames differ: see test_resting_moves_are_adjusted_as_with_their_names
             assert np.percentile(dev, 95) < 0.1 and dev.max() < 1.5 and "allowed" in g._f.last["flags"], dev.max()
         else:
-            assert min(gaps[:95]) >= 3.0 - 0.05, min(gaps[:95])
-            assert dev[250:].max() < 1.5 and "allowed" in g._f.last["flags"], dev[250:].max()  # at rest after 5 s
+            assert min(gaps) >= 3.0 - 0.05 and "allowed" not in g._f.last["flags"], min(gaps)
 
 
 @pytest.mark.parametrize("seconds", [0.6, 1.0, 1.7, 3.0])

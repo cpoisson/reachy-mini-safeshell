@@ -1,5 +1,10 @@
 # Log
 
+## 2026-12-29
+
+- Decision 0004 (proposed): a slow contact has a depth limit, and there is no contact by waiting. Note in decision 0003;
+  architecture.md, integration.md, README (#92).
+
 ## 2026-12-28
 
 - architecture.md: unknown predictions, how the head leaves them, and the reason of a hold; integration.md: `status`;

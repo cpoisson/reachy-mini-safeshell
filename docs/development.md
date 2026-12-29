@@ -46,7 +46,8 @@ they fail instead. Run `cargo test -p safeshell`, not
 `tests/test_escape.py` searches for poses that the live filter cannot leave: it starts the filter on random poses, with a fixed
 seed, and asks for neutral. Before a release, or after a change to the live filter, run a larger search by hand (10 minutes on
 a laptop): `python tests/test_escape.py 20000`. When a fault is found, on the robot or by the search, add its start as a JSON file
-in `tests/cases/`: one test replays each file.
+in `tests/cases/`: one test replays each file. `tests/test_slow_contact.py` does the same for slow presses on the shell
+(`python tests/test_slow_contact.py 10000`).
 
 The Python tests read the emotions library from the Hugging Face cache at a pinned revision. Fetch it once online
 with `python -c "from reachy_mini_safeshell._core.moves import emotions_dir; emotions_dir()"`.
