@@ -3280,6 +3280,11 @@ impl PredictiveFilter {
         Ok(())
     }
 
+    /// The measured head pose to seed from, or None: see `Kin::measured_pose` (#101).
+    pub fn measured_pose(&mut self, reported: &M4, body_yaw: f64, motors: Option<&Q6>) -> Option<M4> {
+        self.kin.measured_pose(reported, body_yaw, motors)
+    }
+
     /// A gap in the calls (IK not run meanwhile): the outputs carry on from the last one, but the request's own
     /// steps (the speed rule's reference) and its extrapolation restart, so the jump between the requests before
     /// and after the gap neither widens the rate limit nor is extrapolated.

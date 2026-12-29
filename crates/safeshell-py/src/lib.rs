@@ -307,6 +307,14 @@ impl PyPredictiveFilter {
         self.f.unlatch();
     }
 
+    /// measured_pose(pose, body_yaw, motors=None): the head pose (world) to start from, or None. The reported pose if the
+    /// head can have it and it matches the six motor angles; else the pose of these angles, solved from neutral (#101).
+    #[pyo3(signature = (pose, body_yaw, motors=None))]
+    fn measured_pose<'py>(&mut self, py: Python<'py>, pose: PyReadonlyArrayDyn<f64>, body_yaw: f64, motors: Option<[f64; 6]>) -> PyResult<Option<Bound<'py, PyArray2<f64>>>> {
+        let m = m4_in(&pose)?;
+        Ok(self.f.measured_pose(&m, body_yaw, motors.as_ref()).map(|p| arr2(&p).into_pyarray(py)))
+    }
+
     /// Reset and seed from a measured head pose (world) and body yaw.
     #[pyo3(signature = (pose, body_yaw=0.0))]
     fn seed_measured(&mut self, pose: PyReadonlyArrayDyn<f64>, body_yaw: f64) -> PyResult<()> {
@@ -517,6 +525,14 @@ impl PyTargetFilter {
         Ok(d)
     }
 
+    /// measured_pose(pose, body_yaw, motors=None): the head pose (world) to start from, or None. The reported pose if the
+    /// head can have it and it matches the six motor angles; else the pose of these angles, solved from neutral (#101).
+    #[pyo3(signature = (pose, body_yaw, motors=None))]
+    fn measured_pose<'py>(&mut self, py: Python<'py>, pose: PyReadonlyArrayDyn<f64>, body_yaw: f64, motors: Option<[f64; 6]>) -> PyResult<Option<Bound<'py, PyArray2<f64>>>> {
+        let m = m4_in(&pose)?;
+        Ok(self.f.kin.measured_pose(&m, body_yaw, motors.as_ref()).map(|p| arr2(&p).into_pyarray(py)))
+    }
+
     /// Seed from the measured (or current commanded) state.
     #[pyo3(signature = (pose, body_yaw=0.0))]
     fn reset(&mut self, pose: PyReadonlyArrayDyn<f64>, body_yaw: f64) -> PyResult<()> {
@@ -704,6 +720,12 @@ impl PyPredictiveHook {
     #[getter]
     fn reseeds(&self) -> u64 {
         self.h.reseeds
+    }
+
+    /// Measured poses the head cannot have: not used.
+    #[getter]
+    fn refused(&self) -> u64 {
+        self.h.refused
     }
 
     #[getter]

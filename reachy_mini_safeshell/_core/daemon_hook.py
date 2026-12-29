@@ -19,7 +19,8 @@ Enforce semantics: the output is one the filter accepted, or the last one (held)
 send raises (the daemon's hook keeps the previous joints). After a gap (no call for ``GAP_S``: IK was not run, e.g.
 a joint-space command), a filter that has an accepted output carries on from it (the motors held the last joints);
 it seeds again only from a measured pose (``measured=``) or, before any output, from the request, accepted only
-outside the margins. A latch (repeated failures) holds until ``unlatch()``, which logs; a gap never clears it.
+outside the margins. A measured pose the head cannot have (the daemon's forward kinematics can give one) counts as
+none, and is logged once. A latch (repeated failures) holds until ``unlatch()``, which logs; a gap never clears it.
 
 Settings (environment, read once when the daemon starts the backend):
 
@@ -51,6 +52,10 @@ logger = logging.getLogger("reachy_mini_safeshell._core.daemon_hook")
 KNOWN_PROFILES = ("pollen-coarse", "pollen-fine")
 MODES = ("log", "enforce")
 GAP_S = 0.1  # no call for this long: IK was not run meanwhile (same value as safeshell::hook::GAP_S)
+
+
+_REFUSED = ("safeshell: the head cannot have the measured pose: it is not used, and the filter carries on without. Restart "
+            "the daemon to correct it")
 
 
 def _native():
@@ -124,7 +129,7 @@ class DaemonTargetFilter(_Summary):
         self.mode, self.profile, self.margin_mm = mode, profile, margin_mm
         cfg = dict(margin_mm=margin_mm, mode=mode, rate_hz=50.0, max_queries=max_queries)
         self.native = _native().TargetFilter(get_profile(profile).native(), _rm(), json.dumps(cfg))
-        self.reseeds = 0
+        self.reseeds = self.refused = 0
         self._last_now: float | None = None
         self._init_summary(history, summary_s)
 
@@ -132,7 +137,10 @@ class DaemonTargetFilter(_Summary):
         return f"safeshell Target clearance ({self.profile}, {self.margin_mm:g} mm, {self.mode})"
 
     def unlatch(self, measured_pose, body_yaw: float = 0.0) -> None:
-        """Clear a latch and reseed from the measured pose (an explicit decision: logged)."""
+        """Clear a latch and reseed from the measured pose (an explicit decision: logged). Raises ValueError for a pose the
+        head cannot have."""
+        if self.native.measured_pose(np.ascontiguousarray(measured_pose, float), float(body_yaw)) is None:
+            raise ValueError("the head cannot have the measured pose")
         logger.warning("safeshell Target clearance: unlatched by the caller")
         self.native.unlatch(np.ascontiguousarray(measured_pose, float), float(body_yaw))
 
@@ -145,8 +153,13 @@ class DaemonTargetFilter(_Summary):
         if gap and measured is not None and not self.native.latched:
             # reseed only from where the robot is; without a measured pose, an accepted output carries on, and a
             # filter that has none seeds from the request on its first step
-            self.native.reset(np.ascontiguousarray(measured, float), float(measured_body_yaw))
-            self.reseeds += 1
+            seed = self.native.measured_pose(np.ascontiguousarray(measured, float), float(measured_body_yaw))
+            if seed is not None:
+                self.native.reset(seed, float(measured_body_yaw))
+                self.reseeds += 1
+            else:
+                self.refused += 1
+                if self.refused == 1: logger.warning(_REFUSED)
         out_pose, out_by, cls, _slack, flags = self.native.step(pose, body_yaw, now, None)
         last = self.native.last
         if self.mode == "enforce" and "no_safe_output" in flags:
@@ -207,7 +220,9 @@ class DaemonPredictiveFilter(_Summary):
         pose = np.ascontiguousarray(pose, float)
         body_yaw = float(body_yaw)
         meas = None if measured is None else np.ascontiguousarray(measured, float)
+        refused = self.native.refused
         out_pose, out_by, last, late = self.native(pose, body_yaw, now, meas, float(measured_body_yaw))
+        if refused == 0 and self.native.refused: logger.warning(_REFUSED)
         if last is not None:
             if not late and last.get("error"):
                 logger.warning("safeshell Predictive clearance: %s (%s)", last["error"], ", ".join(last["flags"]))

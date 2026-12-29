@@ -7,7 +7,7 @@ import time
 import numpy as np
 import pytest
 
-from reachy_mini_safeshell._core.daemon_hook import (FACTORIES, DaemonPredictiveFilter, DaemonTargetFilter,
+from reachy_mini_safeshell._core.daemon_hook import (_REFUSED, FACTORIES, DaemonPredictiveFilter, DaemonTargetFilter,
                                                      make_filter, make_filter_v2_causal, make_predictive_filter,
                                                      make_target_filter)
 from reachy_mini_safeshell._core.frames import pose_delta, pose_from_xyzrpy
@@ -65,6 +65,17 @@ def test_target_gap_carries_on_and_reseeds_only_from_a_measured_pose():
     assert f.reseeds == 0 and pose_delta(q, p)[1] < np.radians(2)
     f(far, 0.0, 4.0, measured=p)
     assert f.reseeds == 1
+
+
+@pytest.mark.parametrize("cls", [DaemonTargetFilter, DaemonPredictiveFilter])
+def test_a_measured_pose_the_head_cannot_have_is_not_used(cls, caplog):
+    """#101: the daemon's forward kinematics on a wrong assembly of the platform."""
+    f = cls(mode="enforce", summary_s=0)
+    p, wrong = np.eye(4), pose_from_xyzrpy(0.0, 0.0, -0.0581, 0.003, 0.031, -3.124)
+    f(p, 0.0, 1.0)
+    for now in (2.0, 3.0):
+        assert pose_delta(f(p, 0.0, now, measured=wrong)[0], p)[0] < 1e-6
+    assert f.reseeds == 0 and [r.getMessage() for r in caplog.records if "measured" in r.getMessage()] == [_REFUSED]
 
 
 def test_target_seed_failure_gives_no_output_in_enforce():
