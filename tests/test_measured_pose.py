@@ -102,7 +102,7 @@ def test_a_wrong_assembly_with_a_smaller_yaw(clock):
     assert run(safeshell.SafeShell(Robot(wrong, [0.0])), clock, real) is None  # seen without the motors too
 
 
-@pytest.mark.parametrize("body_yaw", [0.0, 2.5, -2.5])
+@pytest.mark.parametrize("body_yaw", [0.0, 1.5, -1.5])
 @pytest.mark.parametrize("z", [-20, 0])
 @pytest.mark.parametrize("yaw", [65, -65])
 def test_the_motors_give_a_large_turn_from_a_cold_start(yaw, z, body_yaw, clock):

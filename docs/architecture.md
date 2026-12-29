@@ -319,6 +319,14 @@ each control tick. It does not know the future. Read `step_inner` from top to bo
    output. This step does no calculation.
 2. **Effective request** (`effective`): change the request to the body frame. Limit it to the poses that the IK can
    get to and to the yaw limits.
+   **Body yaw** (`Kin::limit_turn`, `keep_turn`): the daemon keeps the body within ±160°, and within 65° of the head. The filter
+   applies the same limits first, checks the head against this body, and returns this body yaw. Thus the daemon has nothing to
+   change, with automatic body yaw on or off (#41). There are two special conditions:
+   - The daemon (1.15.1 and 1.16.0) reads the yaw of the head between -180° and 180°. If the head goes past 180° with the body on the
+     same side, the daemon turns the body the long way round, by up to 270°. The filter stops the head at 179.5°.
+   - The daemon limits the body to the yaw of the pose sent, not of the request. A correction can change this yaw by a few
+     degrees. The filter uses the difference of the last tick. After a jump of the target, the body can thus be up to 3° away
+     from the body in the check, for some ticks.
 3. **Slow-contact decision** (`slow_tick`, see "Slow contact" below).
 4. **Shaping** (`shape_causal`): extrapolate the request over the horizon, because the future is not known. Keep the
    corrections for each future tick. This step can use 40 % of the query budget (`shape_share`).
@@ -462,7 +470,7 @@ Apps use `SafeShell(mini)`. It wraps `mini.set_target` and adds these rules:
   sign of the determinant of the six rod lines, which must be the same as at neutral. If there are two different solutions, the
   pose is unknown.
 - If no safe pose is available, `SafeShell` sends the antennas only.
-- If `body_yaw` is `None`, the body stays at the yaw sent last, or at the measured yaw after a restart.
+- If `body_yaw` is `None`, the body stays at the yaw asked last, or at the measured yaw after a restart.
 - `SafeShell` measures the loop rate. If the rate is more than 10 % different from `rate_hz`, it writes one warning.
 
 ### The daemon hook (`daemon_hook.py` → `hook.rs`)

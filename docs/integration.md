@@ -67,6 +67,9 @@ if sent is not None:
   after 5 s gives the value to pass: `SafeShell(robot, rate_hz=100)`. A wrong value costs some clearance (#33).
 * Call it from the loop's thread only.
 * Without `body_yaw`, or with `None`, the body stays where it is, as with `robot.set_target`.
+* The body yaw returned is the one that the robot takes. As the daemon does, SafeShell keeps the body within 160°, and within 65° of
+  the head: a head at 100° with `body_yaw=0` turns the body to 35°. If the head goes past 180° with the body on the same side, it
+  stops there: the daemon would turn the body the long way round.
 * A move that comes down slowly rests on the shell ([slow contact](#slow-contact)). `SafeShell` restarts from the measured
   head pose, so a move that starts on the shell, like `waiting`, rests there only if the head is already near the
   move's first pose. From anywhere else, the jump to it is a fast approach, and the head is held clear until the move

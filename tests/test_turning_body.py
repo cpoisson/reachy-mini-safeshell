@@ -26,8 +26,8 @@ def test_the_head_does_not_jump_while_the_body_turns():
                 clamped += "limit_clamped" in reported(f.last)["flags"]
                 mm, rad = pose_delta(before, sent)[0] * 1e3, pose_delta(before, sent)[1]
                 assert mm < 12 and np.degrees(rad) < 15, (goal, speed, k, mm, np.degrees(rad))
-                # what was checked is what was sent, but for the body yaw that the IK resolves (#41): 1.1 deg here
+                # what was checked is what was sent (#41)
                 off = pose_delta(world_to_body(sent, sent_yaw), f.last["body_pose"])[1]
-                assert np.degrees(off) < 1.5, (goal, speed, k, np.degrees(off))
+                assert np.degrees(off) < 0.01, (goal, speed, k, np.degrees(off))
                 before = sent
             assert clamped > 20, (goal, speed)  # the case under test

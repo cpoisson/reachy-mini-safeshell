@@ -215,6 +215,15 @@ fn from_na4(m: &nalgebra::Matrix4<f64>) -> M4 {
     std::array::from_fn(|i| std::array::from_fn(|j| m[(i, j)]))
 }
 
+/// The yaw that the daemon reads from a head pose to limit the turn of the body (`Kin::ik`). With a tilt, it differs by a few
+/// degrees from the yaw of `predictive::xyzrpy`.
+pub(crate) fn daemon_yaw(t: &M4) -> f64 {
+    -t[0][1].atan2(t[0][0])
+}
+
+/// How near the head comes to 180 degrees (world) [rad], see `Kin::limit_turn`.
+const BEHIND: f64 = 0.5 * PI / 180.0;
+
 impl Kin {
     pub fn new(p: KinParams) -> Self {
         let mut k = Kinematics::new(p.motor_arm_length, p.rod_length);
@@ -238,6 +247,33 @@ impl Kin {
             Ok(j) if j.len() == 7 => std::array::from_fn(|i| j[i]),
             _ => [f64::NAN; 7],
         }
+    }
+
+    /// The daemon's limits on a request (#41): the body within `max_body_yaw`, and within `max_relative_yaw` of the head. The
+    /// daemon reads the head's yaw in +-180 degrees: for a head that goes past 180 with the body on the same side, it sends the
+    /// body the long way round, up to 270 degrees in one tick (reachy_mini 1.15.1 and 1.16.0, automatic body yaw). Here such a head stops
+    /// at 180. `off`: how much farther than the request's the yaw of the output is expected to be. Within the limits: unchanged.
+    pub(crate) fn limit_turn(&self, h: &M4, by: f64, off: f64) -> (M4, f64) {
+        let (mr, mb, y) = (self.p.max_relative_yaw, self.p.max_body_yaw, daemon_yaw(h));
+        let (lo, hi) = (BEHIND - PI - off.min(0.0), PI - BEHIND - off.max(0.0));
+        if !(y.is_finite() && by.is_finite()) || by.abs() <= mb && (by - y).abs() <= mr && y >= lo && y <= hi {
+            return (*h, by);
+        }
+        let b = by.clamp(-mb, mb);
+        let y = b + wrap_pi(y - b);
+        let to = y.clamp(lo, hi);
+        let h = if to == y { *h } else { mm4(h, &body_to_world(&crate::measured::pose(0.0, 0.0), to - y)) };
+        (h, b.clamp(to - mr, to + mr))
+    }
+
+    /// The body yaw to send with a checked body pose: `by`, or less when the head would go past 180 degrees (`limit_turn`), as an
+    /// output that has not yet followed its request can. The body and the head turn less together: the checked pose stays.
+    pub(crate) fn short_of_behind(&self, t_body: &M4, mut by: f64) -> f64 {
+        for _ in 0..3 {
+            let y = by + wrap_pi(daemon_yaw(&body_to_world(t_body, by)) - by);
+            by += y.clamp(BEHIND - PI, PI - BEHIND) - y;
+        }
+        by
     }
 
     /// Fixed body yaw (Kinematics(automatic_body_yaw=False).ik): [body_yaw, stewart_1..6], NaN when unreachable.
@@ -847,7 +883,10 @@ impl TargetFilter {
         let prev = self.state.ok_or_else(|| Abort::Error("no state".into()))?;
         // effective request: joint-saturated, or the previous request when the IK has no solution
         self.check()?;
-        let (mut pose, clamped, reachable) = self.reachable_request(pose, body_yaw);
+        let asked = *pose;
+        let (turned, body_yaw) = self.kin.limit_turn(pose, body_yaw, 0.0);
+        let (mut pose, clamped, reachable) = self.reachable_request(&turned, body_yaw);
+        let clamped = clamped || turned != asked;
         let mut body_yaw = body_yaw;
         let unreachable = !reachable;
         if unreachable {
