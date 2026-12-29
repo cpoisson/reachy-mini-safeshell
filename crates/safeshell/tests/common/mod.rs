@@ -9,6 +9,8 @@
 
 use safeshell::assets::{Assets, Profile};
 use safeshell::geom::M4;
+use safeshell::predictive::PredictiveTick;
+use safeshell::target::flag;
 use std::sync::OnceLock;
 
 pub fn fixtures() -> Option<(Assets, Profile)> {
@@ -29,6 +31,13 @@ pub fn fixtures() -> Option<(Assets, Profile)> {
 
 pub fn eye() -> M4 {
     [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]
+}
+
+/// The tick's report: a number that is not finite comes with a flag that says why, and only then (#95).
+pub fn reported(o: &PredictiveTick) {
+    let finite = [o.target_head, o.target_rod, o.pred_head, o.pred_rod, o.slack].iter().all(|x| x.is_finite());
+    assert!(finite || o.flags & (flag::UNKNOWN_PREDICTION | flag::ALLOWED | flag::NO_SAFE_OUTPUT) != 0, "{o:?}");
+    assert!(o.flags & flag::UNKNOWN_PREDICTION == 0 || o.slack.is_nan(), "{o:?}");
 }
 
 /// SDK head pose from x, y, z [mm] and roll, pitch, yaw [deg].

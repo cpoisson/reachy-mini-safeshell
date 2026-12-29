@@ -594,6 +594,14 @@ pub struct Ev {
     pub worst_rod: Option<(f64, M4, Q6)>,
 }
 
+impl Ev {
+    /// The prediction has no solution (`pred_head` or `pred_rod` is NaN, and so is `slack`): a state of its own, neither
+    /// clear nor a depth (#95). Infinite terms are not unknown: they were not asked for (slow contact, `predict` off).
+    pub fn unknown(&self) -> bool {
+        self.pred_head.is_nan() || self.pred_rod.is_nan()
+    }
+}
+
 #[derive(Clone, Copy)]
 enum SK {
     Target,
@@ -635,6 +643,11 @@ pub struct PredictiveTick {
     pub queries: u64,
     pub flags: u32,
     pub error: Option<String>,
+    /// live: why the head does not come to the request: on every tick of a failure, and once the head has stayed in place
+    /// for `HOLD_REPORT_S`. None: it moves, or it is there. "request_unsafe": the filter would not let the head rest on
+    /// the request, or it is out of reach; "blocked": the request is clear, the way to it is not; "unknown_prediction";
+    /// "budget"; "latched"; "error"
+    pub hold: Option<&'static str>,
 }
 
 /// Predicted measured poses of a commanded sequence (reference predict_move).
@@ -687,6 +700,14 @@ pub struct CausalState {
     /// ticks held in a row, and the rod floor of the way out under way (#49)
     held: usize,
     way_out: Option<f64>,
+    /// leaving a pose with an unknown prediction (#95): the head gap and rod distance [mm] to keep, less the tolerance
+    leave: Option<(f64, f64)>,
+    /// a hold inside a predicted margin was reported "blocked", and the head is not out yet (`SAME_MM`)
+    inside: bool,
+    /// the pose where the head stopped short of the request, and the ticks since
+    still: Option<(M4, i64)>,
+    /// the last long hold's request, and whether the head could rest on it
+    rests: Option<(M4, bool)>,
 }
 
 pub struct PredictiveFilter {
@@ -731,6 +752,8 @@ pub struct PredictiveFilter {
     limit: Option<u64>,
     budget_hit: bool,
     fast: bool,
+    /// `hold_unknown`: an evaluation ends at the first predicted pose without a solution (looking for one costs the most)
+    unknown_ends: bool,
     pub cs: CausalState,
     pub latched: bool,
     pub failures: u64,
@@ -1028,11 +1051,10 @@ pub fn rod_requirement(cfg: &PredictiveConfig, v: &Q6) -> Q6 {
     std::array::from_fn(|i| cfg.rod_static_mm[i] + (cfg.rod_tau_s[i] * (v[i] - cfg.rod_vcap_mm_s[i]).max(0.0)).min(cfg.rod_cap_mm[i]))
 }
 
-/// The gate's slack of a candidate: the smallest of its target, predicted head and predicted rod terms, a NaN
-/// term (unknown) counting as -inf.
+/// The gate's slack of a candidate: the smallest of its target, predicted head and predicted rod terms. NaN (unknown)
+/// when one of them is.
 pub fn gate_slack(target: f64, head: f64, rod: f64) -> f64 {
-    let k = |x: f64| if x.is_nan() { f64::NEG_INFINITY } else { x };
-    pymin(pymin(k(target), k(head)), k(rod))
+    npmin([target, head, rod])
 }
 
 /// Ticks of the slow-contact window (`slow_window_s` at `rate_hz`, at least one).
@@ -1061,20 +1083,47 @@ pub fn slow_contact(cfg: &PredictiveConfig, gaps: &[f64]) -> bool {
 }
 
 /// The way out of a hold near the rods (#49): after this time held, at these speeds, letting the predicted rod distance
-/// go this much lower. The distance to the rim has bumps of 0.1 to 0.2 mm, and the gate refuses any step over one.
+/// go this much lower. The distance to the rim has bumps of 0.1 to 0.2 mm, and the gate refuses any step over one. The
+/// way out of an unknown prediction (#95) has the same speeds.
 const WAY_OUT_AFTER_S: f64 = 0.2;
 const WAY_OUT_MM_S: f64 = 50.0;
 const WAY_OUT_DEG_S: f64 = 50.0;
 const WAY_OUT_DIP_MM: f64 = 0.3;
+/// The shares of a full step tried in turn.
+const WAY_OUT_PARTS: [f64; 3] = [1.0, 0.5, 0.25];
 /// Rod distance [mm] that a request keeps, itself and on the straight way to neutral, for the head to leave a hold.
 const WAY_OUT_CLEAR_MM: f64 = 3.0;
 
 const NEUTRAL: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
 
-/// Whether the gate accepts a candidate's slack against the floor: a NaN slack or floor rejects, -inf (an unsolved
-/// prediction) rejects whatever the floor.
+/// A live hold is reported with its reason once the head has stayed this long within this much [mm, degrees], short of the
+/// request.
+const HOLD_REPORT_S: f64 = 0.5;
+const STILL: f64 = 1.0;
+
+/// Whether two poses are within `d` mm and degrees.
+fn within(a: &M4, b: &M4, d: f64) -> bool {
+    let (dl, da) = pose_delta(a, b);
+    dl * 1e3 <= d && da.to_degrees() <= d
+}
+
+/// Whether the gate accepts a candidate's slack against the floor: an unknown one (NaN) never, whatever the floor.
 pub fn gate_accepts(slack: f64, floor: f64) -> bool {
-    slack >= floor && slack > f64::NEG_INFINITY
+    slack >= floor
+}
+
+/// After a hold reported "blocked" inside a predicted margin, two predicted distances [mm] this near are the same one, until
+/// the head is out. The first predicted poses depend only on the outputs already sent, so that a step out has at best the
+/// predicted slack of the last output, and the rounding of the forward kinematics refused it for good.
+const SAME_MM: f64 = 1e-6;
+
+/// The floor from the previous output's slack: that slack when it is negative, else 0. An unknown one (NaN) is no floor.
+fn floor_of(prev: f64) -> f64 {
+    if prev < 0.0 {
+        prev
+    } else {
+        0.0
+    }
 }
 
 /// The slack each check of a candidate must reach: 0, or the previous output's own value when that is negative.
@@ -1088,14 +1137,15 @@ struct Floor {
 impl Floor {
     /// One floor for the three checks (the reference).
     fn single(prev: &Ev) -> Floor {
-        let f = if prev.slack >= 0.0 { 0.0 } else { prev.slack };
+        let f = floor_of(prev.slack);
         Floor { target: f, head: f, rod: f }
     }
 
-    /// One floor per check: a rod inside its margin does not let the head into its own (#20).
-    fn per_check(prev: &Ev, head_target_mm: f64) -> Floor {
-        let f = |s: f64| if s >= 0.0 { 0.0 } else { s };
-        Floor { target: f(prev.head - head_target_mm), head: f(prev.pred_head), rod: f(prev.pred_rod) }
+    /// One floor per check: a rod inside its margin does not let the head into its own (#20). `tol`: how much lower
+    /// than the previous one a negative predicted term may be.
+    fn per_check(prev: &Ev, head_target_mm: f64, tol: f64) -> Floor {
+        let pred = |s: f64| if s < 0.0 { s - tol } else { 0.0 };
+        Floor { target: floor_of(prev.head - head_target_mm), head: pred(prev.pred_head), rod: pred(prev.pred_rod) }
     }
 
     fn min(&self) -> f64 {
@@ -1219,6 +1269,7 @@ impl PredictiveFilter {
             limit: None,
             budget_hit: false,
             fast: false,
+            unknown_ends: false,
             cs: CausalState::default(),
             latched: false,
             failures: 0,
@@ -1833,7 +1884,7 @@ impl PredictiveFilter {
         if early.is_some() && self.rods_first && self.cfg.predict && !allowed && self.cfg.rods {
             if let Some(hist) = hist {
                 let r = self.rod_predicted(hist, &q, t)?;
-                if early.is_some_and(|f| r.0 < f.rod) {
+                if early.is_some_and(|f| !gate_accepts(r.0, f.rod)) {
                     return Ok(partial(ph, r.0, None, r.2, Some(r.1), None));
                 }
                 rods_done = Some(r);
@@ -1844,7 +1895,10 @@ impl PredictiveFilter {
             if let Some(hist) = hist {
                 let (s, c1, w) = self.head_predicted(hist, &q, t, c.signed_mm, early.map(|f| f.head))?;
                 (ph, h1, worst_pred) = (s, c1, w);
-                if early.is_some_and(|f| ph < f.head) {
+                if self.unknown_ends && ph.is_nan() {
+                    return Ok(partial(ph, f64::NAN, worst_pred, None, Some([f64::INFINITY; 6]), h1));
+                }
+                if early.is_some_and(|f| !gate_accepts(ph, f.head)) {
                     self.rods_first = false;
                     return Ok(partial(ph, pr, worst_pred, None, None, h1));
                 }
@@ -1853,7 +1907,7 @@ impl PredictiveFilter {
                         Some(r) => r,
                         None => self.rod_predicted(hist, &q, t)?,
                     };
-                    if early.is_some_and(|f| s < f.rod) {
+                    if early.is_some_and(|f| !gate_accepts(s, f.rod)) {
                         self.rods_first = true;
                     }
                     pr = s;
@@ -1998,7 +2052,7 @@ impl PredictiveFilter {
     /// k+1..k+H, the tail ticks and the steady state (at rest), predicted minimum clearance at k+1, and in the causal
     /// mode the worst (slack, pose, approach speed)). The approach speed of each predicted tick comes from the
     /// predicted minimum clearances of the last ticks and of the ticks before it. An unsolved prediction is
-    /// unknown, not clear: -inf. `c_t`: the candidate's own clearance (or a lower bound of it).
+    /// unknown: NaN. `c_t`: the candidate's own clearance (or a lower bound of it).
     #[allow(clippy::type_complexity)]
     fn head_predicted(&mut self, hist: &[Q6], q: &Q6, t: &M4, c_t: f64, early: Option<f64>) -> R<(f64, Option<f64>, Option<(f64, M4, f64)>)> {
         let preds = self.track.predict(hist, q);
@@ -2015,7 +2069,7 @@ impl PredictiveFilter {
                 p = self.fk6(qp, &[p, Some(*t)])?;
                 match p {
                     Some(pp) => pieces.push(self.head_pieces(&pp, 1e3)?),
-                    None => return Ok((f64::NEG_INFINITY, None, None)),
+                    None => return Ok((f64::NAN, None, None)),
                 }
             }
             let cmin: Vec<f64> = pieces.iter().map(|pc| pc.iter().map(|x| x.0).reduce(pymin).unwrap_or(1e3)).collect();
@@ -2032,7 +2086,7 @@ impl PredictiveFilter {
         let (mut ph, mut worst, mut h1) = (f64::INFINITY, None::<(f64, M4, f64)>, None);
         for (j, qp) in preds.iter().enumerate() {
             p = self.fk6(qp, &[p, Some(*t)])?;
-            let Some(pp) = p else { return Ok((f64::NEG_INFINITY, None, worst)) };
+            let Some(pp) = p else { return Ok((f64::NAN, None, worst)) };
             let (s, v) = if j + 1 < n {
                 let (c, v, s) = self.head_tick_fast(&pp, &mut rf, &mut sp, js[j] as f64 * dt)?;
                 if j == 0 {
@@ -2066,7 +2120,7 @@ impl PredictiveFilter {
         let s1 = self.rod_s1();
         let mut rqs: Vec<Option<RodQ>> = vec![];
         for qp in &seq[..=h] {
-            p = self.fk6(qp, &[p, Some(*t)])?;
+            p = if self.unknown_ends && missing { None } else { self.fk6(qp, &[p, Some(*t)])? };
             ps.push(p);
             if s1 {
                 rqs.push(p.map(|pp| self.rod_prepare(&pp, qp)));
@@ -2089,7 +2143,7 @@ impl PredictiveFilter {
             // that may be within the speed band (approach speeds), then, lowest bound first, every rod that may
             // reach the minimum slack. The others are strictly above it and outside the speed band: their bound
             // stands in for their value, the slack, the worst pose and the speeds are unchanged.
-            let pss = self.fk6(&seq[h + 1], &[p, Some(*t)])?;
+            let pss = if self.unknown_ends && missing { None } else { self.fk6(&seq[h + 1], &[p, Some(*t)])? };
             pss_s1 = Some(pss);
             for (j, rq) in rqs.iter_mut().enumerate() {
                 if let Some(rq) = rq.as_mut() {
@@ -2171,7 +2225,7 @@ impl PredictiveFilter {
             }
         }
         if missing || !steady_ok {
-            slack = f64::NEG_INFINITY; // an unsolved prediction is unknown, not clear: reject
+            slack = f64::NAN; // an unsolved prediction is unknown
         }
         Ok((slack, cs[0], worst))
     }
@@ -2249,7 +2303,6 @@ impl PredictiveFilter {
         let e = self.evaluate(t, Some(hist), false);
         self.early_floor = None;
         let Some(e) = e? else { return Ok(None) };
-        // slack -inf: an unsolved prediction (unknown), rejected whatever the floor
         if !floor.accepts(&e, self.cfg.head_target_mm) || !self.segment_ok(prev, &e, floor.target)? {
             return Ok(None);
         }
@@ -2279,7 +2332,7 @@ impl PredictiveFilter {
                 Err(e) => Err(e),
             };
         }
-        let floor = if self.fast { Floor::per_check(prev, self.cfg.head_target_mm) } else { Floor::single(prev) };
+        let floor = if self.fast { Floor::per_check(prev, self.cfg.head_target_mm, if self.cs.inside { SAME_MM } else { 0.0 }) } else { Floor::single(prev) };
         if self.fast && (self.cs.way_out.is_some() || self.cs.held > 0) {
             match self.way_out(prev, tr, rh, hist, caps) {
                 Ok(Some(e)) => return Ok((e, "leaving")),
@@ -2432,19 +2485,100 @@ impl PredictiveFilter {
             return Ok(None);
         }
         let start = *self.cs.way_out.get_or_insert(pymin(prev.pred_rod, 0.0));
-        let mut floor = Floor::per_check(prev, self.cfg.head_target_mm);
+        let mut floor = Floor::per_check(prev, self.cfg.head_target_mm, 0.0);
         floor.rod = start - WAY_OUT_DIP_MM;
-        let (dl, da) = pose_delta(&prev.t, &NEUTRAL);
-        let dt = self.dt();
-        let whole = pymax(dl * 1e3 / (WAY_OUT_MM_S * dt), da.to_degrees() / (WAY_OUT_DEG_S * dt));
-        for part in [1.0, 0.5, 0.25] {
-            let t = interpolate(&prev.t, &NEUTRAL, pymin(part / whole, 1.0));
-            let (t, _) = self.rate_limit(&prev.t, &t, caps);
+        for part in WAY_OUT_PARTS {
+            let t = self.toward_neutral(&prev.t, part, caps);
             if let Some(e) = self.gate_ok(&t, hist, prev, floor)? {
                 return Ok(Some(e));
             }
         }
         Ok(None)
+    }
+
+    /// A step from `t` toward neutral at `part` of the way-out speed, within the caps.
+    fn toward_neutral(&self, t: &M4, part: f64, caps: &Caps) -> M4 {
+        let (dl, da) = pose_delta(t, &NEUTRAL);
+        let dt = self.dt();
+        let whole = pymax(dl * 1e3 / (WAY_OUT_MM_S * dt), da.to_degrees() / (WAY_OUT_DEG_S * dt));
+        self.rate_limit(t, &interpolate(t, &NEUTRAL, pymin(part / whole, 1.0)), caps).0
+    }
+
+    /// The last output has an unknown prediction, so that even holding it is not certified (#95). Known at rest, it passes
+    /// with the motion that caused it: hold. Else leave, until the prediction is known: slow steps toward neutral, judged
+    /// on the commanded pose alone. The joints stay in their limits, and the head gap and the rod distance do not go lower
+    /// than before, or than the target margin when they are above it, less `floor_tol_mm`, at the step's end and on the
+    /// way to it. "Before" is the best value since the start: the tolerance is given once, not at each step. No such
+    /// step: hold.
+    fn hold_unknown(&mut self, prev: &Ev, caps: &Caps) -> R<(Ev, &'static str)> {
+        let hist = self.cs.hist.clone();
+        let settled = hist.iter().all(|q| *q == prev.q);
+        if self.cs.leave.is_some() || settled || self.at_rest(&prev.t)?.is_none_or(|e| e.unknown()) {
+            let clear = self.cfg.head_target_mm;
+            // a NaN (no distance) stays NaN and refuses every step
+            let (mut head, mut rod) = (npmin([prev.head, clear]), npmin([prev.rod, clear]));
+            if let Some((h, r)) = self.cs.leave {
+                (head, rod) = (pymax(head, h), pymax(rod, r));
+            }
+            self.cs.leave = Some((head, rod));
+            let need = (head - self.cfg.floor_tol_mm, rod - self.cfg.floor_tol_mm);
+            for part in WAY_OUT_PARTS {
+                let t = self.toward_neutral(&prev.t, part, caps);
+                if self.commanded_ok(&prev.t, &t, need)? {
+                    if let Some(e) = self.evaluate(&t, Some(&hist), false)? {
+                        return Ok((e, "leaving"));
+                    }
+                }
+            }
+        }
+        if settled {
+            return Ok((*prev, "held")); // the same prediction
+        }
+        Ok((self.evaluate(&prev.t, Some(&hist), false)?.unwrap_or(*prev), "held"))
+    }
+
+    /// Whether the commanded pose keeps its joint limits, the head gap `need.0` and the rod distance `need.1` [mm] at `b` and
+    /// on the straight way from `a` to it, every `seg_step_mm`.
+    fn commanded_ok(&mut self, a: &M4, b: &M4, need: (f64, f64)) -> R<bool> {
+        let (dl, da) = pose_delta(a, b);
+        let dd = dl * 1e3 + self.head_r_mm * da;
+        let m = self.cfg.seg_max_samples.min(2usize.max((dd / self.cfg.seg_step_mm).ceil() as usize));
+        for i in (1..=m).rev() {
+            let t = if i == m { *b } else { interpolate(a, b, i as f64 / m as f64) };
+            let Some(q) = self.ik6(&t) else { return Ok(false) };
+            if !self.within6(&q, self.cfg.limit_tol_rad)
+                || !(self.rod_mm(&t, &q) >= need.1)
+                || !(self.contact_or_bound(&t, self.report_mm())?.signed_mm >= need.0)
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The gate's evaluation of the robot at rest on a pose. It leaves no trace: the next ticks start from the same caches.
+    fn at_rest(&mut self, t: &M4) -> R<Option<Ev>> {
+        let Some(q) = self.ik6(t) else { return Ok(None) };
+        let past = (std::mem::take(&mut self.rod_hist), std::mem::take(&mut self.head_hist), self.jac, self.memo.clone());
+        let ev = self.evaluate(t, Some(&vec![q; self.track.m]), false);
+        (self.rod_hist, self.head_hist, self.jac, self.memo) = past;
+        ev
+    }
+
+    /// Why the head is held on `acc` (see `PredictiveTick::hold`). `cut`: the gate ran out of budget.
+    fn why_held(&mut self, acc: &Ev, tr: &M4, rh: f64, cut: bool) -> R<&'static str> {
+        if cut {
+            return Ok("budget");
+        }
+        if acc.unknown() {
+            return Ok("unknown_prediction");
+        }
+        let rests = match self.cs.rests {
+            Some((t, r)) if t == *tr => r,
+            _ => rh >= self.cfg.head_target_mm && self.at_rest(tr)?.is_some_and(|e| e.slack >= 0.0),
+        };
+        self.cs.rests = Some((*tr, rests));
+        Ok(if rests { "blocked" } else { "request_unsafe" })
     }
 
     fn tick_fast_slide(&mut self, prev: &Ev, tc: &M4, ev: Option<Ev>, hist: &[Q6], caps: &Caps, floor: Floor) -> R<(Ev, &'static str)> {
@@ -2637,6 +2771,9 @@ impl PredictiveFilter {
         if cl {
             flags |= flag::LIMIT_CLAMPED;
         }
+        if acc.unknown() {
+            flags |= flag::UNKNOWN_PREDICTION;
+        }
         Ok(PredictiveTick {
             pose: wp,
             body_yaw: by_send,
@@ -2659,13 +2796,17 @@ impl PredictiveFilter {
             queries: 0,
             flags,
             error: None,
+            hold: None,
         })
     }
 
+    /// A pose that `evaluate` refuses (out of reach or beyond the joint limits): its prediction is unknown.
     fn fallback_ev(&mut self, tr: &M4) -> R<Ev> {
         let c = self.contact(tr)?;
-        let q = self.ik6(tr).unwrap_or([f64::NAN; 6]);
-        Ok(Ev { t: *tr, q, head: c.signed_mm, head_w: c.witness_head, head_n: c.normal, rod: f64::INFINITY, pred_head: f64::INFINITY, pred_rod: f64::INFINITY, slack: f64::INFINITY, rod_c0: None, head_c1: None, worst_pred: None, worst_rod: None })
+        let q = self.ik6(tr);
+        let rod = q.map_or(f64::NAN, |q| self.rod_mm(tr, &q));
+        let (q, nan) = (q.unwrap_or([f64::NAN; 6]), f64::NAN);
+        Ok(Ev { t: *tr, q, head: c.signed_mm, head_w: c.witness_head, head_n: c.normal, rod, pred_head: nan, pred_rod: nan, slack: nan, rod_c0: None, head_c1: None, worst_pred: None, worst_rod: None })
     }
 
     /// First tick: no history yet (reference run, k = 0).
@@ -3304,6 +3445,7 @@ impl PredictiveFilter {
             && cs.last_by == body_yaw
             && cs.last_allowed == allowed
             && p.t == lt
+            && !p.unknown()
             && cs.req.len() == 3
             && cs.req.iter().all(|r| *r == cs.req[0])
             && cs.hist.iter().all(|q| *q == p.q)
@@ -3416,6 +3558,22 @@ impl PredictiveFilter {
         let wsteps = if self.cs.wsteps.is_empty() { vec![(0.0, 0.0)] } else { self.cs.wsteps.clone() };
         let (cap_mm, cap_deg) = self.body_caps(&steps);
         let wcaps = self.world_caps(&wsteps);
+        let caps = self.cs.prev.map(|p| Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, self.cs.prev_by), by });
+        // the last output has an unknown prediction (#95): no candidate of the gate to try, hold or leave
+        let mut left = None;
+        if let (Some(p), Some(caps), false) = (self.cs.prev.filter(|p| p.unknown()), &caps, allowed) {
+            self.unknown_ends = true;
+            let r = self.hold_unknown(&p, caps);
+            self.unknown_ends = false;
+            left = Some(match r {
+                Ok(x) => x,
+                Err(Abort::Budget) => {
+                    self.budget_hit = true;
+                    (p, "held")
+                }
+                Err(e) => return Err(e),
+            });
+        }
         let ts = Instant::now();
         let qs0 = self.queries();
         // shaping, within its share of the budget
@@ -3424,7 +3582,7 @@ impl PredictiveFilter {
             let q = self.queries();
             self.limit = Some(q + ((l.saturating_sub(q)) as f64 * self.cfg.shape_share) as u64);
         }
-        let d0 = if allowed {
+        let d0 = if allowed || left.is_some() {
             a
         } else if self.cs.prev.is_none() {
             match self.correction(&a, SK::Target, None) {
@@ -3439,9 +3597,11 @@ impl PredictiveFilter {
         let shape_s = ts.elapsed().as_secs_f64();
         let shape_q = self.queries() - qs0;
         let td = unscale(&d0);
-        let (acc, cls) = match (self.cs.prev, self.cs.hist.is_empty()) {
-            (Some(p), false) => {
-                let caps = Caps { mm: cap_mm, deg: cap_deg, w: wcaps, prev_world: body_to_world(&p.t, self.cs.prev_by), by };
+        // the shaping out of its share of the budget is not the reason of a hold
+        let shape_cut = left.is_none() && std::mem::take(&mut self.budget_hit);
+        let (mut acc, cls) = match (left, self.cs.prev, caps) {
+            (Some(l), ..) => l,
+            (None, Some(p), Some(caps)) => {
                 let hist = self.cs.hist.clone();
                 self.tick(&p, &td, &tr, &hist, allowed, &caps, rh)?
             }
@@ -3454,7 +3614,7 @@ impl PredictiveFilter {
                 // causal seed: also bring the predicted poses (the robot assumed at rest on the seed) outside the
                 // margins, on the binding constraint, as the full mode's shaping does for frame 0
                 for _ in 0..self.cfg.proj_iters {
-                    if allowed || !(acc.slack < 0.0) {
+                    if allowed || acc.slack >= 0.0 {
                         break;
                     }
                     let ph = acc.worst_pred.map_or(f64::INFINITY, |w| w.0);
@@ -3476,7 +3636,7 @@ impl PredictiveFilter {
                     let x = xyzrpy(&acc.t);
                     let t2 = pose6(&std::array::from_fn(|i| x[i] + d[i] / SCALE[i]));
                     let (a2, h2) = self.first(&t2, &tr, allowed)?;
-                    if !(a2.slack > acc.slack) {
+                    if !(a2.slack > acc.slack || acc.unknown() && !a2.unknown()) {
                         break;
                     }
                     (acc, h) = (a2, h2);
@@ -3489,6 +3649,15 @@ impl PredictiveFilter {
                 (acc, "ordinary")
             }
         };
+        let gate_cut = self.budget_hit;
+        self.budget_hit |= shape_cut;
+        if cls == "held" && gate_cut && !allowed && self.cfg.predict && acc.pred_head == f64::INFINITY {
+            // held right after a slow contact, and no budget left to predict it: not known, not clear
+            (acc.pred_head, acc.pred_rod, acc.slack) = (f64::NAN, f64::NAN, f64::NAN);
+        }
+        if allowed || !acc.unknown() {
+            self.cs.leave = None;
+        }
         // a hold forced by the budget keeps the last output as a whole: its pose and its yaw (the new request's
         // yaw has not been through a completed gate check)
         let (by, by_send) = match (cls == "held" && self.budget_hit, self.cs.prev.is_some(), self.cs.last_out) {
@@ -3522,6 +3691,16 @@ impl PredictiveFilter {
         if allowed {
             t.flags |= flag::ALLOWED;
         }
+        // still, whatever the class: at a margin the gate can accept the same pose again and again
+        self.cs.still = match self.cs.still {
+            Some((p, n)) if (t.modified || un) && within(&p, &acc.t, STILL) => Some((p, n + 1)),
+            _ => Some((acc.t, 0)),
+        };
+        if self.cs.still.is_some_and(|(_, n)| n >= self.ticks_of(HOLD_REPORT_S)) {
+            t.hold = Some(if un { "request_unsafe" } else { self.why_held(&acc, &tr, rh, gate_cut)? });
+        }
+        let blocked = self.cs.held as i64 >= self.ticks_of(HOLD_REPORT_S) && t.hold == Some("blocked");
+        self.cs.inside = acc.slack < 0.0 && (self.cs.inside || blocked);
         self.cs.last_out = Some((t.pose, t.body_yaw));
         self.cs.tick += 1;
         Ok(t)
@@ -3556,7 +3735,13 @@ impl PredictiveFilter {
             shape_s: 0.0,
             shape_queries: 0,
             queries: 0,
-            flags: flags | flag::MODIFIED | if self.cfg.enforce { 0 } else { flag::LOG } | if none { flag::NO_SAFE_OUTPUT } else { 0 },
+            hold: Some(match flags {
+                f if f & flag::LATCHED != 0 => "latched",
+                f if f & (flag::UNSAFE_SEED | flag::UNREACHABLE) != 0 => "request_unsafe",
+                f if f & flag::BUDGET != 0 => "budget",
+                _ => "error",
+            }),
+            flags: flags | if ev.is_some_and(|e| e.unknown()) { flag::UNKNOWN_PREDICTION } else { 0 } | flag::MODIFIED | if self.cfg.enforce { 0 } else { flag::LOG } | if none { flag::NO_SAFE_OUTPUT } else { 0 },
             error: Some(err),
         }
     }
@@ -3583,6 +3768,7 @@ impl PredictiveFilter {
             let r = catch_unwind(AssertUnwindSafe(|| self.step_inner(&h, body_yaw)));
             self.armed = false;
             self.fast = false;
+            self.unknown_ends = false; // a panic can leave it set
             self.limit = None;
             let late = self.cfg.deadline_s.is_some_and(|d| self.t0.elapsed().as_secs_f64() > d);
             match r {
@@ -3754,25 +3940,40 @@ mod tests {
     #[test]
     fn nan_never_passes_the_gate() {
         let nan = f64::NAN;
-        assert_eq!(gate_slack(1.0, nan, 2.0), f64::NEG_INFINITY);
-        assert_eq!(gate_slack(nan, 1.0, 2.0), f64::NEG_INFINITY);
-        assert_eq!(gate_slack(1.0, 2.0, nan), f64::NEG_INFINITY);
+        // unknown stays unknown: not a depth
+        assert!(gate_slack(1.0, nan, 2.0).is_nan() && gate_slack(nan, 1.0, 2.0).is_nan() && gate_slack(1.0, 2.0, nan).is_nan());
         assert_eq!(gate_slack(1.0, 0.5, 2.0), 0.5);
-        assert!(!gate_accepts(nan, 0.0));
-        assert!(!gate_accepts(1.0, nan), "a NaN floor rejects");
-        assert!(!gate_accepts(f64::NEG_INFINITY, f64::NEG_INFINITY));
-        assert!(!gate_accepts(gate_slack(5.0, nan, 5.0), -1.0));
+        for floor in [0.0, -1.0, -1e9, f64::NEG_INFINITY] {
+            assert!(!gate_accepts(nan, floor) && !gate_accepts(gate_slack(5.0, nan, 5.0), floor));
+        }
         assert!(gate_accepts(0.0, 0.0) && gate_accepts(-0.5, -1.0) && !gate_accepts(-1.5, -1.0));
+    }
+
+    fn ev(head: f64, pred_head: f64, pred_rod: f64) -> Ev {
+        Ev {
+            t: [[0.0; 4]; 4], q: [0.0; 6], head, head_w: [0.0; 3], head_n: [0.0; 3], rod: 0.0, pred_head, pred_rod,
+            slack: gate_slack(head - 3.0, pred_head, pred_rod), rod_c0: None, head_c1: None, worst_pred: None, worst_rod: None,
+        }
+    }
+
+    #[test]
+    fn an_unknown_prediction_is_no_floor() {
+        for (h, r) in [(f64::NAN, 1.0), (1.0, f64::NAN), (f64::NAN, f64::NAN)] {
+            let prev = ev(10.0, h, r);
+            assert!(prev.unknown());
+            for f in [Floor::per_check(&prev, 3.0, 0.0), Floor::single(&prev)] {
+                assert!(f.min() == 0.0 && f.accepts(&ev(10.0, 0.0, 0.0), 3.0));
+                assert!(!f.accepts(&ev(10.0, -0.1, 0.0), 3.0) && !f.accepts(&ev(10.0, 0.0, -0.1), 3.0) && !f.accepts(&prev, 3.0));
+            }
+        }
+        // slow contact makes no prediction: that is not an unknown one
+        assert!(!ev(1.0, f64::INFINITY, f64::INFINITY).unknown());
     }
 
     #[test]
     fn a_rod_inside_its_margin_does_not_relax_the_head() {
-        let ev = |head: f64, pred_head: f64, pred_rod: f64| Ev {
-            t: [[0.0; 4]; 4], q: [0.0; 6], head, head_w: [0.0; 3], head_n: [0.0; 3], rod: 0.0, pred_head, pred_rod,
-            slack: gate_slack(head - 3.0, pred_head, pred_rod), rod_c0: None, head_c1: None, worst_pred: None, worst_rod: None,
-        };
         let prev = ev(10.0, 0.7, -0.6);
-        let f = Floor::per_check(&prev, 3.0);
+        let f = Floor::per_check(&prev, 3.0, 0.0);
         assert!(f.accepts(&ev(10.0, 0.0, -0.6), 3.0) && f.accepts(&ev(10.0, 0.1, -0.2), 3.0));
         assert!(!f.accepts(&ev(10.0, -0.5, -0.1), 3.0), "the head enters its margin");
         assert!(!f.accepts(&ev(2.9, 0.1, -0.1), 3.0), "the target enters its margin");

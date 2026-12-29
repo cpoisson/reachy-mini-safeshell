@@ -361,6 +361,12 @@ class SafePoseFilter:
     margins until then, through a stop or a reversal. The speed needs the targets' history: after ``reset()`` the
     first ticks keep the margins; after ``reset(measured_pose)``, a jump from the measured pose counts as an approach.
     SafeShell does not limit how hard a slow contact presses on the shell.
+
+    ``last`` holds the last tick's report. ``last["hold"]`` says why the head has stayed in place, short of the target,
+    for 0.5 s (see ``SafeShell.status``); else None. With the flag ``unknown_prediction``, the tracking model has no
+    solution for the pose sent: the predicted distances and the slack are NaN, and the filter moves the head slowly toward
+    neutral (class ``leaving``) until it has one. With the flag ``allowed`` (slow contact), it makes no prediction: the
+    predicted distances are infinite.
     """
 
     def __init__(self, geometry: str = "pollen-fine", margin_mm: float | None = None, *, filter: str = "predictive",  # noqa: A002
@@ -463,6 +469,17 @@ class SafeShell:
     ``goto_target``, a latch, no safe pose) the filter restarts from the measured head pose and body yaw. With no
     safe pose, the antennas alone are sent. A hold or a missing output that lasts over 0.5 s is logged, every 5 s.
 
+    ``status``: "ok", or why the head has stayed in place, short of the target, for 0.5 s; at once when the filter has
+    no pose to send or fails:
+
+    * "request_unsafe": the head could not rest on the target: too near the shell or the rods, or out of reach;
+    * "blocked": the target is clear, but the filter finds no way to it;
+    * "unknown_prediction": the tracking model has no solution for the pose held, and the way to neutral is not clear;
+    * "budget": the tick's work budget ran out;
+    * "latched": three failures in a row; it restarts after 0.5 s;
+    * "error": the filter failed on this target (a target that is not finite, for example);
+    * "inactive": the filter did not load, and targets pass unfiltered.
+
     ``rate_hz``: the loop's rate. The default is the daemon's own rate and suits loops near it; a loop more than 10 %
     away gets one warning with the value to pass.
 
@@ -477,11 +494,12 @@ class SafeShell:
     def __init__(self, robot, rate_hz: float = 50.0):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
         self._yaw = 0.0  # the body yaw sent last, or measured at a restart
+        self.status = "ok"
         self._rate, self._timing, self._t0, self._last, self._n = rate_hz, True, None, -1e9, 0
         try:
             self._f = SafePoseFilter(rate_hz=rate_hz)
         except Exception as e:  # noqa: BLE001 (missing meshes, a missing wheel...)
-            self._f = None
+            self._f, self.status = None, "inactive"
             log.error("safeshell: could not load, the head is NOT kept off the shell (%s)", e)
 
     @property
@@ -525,12 +543,14 @@ class SafeShell:
         if body_yaw is None: body_yaw = self._yaw
         try:
             head, body_yaw = f.step(head, body_yaw)
+            self.status = f.last.get("hold") or "ok"
         except Exception as e:  # noqa: BLE001 (NoSafeOutput, or a filter error)
             head, err = None, e
+            self.status = f.last.get("hold") or "error" if isinstance(e, NoSafeOutput) else "error"
         if head is None or f.last.get("cls") in ("held", "fallback"):
             self._stuck = now if self._stuck is None else self._stuck
             if now - self._stuck > 0.5:
-                self._warn(now, "the head holds (%s)", err if head is None else "latched" if f.latched else "held")
+                self._warn(now, "the head holds (%s)", err if head is None else "held" if self.status == "ok" else self.status)
         else:
             self._stuck = None
         if head is None:

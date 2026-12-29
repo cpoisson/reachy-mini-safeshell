@@ -5,9 +5,10 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.abspath(__file__))]
 
 import reachy_mini_safeshell as safeshell  # noqa: E402
+from live import reported  # noqa: E402
 from reachy_mini_safeshell._core.frames import body_to_world, pose_delta, pose_from_xyzrpy, world_to_body  # noqa: E402
 
 
@@ -22,7 +23,7 @@ def test_the_head_does_not_jump_while_the_body_turns():
                 x = np.asarray(goal) * min(1.0, k / 40)
                 yaw = np.radians(np.clip(speed * k / 50, -100, 100))
                 sent, sent_yaw = f.step(body_to_world(pose_from_xyzrpy(*x[:3] / 1e3, *np.radians(x[3:])), yaw), yaw)
-                clamped += "limit_clamped" in f.last["flags"]
+                clamped += "limit_clamped" in reported(f.last)["flags"]
                 mm, rad = pose_delta(before, sent)[0] * 1e3, pose_delta(before, sent)[1]
                 assert mm < 12 and np.degrees(rad) < 15, (goal, speed, k, mm, np.degrees(rad))
                 # what was checked is what was sent, but for the body yaw that the IK resolves (#41): 1.1 deg here

@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+- architecture.md: unknown predictions, how the head leaves them, and the reason of a hold; integration.md: `status`;
+  development.md: the escape search and the stored cases (#95).
 - architecture.md: the way out of a hold, and its class `leaving` (#49).
 - Python 3.11 is supported: README, development.md, note in decision 0001, CHANGELOG (#90).
 - CHANGELOG: the forward kinematics of a clamped request starts in the body frame (#88).

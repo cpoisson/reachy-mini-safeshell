@@ -9,7 +9,7 @@ For contributors. Create and activate a Python 3.11+ virtual environment, with a
 | `crates/safeshell/` | The product: the Rust library (geometry, kinematics, tracking model, Predictive and Target clearance, checker, daemon-hook logic), usable without Python. `data/` holds the shipped parameter file and tracking model |
 | `crates/safeshell-py/` | The PyO3 bindings: the extension module `reachy_mini_safeshell._native` (abi3, Python >= 3.11) |
 | `reachy_mini_safeshell/` | The thin Python layer: the public API (`check`, `adjust`, `SafeShell`, `SafePoseFilter`, `play`, `to_dataset`, `load`, `Trajectory`, `Envelope`), the CLIs, the daemon adapter, move loading, the cache. `data/` holds copies of the crate's data files (a test keeps them identical) |
-| `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot |
+| `tests/` | Python tests of the bindings and the API. `tests/data/played_2026-12-16/` holds the targets of 13 moves recorded on the robot, `tests/cases/` the starts of the faults found in the live filter |
 | `crates/safeshell/tests/` | Rust tests; `data/golden_predictive.json` holds the reference's golden vectors |
 | `.github/` | `tests.yml` (lint, cargo test, pytest), `wheels.yml` (wheels, sdist, smoke tests, app end-to-end test, publishing) |
 
@@ -42,6 +42,11 @@ The Rust tests that need the robot's geometry read Pollen's data from an install
 (`SAFESHELL_TEST_REACHY_MINI`, set above). Without it they return early; with `SAFESHELL_TEST_REQUIRE_ASSETS=1` (CI)
 they fail instead. Run `cargo test -p safeshell`, not
 `--workspace`: the bindings crate turns on PyO3's `extension-module`, which a test binary cannot link.
+
+`tests/test_escape.py` searches for poses that the live filter cannot leave: it starts the filter on random poses, with a fixed
+seed, and asks for neutral. Before a release, or after a change to the live filter, run a larger search by hand (10 minutes on
+a laptop): `python tests/test_escape.py 20000`. When a fault is found, on the robot or by the search, add its start as a JSON file
+in `tests/cases/`: one test replays each file.
 
 The Python tests read the emotions library from the Hugging Face cache at a pinned revision. Fetch it once online
 with `python -c "from reachy_mini_safeshell._core.moves import emotions_dir; emotions_dir()"`.

@@ -176,13 +176,36 @@ fn causal_keeps_the_margins_from_a_safe_start() {
         for (k, h) in m.iter().enumerate() {
             let o = f.step(h, 0.0, k as f64 * 0.02, Some(name));
             assert!(o.error.is_none() && o.flags & flag::NO_SAFE_OUTPUT == 0, "{name} {k}: {:?}", o.error);
-            // an accepted output keeps the margins; a hold (the last output, predicted held) may read slightly below
-            if o.cls != "held" {
-                assert!(o.slack >= -1e-9, "{name} {k}: {} slack {}", o.cls, o.slack);
-            }
+            reported(&o);
+            // an accepted output keeps the margins, and so does a hold (the last output, predicted held)
+            assert!(o.slack >= -1e-9, "{name} {k}: {} slack {}", o.cls, o.slack);
             assert!(o.target_head >= f.cfg.head_target_mm - 1e-6);
         }
+        // the moves end at neutral: held or not on the way, the head gets there
+        let o = (0..50).map(|k| f.step(&eye(), 0.0, (m.len() + k) as f64 * 0.02, None)).last().unwrap();
+        let (dl, da) = pose_delta(&o.pose, &eye());
+        assert!(dl < 1e-6 && da < 1e-6 && o.hold.is_none(), "{name}: {} {dl} {da}", o.cls);
     }
+}
+
+#[test]
+fn the_head_leaves_a_pose_with_an_unknown_prediction() {
+    // #95: the last pose sent on the robot. The tracking model has no solution there, and the filter held it for good
+    let Some(mut f) = causal("{}") else { return };
+    let start = pose(2.9923, 2.6217, 5.4864, 40.5814, 19.6531, -9.441);
+    f.seed_measured(&start, 0.0).unwrap();
+    let (mut last, mut left) = (start, 0);
+    for k in 0..200 {
+        let o = f.step(&eye(), 0.0, k as f64 * 0.02, None);
+        reported(&o);
+        assert!(k > 0 || o.flags & flag::UNKNOWN_PREDICTION != 0 && o.cls == "leaving", "{k}: {}", o.cls);
+        assert!(o.target_head >= 3.0 - f.cfg.floor_tol_mm, "{k}: {}", o.target_head);
+        let (dl, da) = pose_delta(&last, &o.pose);
+        assert!(dl <= 0.5e-3 + 1e-9 && da.to_degrees() <= 0.6 + 1e-6, "{k}: {dl} {da}");
+        (last, left) = (o.pose, left + usize::from(o.cls == "leaving"));
+    }
+    let (dl, da) = pose_delta(&last, &eye());
+    assert!(dl < 1e-6 && da < 1e-6 && (1..40).contains(&left), "{left} {dl} {da}");
 }
 
 #[test]
@@ -304,7 +327,9 @@ fn live(f: &mut PredictiveFilter, m: &[M4], seeded: bool, tag: Option<&str>) -> 
     if seeded {
         f.seed_measured(&m[0], 0.0).unwrap();
     }
-    m.iter().enumerate().map(|(k, h)| f.step(h, 0.0, k as f64 * 0.02, tag)).collect()
+    let t: Vec<_> = m.iter().enumerate().map(|(k, h)| f.step(h, 0.0, k as f64 * 0.02, tag)).collect();
+    t.iter().for_each(reported);
+    t
 }
 
 fn allowed(t: &safeshell::predictive::PredictiveTick) -> bool {

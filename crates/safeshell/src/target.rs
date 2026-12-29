@@ -57,7 +57,10 @@ pub mod flag {
     pub const NO_SAFE_OUTPUT: u32 = 1024;
     /// Predictive clearance, enforce: the seed is inside the margins (no output, the next request seeds again)
     pub const UNSAFE_SEED: u32 = 2048;
-    pub const NAMES: [(u32, &str); 12] = [
+    /// Predictive clearance: the tracking model has no solution for the output (the predicted terms and the slack are
+    /// NaN); live, the filter leaves such a pose (`leaving`)
+    pub const UNKNOWN_PREDICTION: u32 = 4096;
+    pub const NAMES: [(u32, &str); 13] = [
         (MODIFIED, "modified"),
         (RATE_LIMITED, "rate_limited"),
         (LIMIT_CLAMPED, "limit_clamped"),
@@ -70,6 +73,7 @@ pub mod flag {
         (LOG, "log"),
         (NO_SAFE_OUTPUT, "no_safe_output"),
         (UNSAFE_SEED, "unsafe_seed"),
+        (UNKNOWN_PREDICTION, "unknown_prediction"),
     ];
     pub fn names(f: u32) -> Vec<&'static str> {
         NAMES.iter().filter(|(b, _)| f & b != 0).map(|(_, n)| *n).collect()

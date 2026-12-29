@@ -14,6 +14,7 @@ sys.path.insert(0, ROOT)
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import reachy_mini_safeshell as safeshell  # noqa: E402
+from live import reported  # noqa: E402
 
 with open(os.path.join(ROOT, "tests", "data", "causal_reference.json")) as fh:
     REFERENCE = json.load(fh)["moves"]
@@ -40,11 +41,12 @@ def test_replay_keeps_the_references_verdict(name):
     body = []
     for head, yaw in zip(move.head, move.body_yaw):
         f.step(head, float(yaw))
-        body.append(f.last["body_pose"])
+        body.append(reported(f.last)["body_pose"])
     p = f._f.predict_move(np.asarray(body, float))
+    assert np.isfinite(p["head_rule"]).all() and np.isfinite(p["rod_c"]).all()  # no pose without a prediction
     # the study's rod contact criterion: closer than min(8, 0.1 (v - 20)) mm at approach speed v [mm/s]
-    got = {"head_rule": np.nanmin(p["head_rule"]),
-           "rod": np.nanmin(p["rod_c"] - np.clip(0.1 * (np.asarray(p["rod_v"]) - 20.0), 0.0, 8.0))}
+    got = {"head_rule": np.min(p["head_rule"]),
+           "rod": np.min(p["rod_c"] - np.clip(0.1 * (np.asarray(p["rod_v"]) - 20.0), 0.0, 8.0))}
     want = dict(REFERENCE[name])
     if name in RESTING_NOW:
         want["head_contact"], want["head_rule"] = True, -np.inf

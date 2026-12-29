@@ -1,0 +1,18 @@
+{
+ "what": "#95, from neutral: a slow press leaves the head on a pose without a prediction, then the target jumps to neutral.",
+ "press": [
+  [
+   [
+    -9.982270173266162,
+    3.8290230216422017,
+    5.262896612390888,
+    39.97983263497736,
+    39.705247241353554,
+    6.595231589129966
+   ],
+   5.847593367850049,
+   4.0
+  ]
+ ],
+ "ends": "neutral"
+}
