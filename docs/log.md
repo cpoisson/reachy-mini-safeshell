@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+- Release 0.1.0a5: version, CHANGELOG, commands in publishing.md; README: no slow contact at the front (#94).
 - The daemon can report a wrong head pose, and SafeShell checks it against the motors: integration.md, architecture.md,
   CHANGELOG (#101).
 - Larger margins at the front of the shell and for the rods, from the robot: architecture.md, CHANGELOG (#98). Decision 0004
