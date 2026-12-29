@@ -102,6 +102,27 @@ def test_a_wrong_assembly_with_a_smaller_yaw(clock):
     assert run(safeshell.SafeShell(Robot(wrong, [0.0])), clock, real) is None  # seen without the motors too
 
 
+@pytest.mark.parametrize("body_yaw", [0.0, 2.5, -2.5])
+@pytest.mark.parametrize("z", [-20, 0])
+@pytest.mark.parametrize("yaw", [65, -65])
+def test_the_motors_give_a_large_turn_from_a_cold_start(yaw, z, body_yaw, clock):
+    """One solve from neutral takes a wrong assembly here."""
+    real = body_to_world(mm_deg(0, 0, z, 0, 0, yaw), body_yaw)
+    g = safeshell.SafeShell(Robot(body_to_world(REPORTED, body_yaw), [body_yaw, *motors(real, body_yaw)]))
+    assert near(run(g, clock, real)[0], real) and g.status == "ok"
+
+
+def test_the_low_assembly_with_a_normal_yaw(clock):
+    """The rods fit the motors here too, 154 mm down, upright, at yaw +1 deg."""
+    k = AnalyticalKinematics(automatic_body_yaw=False)
+    k.kin.reset_forward_kinematics(mm_deg(0, 0, 1e3 * k.head_z_offset - 154, 0, 0, 1).tolist())
+    low = k.fk(np.r_[0.0, MOTORS], no_iterations=30)
+    assert low[2, 3] < -0.15 and low[2, 2] > 0.99 and abs(low[1, 0]) < 0.05
+    assert near(run(safeshell.SafeShell(Robot(low, [0.0, *MOTORS])), clock, np.eye(4))[0], np.eye(4))
+    g = safeshell.SafeShell(Robot(low, [0.0]))
+    assert run(g, clock, np.eye(4)) is None and g.status == "unknown_pose"
+
+
 def test_a_reported_pose_that_does_not_match_the_motors(clock):
     """The daemon's solver can also stop between two solutions."""
     wrong = mm_deg(0, 0, -20, 0, 0, 40)

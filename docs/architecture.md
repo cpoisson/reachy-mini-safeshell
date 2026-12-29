@@ -445,9 +445,12 @@ Apps use `SafeShell(mini)`. It wraps `mini.set_target` and adds these rules:
   on the first call, after a `goto_target` or after a latch. Thus the filter starts from the real position of the
   head, not from the request.
 - The daemon can report a wrong pose, because the same motor angles fit more than one assembly of the platform. Thus
-  `SafeShell` solves the motor angles again (`measured.rs`) and uses the result if the reported pose is different. The solver goes
-  from neutral to the measured angles in steps. One solve from neutral is not sufficient: it finds a wrong assembly for some
-  large turns. A solution is correct if the determinant of the six rod lines has the same sign as at neutral.
+  `SafeShell` solves the motor angles again (`measured.rs`) and uses the result if the reported pose is different. One solve from
+  neutral is not sufficient: it finds a wrong assembly for some large turns. Thus the solver goes from neutral to the measured
+  angles in steps, and starts again at yaw 0° and ±60°. The rods fit in each assembly, so the error on the rods cannot find a
+  wrong one. A solution is accepted only if the head can have it: the yaw, the tilt, the height, the motors' limits, and the
+  sign of the determinant of the six rod lines, which must be the same as at neutral. If there are two different solutions, the
+  pose is unknown.
 - If no safe pose is available, `SafeShell` sends the antennas only.
 - If `body_yaw` is `None`, the body stays at the yaw sent last, or at the measured yaw after a restart.
 - `SafeShell` measures the loop rate. If the rate is more than 10 % different from `rate_hz`, it writes one warning.

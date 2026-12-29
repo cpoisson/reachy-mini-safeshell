@@ -106,13 +106,16 @@ reported the head at yaw -179° and z -58 mm, and the head was near neutral.
 
 When `SafeShell` starts or starts again, it checks the reported pose:
 
-* The robot gives the motor angles: `SafeShell` computes the pose from them, starting from neutral. If the reported pose is a
-  different one, it does not use it. It starts from the pose of the motors, and `status` stays `"ok"`.
-* The robot gives no motor angles: `SafeShell` refuses a pose that the head cannot have: turned more than 80° from the body, not
-  upright, past the motors' limits, or in another assembly of the platform. Then it sends the antennas only, `status` is
-  `"unknown_pose"`, and it tries again every 0.5 s. Some wrong poses cannot be seen without the motors.
+* The robot gives the motor angles: `SafeShell` computes the pose from them, and checks that the head can have it. If the reported
+  pose is a different one, it does not use it. It starts from the pose of the motors, and `status` stays `"ok"`.
+* The robot gives no motor angles: `SafeShell` refuses a pose that the head cannot have: turned more than 80° from the body,
+  tilted more than 65°, lower than -65 mm, past the motors' limits, or in another assembly of the platform. Some wrong poses
+  cannot be seen without the motors.
 
-Both cases are logged once. To correct the daemon, put the head near neutral and restart the daemon.
+If no pose is left, or if the motors give more than one, `SafeShell` sends the antennas only. `status` is `"unknown_pose"`, and it
+tries again every 0.5 s.
+
+A wrong pose is logged once. To correct the daemon, put the head near neutral and restart the daemon.
 
 Until then, do not call `goto_target`, or `play` with `goto_start_s` above 0. The daemon starts these motions from the wrong
 pose, so the head can jump. SafeShell does not filter them.
