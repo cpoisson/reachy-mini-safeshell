@@ -1,63 +1,75 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a5 (2026-12-29)
 
-**Added**
+A pre-release. `guard` is now `SafeShell`, live and adjusted moves keep larger margins, and several causes of a head that jumps or
+stays held are fixed. Python 3.11 is supported.
 
-- `SafeShell.status` says why the head stays short of its target: `"ok"`, or `"request_unsafe"`, `"blocked"`,
-  `"unknown_prediction"`, `"budget"`, `"latched"`, `"error"` or `"inactive"` (#95). `SafePoseFilter` gives the same reason in
-  `last["hold"]`.
-- Two more values: `"no_slow_approach"` (the target is on the shell and did not come there slowly) and `"depth_limit"` (the
-  target is deeper than the head may go) (#92).
-- One more value: `"unknown_pose"` (the robot reports a head pose that the head cannot have, and its motors give no other). No
-  head is sent (#101).
+**What to change in your app**
+
+- Use `SafeShell(mini)` in place of `guard(mini)` (#86). `guard` still works, with a `DeprecationWarning`.
+- Remove `tag` from your calls to `set_target`: the argument is gone, and passing it raises `TypeError` (#86). It had no
+  effect. `SafePoseFilter.step` still accepts it, and ignores it.
+- Pass `body_yaw=0.0` if you want the body to face the front (#85). Without `body_yaw`, or with `None`, `set_target` now keeps
+  the body where it is, as the SDK does. Before, leaving it out turned the body to the front.
+- If you call `SafePoseFilter.reset` or `unlatch` with a measured pose, handle `ValueError`: they raise it for a pose that
+  the head cannot have (#101). `SafeShell` does this check for you.
+- If a move must rest on the shell (`waiting`, `mini-deep-sleep`, `toc-toc-toc`, `wake-mini-up`), play its adjusted copy:
+  `play(adjust("waiting"), mini)` (#92). Through `SafeShell`, these moves now rest only if the head is measured near their first
+  pose, within about 1 mm, when `SafeShell` starts or starts again. If not, the head stays clear of the shell.
+- Look again at your moves with `adjust`: the larger margins change some of them. Copies in the cache are made again. Files
+  that you wrote with `to_dataset` are not: write them again.
 
 **Changed**
 
-- Live, only a slow approach may touch the shell (#92). After a fast approach, the head stays clear until the target has
-  gone 6 mm away, however long it waits. Before, the head went down to the target after 2 s. A target first seen on
-  the shell is not followed down either, unless the head is measured there. The setting `slow_rearm_s` is gone; a parameter
-  file that has it still loads.
-  - `waiting`, `mini-deep-sleep`, `toc-toc-toc` and `wake-mini-up` start on the shell. Live, they rest only if the head is
-    measured near their first pose. `adjust` is as before.
-- There is no slow contact at the front of the shell, live and in `adjust` (#92): leaning forward or turning, the head keeps the
-  normal margins. The new setting `slow_none_deg` gives the range. The resting moves do not change: they rest on the sides.
-- A slow contact stops at a depth limit for each side of the shell, live and in `adjust` (#92): the new setting
+- Larger margins, live and in `adjust` (#98): 4 mm at the front of the shell, 2.5 mm at 45° on each side of it, and 2 mm for
+  each rod (`head_static_mm`, `rod_static_mm`). On the robot, the cheek touched the shell when the head turned, and the rods
+  touched the back rim. With `adjust`, 44 of the 107 library moves change by more than 0.5 mm or 0.5°. `go_away1` and
+  `calming1` lose the most range. The resting moves do not change.
+- Live, only a slow approach may touch the shell (#92). After a fast approach, the head stays clear until the target has gone
+  6 mm away, however long the target waits. Before, the head went down to it after 2 s. The setting `slow_rearm_s` is gone; a
+  parameter file that has it still loads.
+- No slow contact at the front of the shell, live and in `adjust` (#92): when the head leans forward or turns there, it keeps the
+  normal margins. The new setting `slow_none_deg` gives the range. The resting moves rest on the sides, so they do not change.
+- A slow contact stops at a depth limit for each side of the shell, live and in `adjust` (#92). The new setting is
   `slow_depth_mm`. The limit at the back comes from one reading on one robot.
-- Larger static margins, live and in `adjust` (#98): 4 mm at the front of the shell and 2.5 mm at 45° on each side of it
-  (`head_static_mm`), and 2 mm for each rod (`rod_static_mm`). On the robot, the cheek touched the shell when the head turned,
-  and the rods touched the back rim. The head now turns to 45° with 0.3 to 1 mm left, measured on one robot. 44 of the 107
-  library moves change by more than 0.5 mm or 0.5° with `adjust`: `go_away1` and `calming1` lose the most range. The
-  resting moves do not change.
-- Live, for a pose where the tracking model has no solution, `last` gives NaN for the predicted distances and the slack,
-  with the new flag `unknown_prediction` (#95). Before, it gave −∞ without a flag.
-- The package supports Python 3.11 (#90). The wheel is built for 3.11 (`abi3-py311`) and works on newer versions.
-  `requires-python` is now `>=3.11`. `tests.yml` tests 3.11, 3.12 and 3.13 when run by hand, and `wheels.yml` smoke-tests the
-  wheel on all three.
-- `guard` is now the class `SafeShell`: `safe = SafeShell(mini)` (#86). `guard` still works, with a
-  `DeprecationWarning`.
-- `set_target` no longer has the argument `tag`, which was not used (#86).
-- Without `body_yaw`, `set_target` keeps the body where it is, as the SDK does. Before, it turned the body to the
-  front: pass `0.0` for that (#85).
+- Live, when the tracking model has no solution for a pose, `SafePoseFilter.last` gives NaN for the predicted distances and
+  the slack, with the new flag `unknown_prediction` (#95). Before, it gave −∞ without a flag.
+
+**Added**
+
+- `SafeShell.status` says why the head stays short of its target (#92, #95, #101): `"ok"`, or `"no_slow_approach"`,
+  `"depth_limit"`, `"request_unsafe"`, `"blocked"`, `"unknown_prediction"`, `"budget"`, `"latched"`, `"unknown_pose"`,
+  `"error"` or `"inactive"`. The integration guide says what each one means and what the app can do. `SafePoseFilter` gives
+  the reason of a hold in `last["hold"]`.
+- Python 3.11 (#90). The wheel (`abi3-py311`) works on Python 3.11 and newer.
 
 **Fixed**
 
-- `SafeShell` no longer starts from a wrong head pose (#101). The daemon can report one: the same motor angles fit more than one
-  assembly of the platform. On one robot with daemon 1.16.0, it reported yaw -179° and z -58 mm for a head near neutral, and
-  the first pose sent would have been a jump down into the shell. `SafeShell` now checks the reported pose against the motors.
-  If they do not match, it starts from the pose of the motors.
-  - `SafePoseFilter.reset` and `unlatch` raise `ValueError` for a measured pose that the head cannot have. The daemon hook does
-    not use such a pose.
-- Live, the head no longer stays held for good on a strong tilt (#95). The tracking model has no solution for some of these
-  poses, and the filter then refused every step. It now moves the head slowly toward neutral until the model has a
-  solution. It checks the joint limits, the head and the rods at each step.
-- Live, a rounding error no longer keeps the head inside a predicted margin when the target is clear (#95).
-- Live, the head no longer stays held for good when the target is clear (#49). Near the rods, it leaves slowly after
-  0.2 s, with the new class `leaving` in `last["cls"]`. Inside a margin, a rounding error refused every step out.
-- The head no longer jumps while the body is turned (#88). For a request beyond the joint limits, the filter could take
-  another assembly of the platform and send, for one tick, a pose turned by up to 170°. `adjust` had the same fault:
-  its copies of a few moves change (`go_away1`, `reprimand2`).
+- `SafeShell` no longer starts from a wrong head pose (#101). The daemon can report one, because the same motor angles fit more
+  than one assembly of the platform. On one robot with daemon 1.16.0, it reported yaw -179° and z -58 mm for a head near
+  neutral, and the first pose sent would have been a jump down into the shell. `SafeShell` now compares the reported pose with
+  the motors, and starts from the pose of the motors if they do not match. If it finds no pose, it sends no head, and
+  `status` is `"unknown_pose"`. The daemon hook does not use a pose that the head cannot have.
+- The head no longer jumps for one tick while the body is turned (#88). For a request beyond the joint limits, the filter
+  could send a pose turned by up to 170°. `adjust` had the same fault: its copies of `go_away1` and `reprimand2` change.
+- Live, three causes of a head held for good are fixed:
+  - On a strong tilt where the tracking model has no solution, the filter refused every step (#95). It now moves the head
+    slowly toward neutral, and checks the joint limits, the head and the rods at each step.
+  - Near the rods, with a clear target, the head now leaves slowly after 0.2 s (#49). `last["cls"]` is then `"leaving"`.
+  - Inside a margin, a rounding error could refuse every step out (#49, #95).
 - `set_target` with `body_yaw=None` sends the head. Before, it sent the antennas only (#85).
+
+**Tested, and known limits**
+
+- The code was tried on one robot, a Reachy Mini Wireless. With the new margins, the head turned to 45° with 0.3 to 1 mm
+  left, measured. The counts on library moves and the searches for held heads come from simulation.
+- A very light touch can remain at the front of the shell.
+- Live, the head can still stay held near the rods although its target is clear (#99). It is rare: 11 of 7,808 slow presses in
+  simulation. `status` is then `"blocked"`. Another target, or a new `SafeShell`, can free the head.
+- `goto_target`, and `play` with `goto_start_s` above 0 (the default), start in the daemon from the pose that it reports. If this pose is
+  wrong, the head can jump, and SafeShell does not see it. If SafeShell logs a wrong pose, put the head near neutral and
+  restart the daemon first.
 
 ## 0.1.0a4 (2026-12-24)
 
