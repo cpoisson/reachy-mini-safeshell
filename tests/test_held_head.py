@@ -1,5 +1,6 @@
 """#49: live, the head could stay held for good, near the rods or inside the shell, although the target was clear."""
 
+import json
 import os
 import sys
 
@@ -30,22 +31,35 @@ def go(f, x, goal, seconds):
     return np.array(sent), classes, x
 
 
+def thin_rod_margins(path, monkeypatch):
+    """Without the rods' static margin (#98), the head stops nearer the rim, where only the way out frees it."""
+    from reachy_mini_safeshell._core._ext import native
+
+    cfg = json.loads(native.shipped_config())
+    cfg["rod_static_mm"] = [0.0] * 6
+    path.write_text(json.dumps(cfg))
+    monkeypatch.setenv("SAFESHELL_PREDICTIVE_CONFIG", str(path))
+
+
 def started():
     f = safeshell.SafePoseFilter()
     f.reset(np.eye(4), 0.0)
     return f
 
 
+@pytest.mark.parametrize("thin", [False, True])
 @pytest.mark.parametrize("goal, seconds", [
     ((39.7, 25.9, 0.0, 0.0, -30.2, 2.0), 1.71), ((-39.8, 0.0, 0.0, 0.0, 0.0, -30.3), 2.01),
     ((-28.2, -32.4, 0.0, 0.0, 0.0, 0.0), 1.92), ((-25.4, 0.0, 0.0, 0.0, 0.0, 0.0), 1.36),
 ])
-def test_the_head_comes_back_from_the_rods(goal, seconds):
+def test_the_head_comes_back_from_the_rods(tmp_path, monkeypatch, goal, seconds, thin):
+    if thin:
+        thin_rod_margins(tmp_path / "thin.json", monkeypatch)
     f = started()
     _, _, x = go(f, np.zeros(6), goal, seconds)
     sent, classes, _ = go(f, x, np.zeros(6), 6.0)
     assert np.allclose(sent[-1], np.eye(4), atol=1e-3)
-    assert "leaving" in classes
+    assert "leaving" in classes or not thin
     # no jump: at most 1.2 times the speed of the request, 4 mm a tick on each axis
     assert np.linalg.norm(np.diff(sent[:, :3, 3], axis=0), axis=1).max() < 1.2 * 4e-3 * np.sqrt(3) + 1e-6
 

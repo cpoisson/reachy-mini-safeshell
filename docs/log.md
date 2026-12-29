@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Larger margins at the front of the shell and for the rods, from the robot: architecture.md, CHANGELOG (#98). Decision 0004
+  accepted.
 - Decision 0004 (proposed): a slow contact has a depth limit, and there is no contact by waiting. Note in decision 0003;
   architecture.md, integration.md, README (#92).
 
