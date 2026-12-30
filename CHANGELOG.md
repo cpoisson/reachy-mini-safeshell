@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- Creating a `SafeShell` or a `SafePoseFilter` again in the same process takes about 3 ms, was about 95 ms, on one laptop (#113). The
+  first one still loads the shapes, and takes about 0.15 s. The poses sent do not change.
+
 ## 0.1.0a6 (2026-12-30)
 
 A pre-release that corrects live motion: the head no longer jumps when its target is still, it almost never stays held when its
