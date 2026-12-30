@@ -3,6 +3,7 @@
 ## 2026-12-30
 
 - Reuse the prepared geometry when Python creates a Predictive filter (#113).
+- Release 0.1.0a6: version, CHANGELOG, commands in publishing.md; integration.md: the time of a call with this version (#111).
 
 ## 2026-12-29
 
