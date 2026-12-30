@@ -203,6 +203,8 @@ pub struct KinParams {
 pub struct Kin {
     k: Kinematics,
     pub(crate) p: KinParams,
+    /// `assembly` at neutral
+    pub(crate) neutral: f64,
 }
 
 fn na4(m: &M4) -> nalgebra::Matrix4<f64> {
@@ -219,7 +221,11 @@ impl Kin {
         for (b, t, s) in &p.branches {
             k.add_branch(nalgebra::Vector3::new(b[0], b[1], b[2]), na4(t), *s);
         }
-        Kin { k, p }
+        let mut kin = Kin { k, p, neutral: f64::NAN };
+        let neutral = crate::measured::pose(0.0, 0.0);
+        let j = kin.ik_fixed(&neutral, 0.0);
+        kin.neutral = kin.assembly(&neutral, &std::array::from_fn(|i| j[i + 1]));
+        kin
     }
 
     /// 7 joints [body_yaw, stewart_1..6], NaN when unreachable (Kinematics.ik with automatic body yaw).

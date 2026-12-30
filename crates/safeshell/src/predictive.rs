@@ -759,6 +759,8 @@ pub struct PredictiveFilter {
     fast: bool,
     /// `hold_unknown`: an evaluation ends at the first predicted pose without a solution (looking for one costs the most)
     unknown_ends: bool,
+    /// live: the smallest `Kin::side` of a candidate: `SIDE_MIN`, or the last output's own when it is lower
+    side_min: f64,
     pub cs: CausalState,
     pub latched: bool,
     pub failures: u64,
@@ -1122,6 +1124,10 @@ const WAY_OUT_PARTS: [f64; 3] = [1.0, 0.5, 0.25];
 /// Rod distance [mm] that a request keeps, itself and on the straight way to neutral, for the head to leave a hold.
 const WAY_OUT_CLEAR_MM: f64 = 3.0;
 
+/// Live: the smallest `Kin::side` of a pose sent. At 0, two poses of the head fit the same motor angles, and past it a start
+/// from the motors can take the other one (#104). The library moves go down to 0.04.
+const SIDE_MIN: f64 = 0.02;
+
 /// Steps of the projection of a request on the depth limit.
 const DEPTH_ITERS: usize = 8;
 
@@ -1303,6 +1309,7 @@ impl PredictiveFilter {
             budget_hit: false,
             fast: false,
             unknown_ends: false,
+            side_min: SIDE_MIN,
             cs: CausalState::default(),
             latched: false,
             failures: 0,
@@ -1527,6 +1534,12 @@ impl PredictiveFilter {
 
     fn within6(&self, q: &Q6, tol: f64) -> bool {
         self.kin.within_limits(&[0.0, q[0], q[1], q[2], q[3], q[4], q[5]], tol)
+    }
+
+    /// Whether the head can go to a pose with the motor angles `q`: within their limits and, live, short of the point where two
+    /// assemblies of the platform meet, or no nearer to it than the last output (#104).
+    fn can_have(&self, t: &M4, q: &Q6) -> bool {
+        self.within6(q, self.cfg.limit_tol_rad) && (!self.fast || self.kin.side(t, q) >= self.side_min)
     }
 
     /// Body pose of six Stewart joints (Newton from each seed, IK round trip), reference fk6.
@@ -1894,7 +1907,7 @@ impl PredictiveFilter {
     // ---------------------------------------------------------------- candidate evaluation
     fn evaluate(&mut self, t: &M4, hist: Option<&[Q6]>, allowed: bool) -> R<Option<Ev>> {
         let Some(q) = self.ik6(t) else { return Ok(None) };
-        if !self.within6(&q, self.cfg.limit_tol_rad) {
+        if !self.can_have(t, &q) {
             return Ok(None);
         }
         let c = if allowed { self.contact(t)? } else { self.contact_or_bound(t, self.report_mm())? };
@@ -2535,7 +2548,7 @@ impl PredictiveFilter {
     /// for more than the head can reach: every step toward it was then refused, and the head froze until the request
     /// came back.
     fn reachable(&mut self, t: &M4) -> M4 {
-        let mut ok = |t: &M4| self.ik6(t).is_some_and(|q| self.within6(&q, self.cfg.limit_tol_rad));
+        let mut ok = |t: &M4| self.ik6(t).is_some_and(|q| self.can_have(t, &q));
         if !finite4(t) || ok(t) {
             return *t;
         }
@@ -2632,7 +2645,7 @@ impl PredictiveFilter {
         for i in (1..=m).rev() {
             let t = if i == m { *b } else { interpolate(a, b, i as f64 / m as f64) };
             let Some(q) = self.ik6(&t) else { return Ok(false) };
-            if !self.within6(&q, self.cfg.limit_tol_rad)
+            if !self.can_have(&t, &q)
                 || !(self.rod_mm(&t, &q) >= need.1)
                 || !(self.contact_or_bound(&t, self.report_mm())?.signed_mm >= need.0)
             {
@@ -3653,6 +3666,7 @@ impl PredictiveFilter {
             }
             decided = Some(allowed);
         }
+        self.side_min = self.cs.prev.map_or(SIDE_MIN, |p| pymin(SIDE_MIN, self.kin.side(&p.t, &p.q)));
         self.cs.last_by = body_yaw;
         let mut last = self.cs.last;
         let (tr, by, by_send, un, cl) = self.effective(h, body_yaw, &mut last);

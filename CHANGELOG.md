@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- `SafeShell` starts again from the pose that it sent, also at a strong tilt (#104). Near the motors' limits, two poses of the head
+  can fit the same motor angles, and a restart could take the wrong one. In simulation, the first pose sent was then up to 7.5 mm
+  and 17° away from the head. The live filter no longer sends a pose near the point where the two poses meet, or past it. The
+  library moves do not change, live or with `adjust`.
+
 ## 0.1.0a5 (2026-12-29)
 
 A pre-release. `guard` is now `SafeShell`, live and adjusted moves keep larger margins, and several causes of a head that jumps or

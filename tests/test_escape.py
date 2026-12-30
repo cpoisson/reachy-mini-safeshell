@@ -96,6 +96,8 @@ def start(i):
             x = scaled_to(x, lambda t: not reachable(t) or f.rods(t) < near)
         if x is None or not reachable(pose(x)) or (np.abs(x[3:]) > (45, 45, 60)).any():
             continue
+        if f.f.measured_pose(np.ascontiguousarray(pose(x)), 0.0) is None:
+            continue  # past the point where two assemblies meet: the filter refuses to start there (#104)
         head, rods = f.head(pose(x)), f.rods(pose(x))
         if head < -6 or rods < -1 or kind == KINDS[2] and head > 3.1 or kind == KINDS[3] and rods > 3.1:
             continue
