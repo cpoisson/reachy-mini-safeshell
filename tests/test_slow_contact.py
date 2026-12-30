@@ -11,7 +11,7 @@ sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import reachy_mini_safeshell as safeshell  # noqa: E402
-from live import reported  # noqa: E402
+from live import reported, search_args  # noqa: E402
 from reachy_mini_safeshell._core.frames import body_to_world, pose_delta, pose_from_xyzrpy  # noqa: E402
 from reachy_mini_safeshell._core.geometry import get_profile  # noqa: E402
 
@@ -145,11 +145,11 @@ def test_a_slow_press_stops_at_the_limit_and_comes_back():
     assert min(o["low"] for o in done) < 0.05  # the limit is reached
 
 
-def main(n):
+def main(n, jobs):
     from multiprocessing import Pool
 
     bad = []
-    with Pool() as p:
+    with Pool(jobs) as p:
         jobs = [(i, p.apply_async(press, (i,))) for i in range(n)]
         done = []
         for i, j in jobs:
@@ -166,4 +166,4 @@ def main(n):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 1000)
+    main(*search_args("Search for faults during slow contact."))

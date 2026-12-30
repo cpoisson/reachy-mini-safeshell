@@ -21,7 +21,7 @@ sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import reachy_mini_safeshell as safeshell  # noqa: E402
-from live import reported  # noqa: E402
+from live import reported, search_args  # noqa: E402
 from reachy_mini_safeshell._core._cache import reachy_mini_dir  # noqa: E402
 from reachy_mini_safeshell._core._ext import native  # noqa: E402
 from reachy_mini_safeshell._core.frames import body_to_world, pose_delta, pose_from_xyzrpy, world_to_body  # noqa: E402
@@ -229,13 +229,13 @@ def test_stored_case(path):
     assert (o["hold"] or "neutral") == case["ends"], o
 
 
-def main(n):
+def main(n, jobs):
     import time
     from multiprocessing import Pool
 
     logging.disable(logging.ERROR)
     t0 = time.time()
-    with Pool() as p:
+    with Pool(jobs) as p:
         rows = p.map(seeded, range(n), chunksize=8) + p.map(driven, range(n // 4), chunksize=4)
     bad = []
     for o in rows:
@@ -259,4 +259,4 @@ def main(n):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 1000)
+    main(*search_args("Search for poses the live filter cannot leave.", minimum_trials=4))

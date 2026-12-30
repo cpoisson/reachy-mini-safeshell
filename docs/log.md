@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-30
+
+- Add test budgets and limit worker processes in the manual live-filter searches (#113).
+
 ## 2026-12-29
 
 - The live filter stays on one assembly of the platform: architecture.md, CHANGELOG (#104).
