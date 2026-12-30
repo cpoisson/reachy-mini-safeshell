@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-30
+
+- Reuse the prepared geometry when Python creates a Predictive filter (#113).
+
 ## 2026-12-29
 
 - The live filter stays on one assembly of the platform: architecture.md, CHANGELOG (#104).

@@ -195,6 +195,29 @@ fn causal_keeps_the_margins_from_a_safe_start() {
 }
 
 #[test]
+fn a_prepared_core_starts_an_independent_filter() {
+    let Some((a, p)) = fixtures() else { return };
+    let mut core = p.core().unwrap();
+    core.distance_body(&eye()); // Leave query state in the source core.
+    let calls = core.calls;
+    let config = cfg("{}").causal();
+    // Populate the shared geometry data before building the filters under test.
+    PredictiveFilter::build_from_core(&a, &core, config.clone(), p.head_radius_mm).unwrap();
+    for (name, targets) in risky_moves() {
+        let mut fresh = PredictiveFilter::build(&a, &p, config.clone()).unwrap();
+        let mut reused = PredictiveFilter::build_from_core(&a, &core, config.clone(), p.head_radius_mm).unwrap();
+        for (k, target) in targets.iter().enumerate() {
+            let now = k as f64 * 0.02;
+            let x = fresh.step(target, 0.0, now, Some(name));
+            let y = reused.step(target, 0.0, now, Some(name));
+            assert_eq!((x.pose, x.body_yaw, x.cls, x.flags, x.hold, x.queries, x.slack.to_bits()),
+                       (y.pose, y.body_yaw, y.cls, y.flags, y.hold, y.queries, y.slack.to_bits()), "{name} {k}");
+        }
+    }
+    assert_eq!(core.calls, calls);
+}
+
+#[test]
 fn the_head_leaves_a_pose_with_an_unknown_prediction() {
     // #95: the last pose sent on the robot. The tracking model has no solution there, and the filter held it for good
     let Some(mut f) = causal("{}") else { return };

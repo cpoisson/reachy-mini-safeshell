@@ -268,8 +268,8 @@ impl PyPredictiveFilter {
     fn new(py: Python<'_>, geometry: &Geometry, reachy_mini: &str, config: Option<&str>, causal: bool, overrides: Option<&str>) -> PyResult<Self> {
         let cfg = predictive_config(config, causal, overrides)?;
         let a = assets(reachy_mini)?;
-        let p = &geometry.p;
-        Ok(PyPredictiveFilter { f: py.allow_threads(|| PredictiveFilter::build(&a, p, cfg)).map_err(verr)? })
+        let f = py.allow_threads(|| PredictiveFilter::build_from_core(&a, &geometry.core, cfg, geometry.p.head_radius_mm)).map_err(verr)?;
+        Ok(PyPredictiveFilter { f })
     }
 
     /// Whole move known (look-ahead): dict of per-tick arrays, plus "shaping_s" (shaping time).

@@ -1009,7 +1009,7 @@ const U_STEPS: usize = 32;
 impl NeedMap {
     /// `piece_az`: per shell piece, (azimuth interval [deg] of its points in the body frame, distance [mm] from the
     /// body z axis), None when it surrounds the axis.
-    fn new(rule: &HeadRule, piece_az: Vec<Option<(f64, f64, f64)>>) -> NeedMap {
+    fn new(rule: &HeadRule, piece_az: &[Option<(f64, f64, f64)>]) -> NeedMap {
         let us = 3.0 * rule.u_sat();
         let mut ugrid: Vec<f64> = if us > 0.0 { (0..=U_STEPS).map(|k| us * k as f64 / U_STEPS as f64).collect() } else { vec![0.0] };
         ugrid.push(f64::INFINITY);
@@ -1226,56 +1226,24 @@ pub fn tail_ticks(cfg: &PredictiveConfig, h: usize) -> Vec<usize> {
     (h + step..=end).step_by(step).collect()
 }
 
-/// (azimuth interval [deg], distance [mm] from the z axis) of a convex piece given by its vertices in the
-/// body frame [m], None when its xy projection contains (or nearly touches) the z axis.
-fn piece_azimuths(v: &[[f64; 3]]) -> Option<(f64, f64, f64)> {
-    if v.is_empty() {
-        return None;
-    }
-    let mut ang: Vec<f64> = v.iter().map(|p| p[1].atan2(p[0]).to_degrees()).collect();
-    ang.sort_by(f64::total_cmp);
-    // the largest angular gap between consecutive points; the axis is outside the hull iff it exceeds 180
-    let (mut gap, mut end) = (ang[0] + 360.0 - ang[ang.len() - 1], 0usize);
-    for k in 1..ang.len() {
-        if ang[k] - ang[k - 1] > gap {
-            (gap, end) = (ang[k] - ang[k - 1], k);
-        }
-    }
-    if gap <= 180.0 + 1e-9 {
-        return None;
-    }
-    // the interval starts after the gap
-    let lo = ang[end];
-    let hi = if end == 0 { ang[ang.len() - 1] } else { ang[end - 1] + 360.0 };
-    // distance from the axis to the convex hull of the xy projections: the closest of the segments between
-    // vertex pairs (hull edges among them; any other segment lies inside the hull)
-    let seg = |a: &[f64; 3], b: &[f64; 3]| {
-        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-        let l2 = dx * dx + dy * dy;
-        let t = if l2 > 0.0 { (-(a[0] * dx + a[1] * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-        (a[0] + t * dx).hypot(a[1] + t * dy)
-    };
-    let mut r = f64::INFINITY;
-    for i in 0..v.len() {
-        for j in i..v.len() {
-            r = r.min(seg(&v[i], &v[j]));
-        }
-    }
-    if r * 1e3 < 1.0 {
-        return None;
-    }
-    Some((lo, hi, r * 1e3))
-}
-
 impl PredictiveFilter {
     /// Predictive clearance on a geometry profile (`pollen-fine` in the package) and Pollen's data.
     pub fn build(assets: &Assets, profile: &Profile, cfg: PredictiveConfig) -> Result<PredictiveFilter, String> {
         cfg.validate()?;
-        let core = profile.core()?;
+        Self::from_core(assets, profile.core()?, cfg, profile.head_radius_mm)
+    }
+
+    /// Build a filter with fresh query state from a core and head radius of the same profile.
+    pub fn build_from_core(assets: &Assets, core: &Core, cfg: PredictiveConfig, head_radius_mm: f64) -> Result<Self, String> {
+        cfg.validate()?;
+        Self::from_core(assets, core.clone(), cfg, head_radius_mm)
+    }
+
+    fn from_core(assets: &Assets, core: Core, cfg: PredictiveConfig, head_radius_mm: f64) -> Result<Self, String> {
         let rg = assets.rod_geometry()?;
         let band = assets.lip_table()?;
         let lip = RodLip::new((*band).clone(), rg.t_motor, rg.head_ball, crate::assets::inv4(&crate::assets::T_BD0), crate::assets::HEAD_Z_OFFSET);
-        Ok(PredictiveFilter::new(core, assets.kinematics()?, lip, cfg, profile.head_radius_mm))
+        Ok(Self::new(core, assets.kinematics()?, lip, cfg, head_radius_mm))
     }
 
     pub fn new(core: Core, kin: KinParams, lip: RodLip, cfg: PredictiveConfig, head_r_mm: f64) -> Self {
@@ -1287,9 +1255,8 @@ impl PredictiveFilter {
         let spheres = lip.spheres();
         let need_max = (0..6).map(|i| cfg.rod_static_mm[i] + cfg.rod_cap_mm[i] + cfg.rod_margin_mm[i]).fold(0.0, f64::max);
         let far_mm = need_max.max(ROD_SPEED_BAND_MM) + 3.0;
-        let piece_az = core.pieces_body().iter().map(|v| piece_azimuths(v)).collect();
         let rule = HeadRule::new(&cfg);
-        let nm = NeedMap::new(&rule, piece_az);
+        let nm = NeedMap::new(&rule, core.piece_azimuths());
         let depth = DepthRule::new(&cfg);
         let sat = cfg.saturate_targets;
         PredictiveFilter {
