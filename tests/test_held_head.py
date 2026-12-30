@@ -74,6 +74,24 @@ def test_a_request_past_the_rim_is_still_held(goal):
     assert np.ptp(sent[-100:, :3, 3], axis=0).max() < 2e-3
 
 
+@pytest.mark.parametrize("start, target, there", [
+    ((-28.36, -32.42, 5.04, 9.2, 16.32, -19.78), (-16.7, 0, 10, -2.5, 0, 0), True),
+    ((-4.36, -15.87, -0.78, 36.35, 17.19, -22.64), (5, 0, 5, 0, 0, 10), True),
+    ((-28.36, -32.42, 5.04, 9.2, 16.32, -19.78), (-45, 0, 0, 0, 0, 0), False),  # clear, but behind the rim, for the rods
+])
+def test_the_way_out_does_not_come_and_go(start, target, there):
+    """#99: from a hold, the head goes toward neutral, then to the target if it can. It never starts again."""
+    f = safeshell.SafePoseFilter()
+    f.reset(pose(start), 0.0)
+    sent, classes = [], []
+    for _ in range(1000):
+        sent.append(f.step(pose(target), 0.0)[0])
+        classes.append(reported(f.last)["cls"])
+    assert ("leaving" in classes) == there
+    assert "leaving" not in classes[500:] and np.ptp(np.array(sent)[500:, :3, 3], axis=0).max() < 1e-6
+    assert (np.linalg.norm(sent[-1][:3, 3] - pose(target)[:3, 3]) < 1e-6) == there
+
+
 @pytest.mark.parametrize("name, cut", [("irritated2", 1.0), ("write-tag", 0.75), ("reprimand2", 0.75)])
 def test_the_head_comes_back_from_inside_a_margin(name, cut):
     try:

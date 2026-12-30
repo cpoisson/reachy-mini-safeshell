@@ -136,8 +136,8 @@ def test_a_filter_error_does_not_reach_the_loop(clock, caplog):
     (np.eye(4), pose_from_xyzrpy(-0.045, 0.0, 0.0, 0.0, 0.0, 0.0), "blocked"),  # clear, but past the rim, for the rods
     (np.eye(4), pose_from_xyzrpy(0.0, 0.0, 0.2, 0.0, 0.0, 0.0), "request_unsafe"),  # out of reach
     (np.eye(4), pose_from_xyzrpy(0.0, 0.0, 0.0, 0.0, np.radians(-40), 0.0), "no_slow_approach"),  # on the shell, at once
-    # inside a head margin with a rod against the rim (tests/cases/95-blocked.json, without the body yaw)
-    (pose_from_xyzrpy(-0.01328, -0.03613, -0.01565, *np.radians([14.32, -6.69, -14.57])), np.eye(4), "blocked"),
+    # a rod against the rim (tests/cases/99-blocked.json, without the body yaw)
+    (pose_from_xyzrpy(-0.03522, 0.03024, -0.00291, *np.radians([-4.82, 0.94, -15.96])), np.eye(4), "blocked"),
 ])
 def test_the_status_says_why_the_head_is_held(start, target, why, clock, caplog):
     """#95: a head that stays short of its target over 0.5 s has a status that says why."""

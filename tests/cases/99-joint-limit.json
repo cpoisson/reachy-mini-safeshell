@@ -1,0 +1,6 @@
+{
+ "what": "#99, found by the search: near a motor limit, 8 mm from the shell. The head stayed held.",
+ "start": [7.62, -3.93, 9.42, -2.8, -39.84, 23.34],
+ "body_yaw": -45,
+ "ends": "neutral"
+}

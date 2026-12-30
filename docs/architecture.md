@@ -337,18 +337,20 @@ each control tick. It does not know the future. Read `step_inner` from top to bo
    catch up. After a jump of the request, it is high for 0.5 s, and a correction that changed sides could use it. Thus the way
    through a step to the request can be longer than the direct way by a small quantity only. Straight away from the request, the
    head goes at the release speed, or at 1.2 times the speed of the request. A jump of one tick does not count as a speed (#105).
-   **Way out** (`way_out`): the distance from a rod to the rim has small bumps, and the gate does not let a rod that is
-   in its margin go nearer. Thus the head could stay held although the request is clear. After 0.2 s of hold near the
-   rods, the filter moves the head slowly toward neutral. The predicted rod distance can decrease by 0.3 mm in total.
-   The filter does this only if the rods are clear at the request and on the straight way from there to neutral. Thus
-   it cannot move a rod through the rim.
+   **Way out** (`way_out`, `leave_step`): the search is local, so the head can stay held although the request is clear. After 0.2 s of
+   hold, the filter moves the head slowly toward neutral, if the head can rest on the request and the straight way from neutral to
+   the request is clear. Thus it cannot move a rod through the rim. Each step is on all axes, or on some of them to go round
+   what stops the head (`WAY_OUT_AXES`). The filter tests the commanded pose of each step: the joints must be in their limits, and
+   the head gap and the rod distance must not decrease. Above 3 mm, they can decrease to 3 mm. The tolerance is 0.05 mm for the
+   full motion, not for each step. A predicted distance inside its margin must not decrease either: the tolerance is 0.05 mm for the head
+   and 0.3 mm for the rods, because the distance to the rim has small bumps. The way out ends when the straight way to the request is
+   clear and the gate accepts a step on it. It occurs one time for each request: thus the head cannot come and go between a hold
+   and neutral. To limit the time of a tick, a tick tries only two of the sets of axes.
    **Unknown prediction** (`hold_unknown`): a slow contact makes no prediction, and a measured pose can be anywhere. Thus
    the last output can have an unknown prediction. Then the gate cannot accept a candidate, and a hold is not checked
    either. If the prediction is known for the robot at rest on this pose, the filter holds: the motion that caused the unknown
-   state ends. If not, the filter moves the head toward neutral at the speed of the way out or less, until the prediction is known. It
-   tests the commanded pose of each step, not the predicted one: the joints must be in their limits, and the head gap and the
-   rod distance must not decrease. Above 3 mm, they can decrease to 3 mm. The tolerance is 0.05 mm for the full motion, not
-   for each step. If a step fails this test, the filter holds.
+   state ends. If not, the filter moves the head toward neutral on all axes, as in the way out, until the prediction
+   is known. It tests the commanded pose only, as there is no prediction. If a step fails, the filter holds.
 6. **Records**: add the accepted joints to the tracking history and record the tick.
 
 The class of the output tells you which step gave it: `ordinary`, `shaped`, `projected`, `bisected`, `held`,
@@ -357,8 +359,7 @@ The class of the output tells you which step gave it: `ordinary`, `shaped`, `pro
 When the head stays in place for 0.5 s and is not at the request, `hold` gives the reason (`why_held`). The filter calculates if
 the head could rest on the request. If not, the reason is `request_unsafe`. If yes, it is `blocked`: the search is local, and it
 found no way. Two reasons come from slow contact: `no_slow_approach` (the request is on the shell and did not come there slowly)
-and `depth_limit` (the head is at the limit and the request is deeper). After a `blocked` hold in a predicted margin, the gate ignores differences of 0.000001 mm until the head is out: a
-rounding error could refuse each step out.
+and `depth_limit` (the head is at the limit and the request is deeper).
 
 ### Fail-safe procedure
 

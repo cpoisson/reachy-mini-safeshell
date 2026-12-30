@@ -1,5 +1,5 @@
 {
- "what": "Found by the search of #95: inside a head margin with a rod against the rim. Every step toward neutral is predicted nearer: the hold is reported.",
+ "what": "Found by the search of #95: inside a head margin with a rod against the rim. Every step toward neutral on all axes is predicted nearer: steps on some axes go round (#99).",
  "start": [
   -13.28,
   -36.13,
@@ -9,5 +9,5 @@
   -14.57
  ],
  "body_yaw": -100,
- "ends": "blocked"
+ "ends": "neutral"
 }

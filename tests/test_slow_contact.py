@@ -104,7 +104,7 @@ def slow_press(i):
     if gaps.min() > -1:
         return None
     n = int(50 * max(2.0, -np.diff(gaps).min() * 40 / 12))  # 12 mm/s at most toward the shell
-    return line(ZERO, x, n) + [x] * 50 + line(x, y, 250) + [y] * 50 + line(y, ZERO, n) + [ZERO] * 100
+    return line(ZERO, x, n) + [x] * 50 + line(x, y, 250) + [y] * 50 + line(y, ZERO, n) + [ZERO] * 150
 
 
 def press(i):
