@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-30
+
+- Release 0.1.0a6: version, CHANGELOG, commands in publishing.md; integration.md: the time of a call with this version (#111).
+
 ## 2026-12-29
 
 - The live filter stays on one assembly of the platform: architecture.md, CHANGELOG (#104).
