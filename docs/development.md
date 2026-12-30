@@ -43,11 +43,46 @@ The Rust tests that need the robot's geometry read Pollen's data from an install
 they fail instead. Run `cargo test -p safeshell`, not
 `--workspace`: the bindings crate turns on PyO3's `extension-module`, which a test binary cannot link.
 
-`tests/test_escape.py` searches for poses that the live filter cannot leave: it starts the filter on random poses, with a fixed
-seed, and asks for neutral. Before a release, or after a change to the live filter, run a larger search by hand (10 minutes on
-a laptop): `python tests/test_escape.py 20000`. When a fault is found, on the robot or by the search, add its start as a JSON file
-in `tests/cases/`: one test replays each file. `tests/test_slow_contact.py` does the same for slow presses on the shell
-(`python tests/test_slow_contact.py 10000`).
+### Live-filter test budgets
+
+These times are targets for a built extension and cached data. A time target does not change a pass criterion.
+
+| When | Run | Process budget |
+|---|---|---|
+| While editing (about 10 s) | Replay the fault you are fixing, or the six cases below. | One Python process. |
+| Before a push (about 1 min with a warm build) | Run lint and all of pytest as above. If you changed Rust, rebuild first and run the Rust tests. | One pytest process. |
+| PR check (about 4–6 min) | The existing Linux Python 3.12 job includes Rust and Python tests. Keep the PR a draft until it is ready. | One job. |
+| Before release | Run the two full searches below on the final candidate. Keep the existing Python matrix and wheel checks. | One search at a time; six workers on a dedicated Linux host. |
+| By hand | Reproduce the fault first. For a live-filter change, try 256 escape starts (plus 64 driven presses) or 256 slow-contact candidates on the final candidate. Increase the count only to answer a specific question. | At most two workers on a shared laptop. |
+
+The edit check replays one known witness for each of #49, #88, #95, #99, #104 and #105. It does not search for new
+faults. The full suite checks the other saved cases and small seeded searches.
+
+```sh
+HF_HUB_OFFLINE=1 python -m pytest -q \
+  'tests/test_held_head.py::test_the_head_comes_back_from_the_rods[goal0-1.71-False]' \
+  tests/test_turning_body.py::test_the_head_does_not_jump_while_the_body_turns \
+  'tests/test_escape.py::test_stored_case[95-robot]' \
+  'tests/test_escape.py::test_stored_case[99-head]' \
+  'tests/test_measured_pose.py::test_a_start_from_the_motors_takes_the_pose_sent[goal0]' \
+  'tests/test_bounded_step.py::test_no_detour_around_a_still_target[recorded-0.0]'
+```
+
+The escape search uses four strata: tilt, joint limit, near the shell and near the rods. It also runs one driven
+press for every four reset starts. The slow-contact search rejects paths that do not reach the shell. Its
+argument counts candidates, not completed presses. For a full release comparison, run:
+
+```sh
+export HF_HUB_OFFLINE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+nice -n 10 python tests/test_escape.py 20000 --jobs 6
+nice -n 10 python tests/test_slow_contact.py 10000 --jobs 6
+```
+
+For agents: do not run a large search on a changing patch or on a shared laptop. Run one bounded search at a
+time. Use the same input IDs or exact input poses on `main` and the candidate. Keep the `main` result by commit,
+test-harness revision, seed range, filter settings, geometry pin, dataset revision and dependency versions.
+Reuse it only when these match. Record holds separately from assertion failures. Save a reproducible failure
+in `tests/cases/` or in its own test. See #113 for the measurements.
 
 The Python tests read the emotions library from the Hugging Face cache at a pinned revision. Fetch it once online
 with `python -c "from reachy_mini_safeshell._core.moves import emotions_dir; emotions_dir()"`.
