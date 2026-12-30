@@ -89,6 +89,11 @@ fn rot_z(a: f64) -> M3 {
     [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]
 }
 
+/// An angle [rad] in [-pi, pi).
+pub fn wrap_pi(a: f64) -> f64 {
+    (a + std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI) - std::f64::consts::PI
+}
+
 /// Head pose in the world frame -> head pose in the rotating body frame.
 pub fn world_to_body(t: &M4, body_yaw: f64) -> M4 {
     let rz = rot_z(-body_yaw);

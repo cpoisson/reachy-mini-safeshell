@@ -21,7 +21,7 @@
 use crate::assets::{Assets, Profile, BALL_IN_HORN, ROWS};
 pub use crate::config::{Extrap, PredictiveConfig};
 use crate::geom::*;
-use crate::target::{flag, Kin, KinParams};
+use crate::target::{daemon_yaw, flag, Kin, KinParams};
 pub use crate::tracking::{Lag, TrackModel, Tracking, Q6};
 use crate::Core;
 use std::f64::consts::PI;
@@ -680,6 +680,8 @@ pub struct CausalState {
     pub tick: i64,
     prev: Option<Ev>,
     prev_by: f64,
+    /// the yaw of the last output less that of its request, as the daemon reads them (`daemon_yaw`)
+    yaw_off: f64,
     last_out: Option<(M4, f64)>,
     hist: Vec<Q6>,
     last: Option<(M4, f64, [f64; 7])>,
@@ -1140,6 +1142,10 @@ const NEUTRAL: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0,
 /// request.
 const HOLD_REPORT_S: f64 = 0.5;
 const STILL: f64 = 1.0;
+
+/// The largest difference [rad] of `CausalState::yaw_off`: a change of the tilt gives up to 4 degrees. A larger one is an output that
+/// has not yet followed its request, and the body must not turn for it.
+const YAW_OFF: f64 = 5.0 * PI / 180.0;
 
 /// Whether two poses are within `d` mm and degrees.
 fn within(a: &M4, b: &M4, d: f64) -> bool {
@@ -2881,6 +2887,20 @@ impl PredictiveFilter {
         (world_to_body(&h, byr), byr, by, unreachable, clamped)
     }
 
+    /// The daemon limits the turn of the body to the head pose that it gets, not to the request (#41). A correction changes the
+    /// tilt, and so the yaw that the daemon reads. The body yaw `by` of a request `tr` is turned to stay within
+    /// `max_relative_yaw` of the output too, taking its yaw as far from the request's as on the last tick.
+    fn keep_turn(&self, tr: &M4, by: f64) -> (M4, f64) {
+        let h = body_to_world(tr, by);
+        let (rel, max) = (by - daemon_yaw(&h) - self.cs.yaw_off, self.kin.p.max_relative_yaw);
+        // more than the difference: the request itself is not within the limits, as it has no solution
+        if !(rel.abs() > max + 1e-9) || rel.abs() > max + YAW_OFF + 1e-6 {
+            return (*tr, by);
+        }
+        let by = by + rel.clamp(-max, max) - rel;
+        (world_to_body(&h, by), by)
+    }
+
     fn world_caps(&self, wsteps: &[(f64, f64)]) -> (f64, f64) {
         let c = &self.cfg;
         let dt = self.dt();
@@ -3122,11 +3142,12 @@ impl PredictiveFilter {
         let (mut req_t, mut req_by, mut req_send, mut flags) = (vec![], vec![], vec![], vec![]);
         let wr: Vec<M4> = heads.iter().map(orthonormalize).collect();
         for k in 0..n {
-            let (tr, byr, bys, un, cl) = self.effective(&wr[k], body_yaws[k], &mut last);
+            let (turned, by) = self.kin.limit_turn(&wr[k], body_yaws[k], 0.0);
+            let (tr, byr, bys, un, cl) = self.effective(&turned, by, &mut last);
             req_t.push(tr);
             req_by.push(byr);
             req_send.push(bys);
-            flags.push((un, cl));
+            flags.push((un, cl || turned != wr[k]));
         }
         // the request's head gaps: the decision, then the report of each tick (the same query)
         let gaps: Vec<f64> = req_t.iter().map(|t| self.contact(t).map(|c| c.signed_mm)).collect::<R<_>>()?;
@@ -3292,7 +3313,13 @@ impl PredictiveFilter {
         self.reset();
         let h = orthonormalize(pose);
         let mut last = None;
-        let (tr, by, by_send, _, _) = self.effective(&h, body_yaw, &mut last);
+        let (turned, by) = self.kin.limit_turn(&h, body_yaw, 0.0);
+        let (tr, by) = if turned == h {
+            let (tr, by, _, _, _) = self.effective(&h, by, &mut last);
+            (tr, by)
+        } else {
+            (world_to_body(&h, by), by) // a head past 180 degrees: it is there
+        };
         let q = self.ik6(&tr).ok_or("the measured pose is out of reach")?;
         let hist = vec![q; self.track.m];
         let ev = match self.evaluate(&tr, Some(&hist), false).map_err(|e| format!("{e:?}"))? {
@@ -3311,7 +3338,7 @@ impl PredictiveFilter {
         self.cs.hist = hist;
         self.cs.prev = Some(ev);
         self.cs.prev_by = by;
-        self.cs.last_out = Some((body_to_world(&tr, by), by_send));
+        self.cs.last_out = Some((body_to_world(&tr, by), by));
         self.cs.last_by = body_yaw;
         Ok(())
     }
@@ -3692,8 +3719,11 @@ impl PredictiveFilter {
         self.side_min = self.cs.prev.map_or(SIDE_MIN, |p| pymin(SIDE_MIN, self.kin.side(&p.t, &p.q)));
         self.cs.last_by = body_yaw;
         let mut last = self.cs.last;
-        let (tr, by, by_send, un, cl) = self.effective(h, body_yaw, &mut last);
+        let (turned, asked) = self.kin.limit_turn(h, body_yaw, self.cs.yaw_off);
+        let (tr, by, _, un, cl) = self.effective(&turned, asked, &mut last);
+        let cl = cl || turned != *h;
         self.cs.last = last;
+        let (tr, by) = self.keep_turn(&tr, by);
         // the request's head gap (the tick's report, computed first): outside the filtering budget, as the report was
         let rh = match cached {
             Some(g) => g,
@@ -3854,10 +3884,9 @@ impl PredictiveFilter {
         }
         // a hold forced by the budget keeps the last output as a whole: its pose and its yaw (the new request's
         // yaw has not been through a completed gate check)
-        let (by, by_send) = match (cls == "held" && self.budget_hit, self.cs.prev.is_some(), self.cs.last_out) {
-            (true, true, Some((_, sent))) => (self.cs.prev_by, sent),
-            _ => (by, by_send),
-        };
+        let by = if cls == "held" && self.budget_hit && self.cs.prev.is_some() { self.cs.prev_by } else { self.kin.short_of_behind(&acc.t, by) };
+        // the body yaw of the check, which the daemon keeps (#41)
+        let by_send = if (by - asked).abs() < 1e-9 { asked } else { by };
         self.cs.held = if cls == "held" { self.cs.held + 1 } else { 0 };
         self.cs.hist.remove(0);
         self.cs.hist.push(acc.q);
@@ -3880,6 +3909,7 @@ impl PredictiveFilter {
         self.cs.pred.retain(|e| e.0 + keep >= k);
         self.cs.pred_rod.retain(|e| e.0 + keep >= k);
         let mut t = self.final_tick(&acc, cls, &tr, by, by_send, un, cl, rh)?;
+        self.cs.yaw_off = wrap_pi(daemon_yaw(&t.pose) - daemon_yaw(&body_to_world(&tr, by))).clamp(-YAW_OFF, YAW_OFF);
         t.shape_s = shape_s;
         t.shape_queries = shape_q;
         if allowed {

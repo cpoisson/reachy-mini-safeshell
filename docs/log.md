@@ -4,6 +4,7 @@
 
 - The live filter stays on one assembly of the platform: architecture.md, CHANGELOG (#104).
 - The live filter limits a step that does not go toward the request: architecture.md, CHANGELOG (#105).
+- The live filter applies the daemon's limits on the body yaw: architecture.md, integration.md, CHANGELOG (#41).
 - Release 0.1.0a5: version, CHANGELOG, commands in publishing.md; README: no slow contact at the front (#94).
 - The daemon can report a wrong head pose, and SafeShell checks it against the motors: integration.md, architecture.md,
   CHANGELOG (#101).

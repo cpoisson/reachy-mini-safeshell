@@ -14,6 +14,12 @@
   30°/s) or 1.2 times the speed of the target. A step toward the target has no new limit. `adjust` does not change. Live, 30 of
   the 107 library moves change, 10 of them by more than 1.5 mm or 1.5° at one tick at least. The mean distance to their targets is
   the same.
+- The body yaw that SafeShell checks and returns is the one that the robot takes (#41). The daemon keeps the body within 160°, and
+  within 65° of the head. SafeShell now applies these limits first, live and with `adjust`. Before, it could check the head against
+  another body yaw: in simulation, an app that looks to the side and behind had differences of up to 125°. The library moves do not
+  change.
+- A head that turns past 180°, with the body on the same side, now stops at 180° (#41). The daemon would turn the body the long
+  way round, by up to 275° in one tick, and the pose sent could jump by up to 116°.
 
 ## 0.1.0a5 (2026-12-29)
 

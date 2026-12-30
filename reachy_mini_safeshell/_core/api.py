@@ -505,8 +505,9 @@ class SafeShell:
     ``rate_hz``: the loop's rate. The default is the daemon's own rate and suits loops near it; a loop more than 10 %
     away gets one warning with the value to pass.
 
-    ``body_yaw=None``, the default, keeps the body where it is, as in the SDK: at the yaw sent last, or measured at a
-    restart.
+    ``body_yaw=None``, the default, keeps the body where it is, as in the SDK: at the yaw asked last, or measured at a
+    restart. The body yaw returned is the one that the robot takes: as the daemon does, SafeShell keeps the body within 160
+    degrees, and within 65 degrees of the head. A head turned past 180 degrees stops there.
 
     A slow contact rests on the shell (see ``SafePoseFilter``). As the filter restarts from the measured pose, a move
     that starts on the shell (``waiting``) rests there only if the head is measured near the move's first pose;
@@ -515,7 +516,7 @@ class SafeShell:
 
     def __init__(self, robot, rate_hz: float = 50.0):
         self.robot, self._ok, self._stuck, self._quiet = robot, -1e9, None, -1e9
-        self._yaw = 0.0  # the body yaw sent last, or measured at a restart
+        self._yaw = 0.0  # the body yaw asked last, or measured at a restart
         self._wrong, self._retry = False, -1e9  # the robot reports a wrong pose (logged once); no head is sent before this time
         self.status = "ok"
         self._rate, self._timing, self._t0, self._last, self._n = rate_hz, True, None, -1e9, 0
@@ -594,7 +595,7 @@ class SafeShell:
                 self.status, self._stuck = "unknown_pose", None
                 if antennas is not None: self.robot.set_target(antennas=antennas)
                 return None
-        if body_yaw is None: body_yaw = self._yaw
+        self._yaw = body_yaw = self._yaw if body_yaw is None else body_yaw
         try:
             head, body_yaw = f.step(head, body_yaw)
             self.status = f.last.get("hold") or "ok"
@@ -611,7 +612,6 @@ class SafeShell:
             if antennas is not None: self.robot.set_target(antennas=antennas)
             return None
         if not f.latched: self._ok = now
-        self._yaw = body_yaw
         self.robot.set_target(head=head, antennas=antennas, body_yaw=body_yaw)
         return head, body_yaw
 
