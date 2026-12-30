@@ -12,6 +12,7 @@ use parry3d_f64::math::{Matrix, Pose, Rotation, Vector};
 use parry3d_f64::query;
 use parry3d_f64::shape::SupportMap;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use crate::geom::{self, M4};
 
@@ -165,6 +166,8 @@ struct Sphere {
     r: f64,
 }
 
+type PieceAzimuths = Vec<Option<(f64, f64, f64)>>;
+
 pub struct Core {
     head: Hull,
     head_start: Vec<AtomicU32>,
@@ -173,6 +176,7 @@ pub struct Core {
     head_sphere: Sphere,
     shell: Vec<Hull>,
     shell_sphere: Vec<Sphere>,
+    piece_azimuths: Arc<OnceLock<PieceAzimuths>>,
     shell_id: Pose,
     t_bd0_inv: M4,
     t_bd0: M4,
@@ -199,6 +203,7 @@ impl Clone for Core {
             head_sphere: self.head_sphere.clone(),
             shell: self.shell.clone(),
             shell_sphere: self.shell_sphere.clone(),
+            piece_azimuths: self.piece_azimuths.clone(),
             shell_id: self.shell_id,
             t_bd0_inv: self.t_bd0_inv,
             t_bd0: self.t_bd0,
@@ -239,6 +244,47 @@ fn to_pose(m: &M4) -> Pose {
     Pose::from_parts(Vector::new(m[0][3], m[1][3], m[2][3]), Rotation::from_mat3(&rot).normalize())
 }
 
+/// (azimuth interval [deg], distance [mm] from the z axis) of a convex piece given by its vertices in the
+/// body frame [m], None when its xy projection contains (or nearly touches) the z axis.
+fn piece_azimuths(v: &[[f64; 3]]) -> Option<(f64, f64, f64)> {
+    if v.is_empty() {
+        return None;
+    }
+    let mut ang: Vec<f64> = v.iter().map(|p| p[1].atan2(p[0]).to_degrees()).collect();
+    ang.sort_by(f64::total_cmp);
+    // the largest angular gap between consecutive points; the axis is outside the hull iff it exceeds 180
+    let (mut gap, mut end) = (ang[0] + 360.0 - ang[ang.len() - 1], 0usize);
+    for k in 1..ang.len() {
+        if ang[k] - ang[k - 1] > gap {
+            (gap, end) = (ang[k] - ang[k - 1], k);
+        }
+    }
+    if gap <= 180.0 + 1e-9 {
+        return None;
+    }
+    // the interval starts after the gap
+    let lo = ang[end];
+    let hi = if end == 0 { ang[ang.len() - 1] } else { ang[end - 1] + 360.0 };
+    // distance from the axis to the convex hull of the xy projections: the closest of the segments between
+    // vertex pairs (hull edges among them; any other segment lies inside the hull)
+    let seg = |a: &[f64; 3], b: &[f64; 3]| {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l2 = dx * dx + dy * dy;
+        let t = if l2 > 0.0 { (-(a[0] * dx + a[1] * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        (a[0] + t * dx).hypot(a[1] + t * dy)
+    };
+    let mut r = f64::INFINITY;
+    for i in 0..v.len() {
+        for j in i..v.len() {
+            r = r.min(seg(&v[i], &v[j]));
+        }
+    }
+    if r * 1e3 < 1.0 {
+        return None;
+    }
+    Some((lo, hi, r * 1e3))
+}
+
 fn bounding_sphere(pts: &[Vector]) -> Sphere {
     let c = pts.iter().fold(Vector::ZERO, |a, p| a + *p) / pts.len() as f64;
     let r = pts.iter().map(|p| (*p - c).length()).fold(0.0, f64::max);
@@ -271,7 +317,7 @@ impl Core {
         let head_start = (0..shell.len()).map(|_| AtomicU32::new(0)).collect();
         let normals = vec![None; shell.len()];
         let head_start_c = (0..shell.len()).map(|_| AtomicU32::new(0)).collect();
-        Ok(Core { head, head_start, head_start_c, head_sphere, shell, shell_sphere, shell_id: Pose::IDENTITY, t_bd0_inv, t_bd0, z_offset, calls: 0, normals, cache: None })
+        Ok(Core { head, head_start, head_start_c, head_sphere, shell, shell_sphere, piece_azimuths: Arc::default(), shell_id: Pose::IDENTITY, t_bd0_inv, t_bd0, z_offset, calls: 0, normals, cache: None })
     }
 
     /// GJK/EPA contact between the head at `pose_h` (shell frame) and shell piece `i`, world (shell) frame.
@@ -493,6 +539,11 @@ impl Core {
             !below
         });
         if below { f64::NEG_INFINITY } else { lb_min }
+    }
+
+    /// The shell piece intervals depend only on this geometry. Clones share them, not query state.
+    pub(crate) fn piece_azimuths(&self) -> &[Option<(f64, f64, f64)>] {
+        self.piece_azimuths.get_or_init(|| self.pieces_body().iter().map(|v| piece_azimuths(v)).collect())
     }
 
     /// Shell piece vertices in the SDK body frame [m] (z offset removed), for per-piece precomputations.
