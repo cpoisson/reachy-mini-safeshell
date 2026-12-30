@@ -325,6 +325,10 @@ each control tick. It does not know the future. Read `step_inner` from top to bo
 5. **Gate** (`tick`): apply the rate limit to the shaped target and test it one time. If it fails, move it along the
    constraint with the lowest slack: the target, the worst predicted head pose or the worst rod pose. If this fails,
    do a bisection between the last output and the target. If this also fails, hold.
+   **Detour** (`Caps::detour`): the rate limit comes from the fastest step of the request in the last 0.5 s, so that the head can
+   catch up. After a jump of the request, it is high for 0.5 s, and a correction that changed sides could use it. Thus the way
+   through a step to the request can be longer than the direct way by a small quantity only. Straight away from the request, the
+   head goes at the release speed, or at 1.2 times the speed of the request. A jump of one tick does not count as a speed (#105).
    **Way out** (`way_out`): the distance from a rod to the rim has small bumps, and the gate does not let a rod that is
    in its margin go nearer. Thus the head could stay held although the request is clear. After 0.2 s of hold near the
    rods, the filter moves the head slowly toward neutral. The predicted rod distance can decrease by 0.3 mm in total.
