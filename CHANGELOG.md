@@ -2,28 +2,63 @@
 
 ## Unreleased
 
+**Changed**
+
+- Creating a `SafeShell` or a `SafePoseFilter` again in the same process takes about 3 ms, was about 95 ms, on one laptop (#113). The
+  first one still loads the shapes, and takes about 0.15 s. The poses sent do not change.
+
+## 0.1.0a6 (2026-12-30)
+
+A pre-release that corrects live motion: the head no longer jumps when its target is still, it almost never stays held when its
+target is clear, and the body yaw is the one that the robot takes. You do not need to change your app.
+
+**What changes for your app**
+
+- `set_target` returns the body yaw that the robot takes (#41). As the daemon does, SafeShell keeps the body within 160°, and
+  within 65° of the head. For example, a head at 100° with `body_yaw=0` turns the body to 35°. Before, it returned the yaw
+  that you asked. `SafePoseFilter.step` does the same.
+- Without `body_yaw`, or with `None`, the body keeps the yaw that you asked last, also when a limit has changed it (#41).
+- A head that turns past 180° from the front, with the body on the same side, stops at 179.5° (#41). It comes back when its
+  target does. Before, the daemon turned the body the long way round.
+- `adjust` gives the same copies of the 107 library moves as 0.1.0a5. A move of your own changes only if it goes past the limits
+  above. The margins and the depth limits do not change.
+- Live, 30 of the 107 library moves change a little (#105), 10 of them by more than 1.5 mm or 1.5° at one tick at least. The mean
+  distance to their targets is the same. Resting moves that start on the shell rest as before.
+
 **Fixed**
 
-- `SafeShell` starts again from the pose that it sent, also at a strong tilt (#104). Near the motors' limits, two poses of the head
-  can fit the same motor angles, and a restart could take the wrong one. In simulation, the first pose sent was then up to 7.5 mm
-  and 17° away from the head. The live filter no longer sends a pose near the point where the two poses meet, or past it. The
-  library moves do not change, live or with `adjust`.
-- Live, the head no longer jumps when its target is still (#105). For a tick, a correction could send the head to the other side
-  of the target, up to 19 mm away. It also happened when the target became the pose that the filter already held: 11 to 13 mm, for
-  example at the end of `waiting`. A step away from the target, or to its side, now has a limit: the release speed (25 mm/s and
-  30°/s) or 1.2 times the speed of the target. A step toward the target has no new limit. `adjust` does not change. Live, 30 of
-  the 107 library moves change, 10 of them by more than 1.5 mm or 1.5° at one tick at least. The mean distance to their targets is
-  the same.
-- The body yaw that SafeShell checks and returns is the one that the robot takes (#41). The daemon keeps the body within 160°, and
-  within 65° of the head. SafeShell now applies these limits first, live and with `adjust`. Before, it could check the head against
-  another body yaw: in simulation, an app that looks to the side and behind had differences of up to 125°. The library moves do not
-  change.
-- A head that turns past 180°, with the body on the same side, now stops at 180° (#41). The daemon would turn the body the long
-  way round, by up to 275° in one tick, and the pose sent could jump by up to 116°.
-- The head leaves a hold when its target is clear (#99). There is now one way out for all holds, not only near the rods: slow steps
-  toward neutral, on all axes or on some of them. No step brings the head or a rod nearer to the shell than it was, or than 3 mm.
-  In simulation, 1 of 7,808 slow presses stays held, was 11, and 28 of 25,000 starts, was 268. The library moves do not change.
-  Most of the holds that remain are with a rod against the rim: `status` is then `"blocked"`.
+The numbers come from simulation.
+
+- The head no longer jumps when its target is still (#105). When a target came back out of the shell, or just after a jump of the
+  target, a correction could send the head to the other side of the target, by up to 19 mm in one tick. It also occurred at
+  the end of `waiting`, when the app asked for the pose already held: 13 mm, now 1.5 mm. A step away from the target, or to its
+  side, now has a limit.
+- `SafeShell` starts again from the right pose at a strong tilt (#104). Near the motors' limits, two poses of the head can fit
+  the same motor angles, and a restart could take the wrong one: the head could jump by up to 7.5 mm and 17°. The filter no longer
+  sends a pose near the point where the two meet, or past it. For a target there, the head stops 1 to 6 mm short in the
+  cases tested.
+- The head almost never stays held when its target is clear (#99). After 0.2 s, it goes slowly toward neutral until it finds a
+  way. No step brings the head or a rod nearer to the shell than it was, or than 3 mm, with a tolerance of 0.05 mm. Of 7,808
+  slow presses, 1 stays held (11 before). Of 25,000 random starts, 28 stay held (268 before).
+- SafeShell checks the head against the body yaw that the robot takes (#41). Before, it could check it against another one: up to
+  125° away, with an app that looks to the side and behind.
+
+**Tested, and known limits**
+
+- The owner tried this code on one Reachy Mini Wireless on 2026-12-30, from a live demo: a slow press to the rim, then
+  the center; `waiting`, then the center; body and head turned together; free play. No jump at rest and no stuck head were seen.
+  The filter ran on another computer, not on the robot's own.
+- The speed was measured on the robot's computer: 18 ms at worst for a step of 20 ms, as with 0.1.0a5. The new way out of a
+  hold (#99) was not reached in that measurement.
+- A very light touch can remain at the front of the shell.
+- The head can move fast toward a target that has just jumped: up to about 11 mm or 11° in one step.
+- In rare cases, the head still stays held although its target is clear, most often with a rod near the rim. `status` is then
+  `"blocked"` or `"unknown_prediction"`. Another target, or a new `SafeShell`, can free it.
+- With a still target that the filter refuses, the head can move slowly back and forth.
+- A hold is not always logged, and `"request_unsafe"` also means "out of reach" (#109).
+- `goto_target`, and `play` with `goto_start_s` above 0 (the default), start in the daemon from the pose that it reports. If this
+  pose is wrong, the head can jump, and SafeShell does not see it. If SafeShell logs a wrong pose, put the head near neutral and
+  restart the daemon first.
 
 ## 0.1.0a5 (2026-12-29)
 

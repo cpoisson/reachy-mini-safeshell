@@ -207,6 +207,9 @@ the same robot while the app ran, with the poses sent nowhere:
 A call costs more when SafeShell has to correct the move: `dying1` takes 25 % of a core. At 60 Hz a loop has 16.7 ms per
 turn: 5 of its 1,695 calls took longer, none of the emotions' did. `adjust` does this work before playback.
 
+Measured on the robot's computer on 2026-12-30, a call took 18 ms at worst with 0.1.0a6, as with 0.1.0a5. The way out of a hold
+(#99) was not reached in that measurement.
+
 ## Limits
 
 * Exit code 3 from `safeshell-check` (`--anchor`, `--wobble`) means the move is safe as the app sends it, but
