@@ -81,7 +81,8 @@ blocks for the shell and the exact hull of the visual head parts ([decision 0002
 `Assets` also makes two items for the rods:
 
 - the **rim band** (`lip_table`): the edge of the shell opening, as rows of points;
-- the rod geometry: the positions of the ball joints of each rod.
+- the rod geometry: the positions of the ball joints of each rod, and the shape of its **head end** (`RodEnds`): the stud
+  screwed to the head and the socket around it.
 
 `core::Core` does the basic calculation. You give it a head pose in the body frame. It gives the signed distance to
 the shell, the nearest piece, the witness points and the contact normal. It uses the parry3d GJK algorithm for the
@@ -119,13 +120,14 @@ calculations.
 ### The shapes
 
 SafeShell uses convex shapes only. For two convex shapes, the distance algorithms are fast and they give the exact
-result. The model has three parts:
+result. The model has four parts:
 
 | Part | Shape | Source |
 |---|---|---|
 | Head | One convex hull of the visual head parts (`assets::HEAD_PARTS`, approximately 2,200 vertices) | The Pollen visual STL meshes |
 | Shell | Seven convex blocks (`front_0..2`, `back_0..3`) | The Pollen "fine" collision meshes |
 | Rim band | A grid of points on the edge of the shell opening | Calculated from the Pollen visual shell mesh |
+| Rods | Six centre lines, and at the head end of each one a ball (radius 4 mm) and a disc (radius 6 mm, 3 mm thick) | The Pollen URDF, and the meshes of the stud and of the rod |
 
 The head hull fills the hollows of the real head. Thus it is never smaller than the real head, and the clearance is
 never too large on the head side. The shell blocks are different: they are approximately 1 mm inside the real
@@ -180,7 +182,7 @@ for the speed rule.
 
 ### Rods to rim
 
-The rods are not meshes. Each rod is a straight segment between two ball centres:
+The shaft of a rod is not a mesh. It is a straight segment between two ball centres:
 
 - the lower ball, on the motor horn. Its position comes from the motor angle and the URDF joint frames
   (`assets::rod_geometry`);
@@ -195,6 +197,27 @@ band point. It examines only the band points within 8° of the azimuth of the ro
 remove the far point groups, with the same result as a full scan. The gate compares this centre-line distance with
 the requirement of the rod. The reported rod clearance subtracts an effective radius of 4.4 mm for the rod and the
 rim.
+
+**The head ends** (#117). At its top, a rod is not a thin shaft. A stud with a ball is screwed to the head, and the socket of the
+rod turns on it. These metal parts come out 10 to 15 mm below the head hull, and up to 6 mm from the centre line. Thus neither
+the head hull nor the centre line contains them. On the robot, the two ends at the back hit the back rim during a fast descent.
+`RodLip::one_end` calculates the distance from their surface to the rim band, 12° on each side of the ball:
+
+- the ball: a sphere around the ball centre;
+- the socket: a flat disc around the same centre, as square to the stud as the direction of the rod permits. A real socket can turn
+  a little on its ball. The margin covers this.
+
+The sizes come from the vertices of the Pollen meshes (`Assets::rod_geometry`), not from a fit.
+
+Each rod thus has two **parts** (`RodV`), each with its own distance and approach speed. To have one rule for both, the distance of an
+end is the distance from its surface plus the radius of the shaft (2.5 mm), as for a centre line. An end also keeps
+`rod_static_mm + rod_margin_mm` (2.3 mm) from its **surface**, at rest too. For a shaft, these 2.3 mm start at the centre line. The
+shaft can therefore rest against the rim, and an end cannot. The reported rod clearance is the smaller of the two parts; for an
+end, it is the distance from the surface.
+
+The rim band has only the inner side of the wall, from 1 mm below its top. The stem of the stud and the neck under the head are not in
+the model. In 88,286 random poses that pass the rules at rest, the ends had 1.15 mm or more to the full meshes, and less than
+2 mm in 76 poses.
 
 Only Predictive clearance tests the rods. Target clearance and the checker test the head only.
 
@@ -230,6 +253,9 @@ with its own values.
 The static values at the front (0° and ±45°) and for the rods come from later tests on one robot (#98). There, the head turned 7 to 11°
 too far and sat 3 to 4 mm lower than the pose sent, and the prediction was about 3 mm too optimistic. The larger margin covers
 this error. A better prediction would let the margin be smaller.
+
+For the head ends of the rods, the prediction was 0.5 mm too optimistic (median), and 2.7 mm for the worst 5 %, on the frames near the
+rim of 13 runs recorded on one robot. The 2.3 mm cover most of this at rest and at low speed. The speed rule covers the rest.
 
 ### What the model does not see
 
@@ -285,8 +311,8 @@ the target. The gate has three terms:
    minimum increases with the **approach speed** toward the shell. It also changes with the position of the nearest
    head point around the body axis: each 45° sector has its own values (`HeadRule`, from `head_static_mm`,
    `head_tau_s` and `head_cap_mm`). A fast approach needs more clearance.
-3. **Predicted rod term**: each of the six rods has a similar rule, against the rim band (`RodLip`,
-   `rod_requirement`).
+3. **Predicted rod term**: each of the six rods has a similar rule for its centre line and for its head end, against the rim band
+   (`RodLip`, `rod_requirement`).
 
 The **slack** of a candidate is the smallest of the three terms (`gate_slack`). The gate accepts a slack of 0 or
 more. If the last output was already in the margins, the gate also accepts a slack that is not worse than before
@@ -390,6 +416,10 @@ Full mode applies the rule one time, to the full move (`slow_contact`). Causal m
 the recent gaps of the request (`slow_tick`). In causal mode, the filter must see the request come through the band slowly. A
 fast approach locks the margins until the request goes out of the 6 mm band, however long it stays there. The margins also apply
 to a request that is in the band at the first tick. If the filter starts from a measured pose, the speed counts from there.
+
+**Rod ends** (`end_room`). The head can rest on the shell, the head end of a rod cannot: it is metal on plastic. A slow contact makes
+no prediction, so `g6` tests the commanded pose. It refuses a step that brings an end nearer to the rim than its margin at rest, or
+nearer than it is if it is already in this margin (#117).
 
 **Front** (`at_front`). There is no slow contact when the nearest contact of the request is at the front (`slow_none_deg`). The
 margins apply until the request goes out of the band. In full mode, one such frame is sufficient to apply the margins to the full move.

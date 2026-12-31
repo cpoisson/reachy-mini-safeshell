@@ -1,0 +1,34 @@
+{
+ "what": "#117, on the robot: the head back, low and leaning forward (asked, and measured there at rest). When Height went down fast from there, the head ends of the two rods at the back, where they are screwed to the head, hit the back rim hard. 0.1.0a6 sent this pose unchanged.",
+ "press": [
+  [
+   [
+    -19.94,
+    -0.01,
+    -22.05,
+    1.05,
+    20.59,
+    0.0
+   ],
+   3.0,
+   1.0
+  ]
+ ],
+ "ends": "neutral",
+ "asked": [
+  -19.94,
+  -0.01,
+  -22.05,
+  1.05,
+  20.59,
+  0.0
+ ],
+ "measured": [
+  -20.2,
+  1.12,
+  -23.08,
+  1.5,
+  26.75,
+  0.3
+ ]
+}

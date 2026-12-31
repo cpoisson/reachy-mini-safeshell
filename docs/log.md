@@ -1,5 +1,10 @@
 # Log
 
+## 2026-12-31
+
+- The rod test knows the head ends of the rods (studs and sockets): architecture.md, CHANGELOG; the time of a
+  call on the robot: integration.md (#117).
+
 ## 2026-12-30
 
 - Add test budgets and limit worker processes in the manual live-filter searches (#113).

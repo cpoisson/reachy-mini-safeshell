@@ -11,7 +11,7 @@ use safeshell::check::Checker;
 use safeshell::config::PredictiveConfig;
 use safeshell::geom::M4;
 use safeshell::hook::PredictiveHook;
-use safeshell::predictive::{PredictiveFilter, PredMove, PredictiveTick};
+use safeshell::predictive::{rod_requirement, PredictiveFilter, PredMove, PredictiveTick, RodV};
 use safeshell::target::{flag, TargetConfig, TargetFilter, TargetTick, REJECTIONS};
 use safeshell::tracking::TrackModel;
 use std::path::PathBuf;
@@ -239,8 +239,10 @@ fn pred_dict<'py>(py: Python<'py>, p: &PredMove) -> PyResult<Bound<'py, PyDict>>
     d.set_item("head_slack", PyArray1::from_slice(py, &p.head_slack))?;
     d.set_item("rod_slack", PyArray1::from_slice(py, &p.rod_slack))?;
     d.set_item("rod_gate", PyArray1::from_slice(py, &p.rod_gate))?;
-    d.set_item("rod_c", rows(py, &p.rod_c)?)?;
-    d.set_item("rod_v", rows(py, &p.rod_v)?)?;
+    // the centre lines only: the head ends count in rod_slack and rod_gate
+    let lines = |v: &[RodV]| -> Vec<[f64; 6]> { v.iter().map(|r| std::array::from_fn(|i| r[i])).collect() };
+    d.set_item("rod_c", rows(py, &lines(&p.rod_c))?)?;
+    d.set_item("rod_v", rows(py, &lines(&p.rod_v))?)?;
     let opt = |v: &Vec<Option<M4>>| -> PyResult<Bound<'py, PyList>> { PyList::new(py, v.iter().map(|m| m.map(|m| arr2(&m).into_pyarray(py)))) };
     d.set_item("poses", opt(&p.poses)?)?;
     d.set_item("rod_poses", opt(&p.rod_poses)?)?;
@@ -398,14 +400,19 @@ impl PyPredictiveFilter {
 
     /// The rod rule: centre-line distance [mm] each rod must keep for its approach speed (before the margin).
     fn rod_requirement(&self, v: [f64; 6]) -> [f64; 6] {
-        self.f.rod_requirement(&v)
+        rod_requirement(&self.f.cfg, &v)
     }
 
     /// Per-rod centre-line distance to the rim band [mm] (joints from the IK when q6 is None).
     #[pyo3(signature = (t_body, q6=None))]
     fn rod_centres(&mut self, t_body: PyReadonlyArrayDyn<f64>, q6: Option<[f64; 6]>) -> PyResult<Option<[f64; 6]>> {
         let m = m4_in(&t_body)?;
-        Ok(self.f.rod_centres(&m, q6))
+        Ok(self.f.rod_centres(&m, q6).map(|c| std::array::from_fn(|i| c[i])))
+    }
+
+    /// Per-rod distance [mm] from the surface of the head end (the stud and the socket) to the rim band.
+    fn rod_ends(&mut self, t_body: PyReadonlyArrayDyn<f64>) -> PyResult<Option<[f64; 6]>> {
+        Ok(self.f.rod_ends(&m4_in(&t_body)?))
     }
 
     /// The head channel's tracking prediction: (H + tail + 1, 6) from M rows of history and a new target.

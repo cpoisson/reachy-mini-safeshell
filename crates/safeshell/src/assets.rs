@@ -7,7 +7,8 @@
 //! * geometry profiles ([`Profile`]): `pollen-coarse` (Pollen's coarse convex decomposition, placed as in the
 //!   commented-out block of `robot_simple_collision.urdf`), `pollen-fine` (Pollen's fine shell blocks,
 //!   plus the exact hull of the visual head parts: the default), or any list of meshes and placements;
-//! * the rim band of the shell opening ([`Assets::lip_table`]) and the rod geometry ([`Assets::rod_geometry`]).
+//! * the rim band of the shell opening ([`Assets::lip_table`]) and the rod geometry, with the shape of the rods' head
+//!   ends ([`Assets::rod_geometry`]).
 
 use crate::geom::*;
 use crate::target::KinParams;
@@ -215,11 +216,27 @@ impl Profile {
 }
 
 /// Rod geometry from the URDF: the stewart_i joint frames at angle 0 (shell frame) and the head-end ball centres
-/// (SDK head frame).
+/// (SDK head frame), and the shape of the head ends from the meshes.
 #[derive(Clone, Copy, Debug)]
 pub struct RodGeometry {
     pub t_motor: [M4; 6],
     pub head_ball: [V3; 6],
+    pub ends: RodEnds,
+}
+
+/// The head end of a rod, measured on Pollen's meshes [m]: the ball of the stud screwed to the head
+/// (`stewart_link_ball__2`) and the socket of the rod around it (`stewart_link_rod`), a flat disc. Both are centred on
+/// the head-end ball centre. The head hull does not contain them.
+#[derive(Clone, Copy, Debug)]
+pub struct RodEnds {
+    pub ball_r: f64,
+    pub disc_r: f64,
+    /// half of the disc's thickness
+    pub disc_h: f64,
+    /// radius of the rod's shaft: what the centre lines leave out
+    pub shaft_r: f64,
+    /// the axis of each stud (SDK head frame): the disc is as square to it as the direction of the rod permits
+    pub stud: [V3; 6],
 }
 
 /// An installed `reachy_mini` package (the directory of its `__init__.py`).
@@ -231,6 +248,12 @@ pub struct Assets {
 /// rim band tables per mesh path (computed once per process)
 fn lip_cache() -> &'static Mutex<HashMap<PathBuf, Arc<Vec<[[f64; 3]; ROWS]>>>> {
     static C: OnceLock<Mutex<HashMap<PathBuf, Arc<Vec<[[f64; 3]; ROWS]>>>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// rod geometry per URDF path (computed once per process)
+fn rod_cache() -> &'static Mutex<HashMap<PathBuf, RodGeometry>> {
+    static C: OnceLock<Mutex<HashMap<PathBuf, RodGeometry>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
@@ -248,6 +271,16 @@ fn origin(n: &roxmltree::Node) -> Result<M4, String> {
         Some(o) => Ok(urdf_t(&floats3(o.attribute("xyz").unwrap_or("0 0 0"))?, &floats3(o.attribute("rpy").unwrap_or("0 0 0"))?)),
         None => Ok(urdf_t(&[0.0; 3], &[0.0; 3])),
     }
+}
+
+/// The placements of a mesh among the visuals of a link.
+fn visuals(doc: &roxmltree::Document, link: &str, file: &str) -> Result<Vec<M4>, String> {
+    let l = doc.descendants().find(|n| n.has_tag_name("link") && n.attribute("name") == Some(link)).ok_or_else(|| format!("URDF: {link} not found"))?;
+    l.children()
+        .filter(|c| c.has_tag_name("visual"))
+        .filter(|v| v.descendants().find(|c| c.has_tag_name("mesh")).and_then(|m| m.attribute("filename")).is_some_and(|f| f.rsplit('/').next() == Some(file)))
+        .map(|v| origin(&v))
+        .collect()
 }
 
 impl Assets {
@@ -311,8 +344,12 @@ impl Assets {
     }
 
     /// Rod geometry (stewart_i joints, closing_i_2 frames, passive_7 at the xl_330 origin), checked against the
-    /// kinematics data's ball offset.
+    /// kinematics data's ball offset. Computed once per process.
     pub fn rod_geometry(&self) -> Result<RodGeometry, String> {
+        let path = self.urdf_path();
+        if let Some(g) = rod_cache().lock().unwrap().get(&path) {
+            return Ok(*g);
+        }
         let text = self.urdf()?;
         let doc = roxmltree::Document::parse(&text).map_err(|e| format!("URDF: {e}"))?;
         let joint = |name: &str| {
@@ -339,21 +376,66 @@ impl Assets {
                 head[i - 1] = pos(&origin(&joint(&format!("closing_{i}_2_frame"))?)?);
             }
         }
-        Ok(RodGeometry { t_motor, head_ball: head.map(|p| apply(&T_HEAD_XL, &p)) })
+        let rod_end = pos(&origin(&joint("closing_1_1_frame")?)?);
+        let ends = self.rod_ends(&doc, &head, &rod_end)?;
+        let g = RodGeometry { t_motor, head_ball: head.map(|p| apply(&T_HEAD_XL, &p)), ends };
+        rod_cache().lock().unwrap().insert(path, g);
+        Ok(g)
+    }
+
+    /// The shape of the rods' head ends. `head`: the ball centres in the `xl_330` frame; `rod_end`: the head-end ball
+    /// centre in the frame of the first rod.
+    fn rod_ends(&self, doc: &roxmltree::Document, head: &[V3; 6], rod_end: &V3) -> Result<RodEnds, String> {
+        const STUD: &str = "stewart_link_ball__2.stl";
+        const ROD: &str = "stewart_link_rod.stl";
+        // both meshes: the axis of the stud, and of the socket's disc, is z
+        let z = |t: &M4| [t[0][2], t[1][2], t[2][2]];
+        // (along the axis, away from it) of a vertex, from a centre
+        let split = |v: &V3, c: &V3, a: &V3| {
+            let e = sub(v, c);
+            let h = dot(&e, a);
+            (h.abs(), norm(&sub(&e, &scale(a, h))))
+        };
+        let stud_v = distinct(&read_stl(&self.mesh_dir().join(STUD))?);
+        let mut stud: [Option<V3>; 6] = [None; 6];
+        let mut ball_r = 0.0f64;
+        for t in visuals(doc, "xl_330", STUD)? {
+            let v: Vec<V3> = stud_v.iter().map(|p| apply(&t, p)).collect();
+            let mid = scale(&v.iter().fold([0.0; 3], |a, p| add(&a, p)), 1.0 / v.len() as f64);
+            let i = (0..6).min_by(|a, b| norm(&sub(&mid, &head[*a])).total_cmp(&norm(&sub(&mid, &head[*b])))).unwrap();
+            if stud[i].is_some() || norm(&sub(&mid, &head[i])) > 5e-3 {
+                return Err(format!("{STUD}: not one stud at each rod's head end"));
+            }
+            stud[i] = Some(mv3(&rot(&T_HEAD_XL), &z(&t)));
+            ball_r = v.iter().map(|p| split(p, &head[i], &z(&t)).1).fold(ball_r, f64::max);
+        }
+        if stud.iter().any(|s| s.is_none()) {
+            return Err(format!("{STUD}: 6 studs expected on the head"));
+        }
+        let t = *visuals(doc, "stewart_link_rod", ROD)?.first().ok_or_else(|| format!("URDF: {ROD} visual not found"))?;
+        // the half of the socket beyond the ball centre: no shaft there. The shaft is thicker than the disc
+        let (mut disc_h, mut disc_r, mut shaft_r) = (0.0f64, 0.0f64, 0.0f64);
+        for p in distinct(&read_stl(&self.mesh_dir().join(ROD))?) {
+            let v = apply(&t, &p);
+            let (h, r) = split(&v, rod_end, &z(&t));
+            shaft_r = shaft_r.max(h);
+            if dot(&sub(&v, rod_end), rod_end) >= 0.0 {
+                (disc_h, disc_r) = (disc_h.max(h), disc_r.max(r));
+            }
+        }
+        if !(ball_r > 0.0 && disc_h > 0.0 && disc_h <= shaft_r && shaft_r < disc_r) {
+            return Err(format!("unexpected rod ends: ball {ball_r}, disc {disc_r} x {disc_h}, shaft {shaft_r}"));
+        }
+        Ok(RodEnds { ball_r, disc_r, disc_h, shaft_r, stud: stud.map(|s| s.unwrap()) })
     }
 
     /// Path and placement (shell frame) of the visual shell `body_top_3dprint.stl` (URDF visual of body_down_3dprint).
     fn shell_visual(&self) -> Result<(PathBuf, M4), String> {
         let text = self.urdf()?;
         let doc = roxmltree::Document::parse(&text).map_err(|e| format!("URDF: {e}"))?;
-        let link = doc.descendants().find(|n| n.has_tag_name("link") && n.attribute("name") == Some("body_down_3dprint")).ok_or("URDF: body_down_3dprint not found")?;
-        for v in link.children().filter(|c| c.has_tag_name("visual")) {
-            let mesh = v.descendants().find(|c| c.has_tag_name("mesh"));
-            if mesh.and_then(|m| m.attribute("filename")).is_some_and(|f| f.rsplit('/').next() == Some("body_top_3dprint.stl")) {
-                return Ok((self.mesh_dir().join("body_top_3dprint.stl"), origin(&v)?));
-            }
-        }
-        Err("URDF: body_top_3dprint visual not found".into())
+        const SHELL: &str = "body_top_3dprint.stl";
+        let t = visuals(&doc, "body_down_3dprint", SHELL)?;
+        Ok((self.mesh_dir().join(SHELL), *t.first().ok_or("URDF: body_top_3dprint visual not found")?))
     }
 
     /// The rim band of the shell opening, shell frame [m] (360, ROWS): per degree of azimuth about the shell axis,
