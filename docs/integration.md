@@ -210,6 +210,10 @@ turn: 5 of its 1,695 calls took longer, none of the emotions' did. `adjust` does
 Measured on the robot's computer on 2026-12-30, a call took 18 ms at worst with 0.1.0a6, as with 0.1.0a5. The way out of a hold
 (#99) was not reached in that measurement.
 
+Measured there again on 2026-12-31, with the head ends of the rods in the model (#117), daemon running and no app: a call took
+21.3 ms at worst. This was the only one of 9,260 calls above 20 ms, the time of a turn at 50 Hz. The requests were hard ones, near the
+rim or far in the shell; the median was 2.6 to 4.1 ms.
+
 ## Limits
 
 * Exit code 3 from `safeshell-check` (`--anchor`, `--wobble`) means the move is safe as the app sends it, but
