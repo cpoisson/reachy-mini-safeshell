@@ -18,7 +18,7 @@
 //!
 //! All tunable values come from the shared parameter file through `PredictiveConfig`; nothing tunable is a constant here.
 
-use crate::assets::{Assets, Profile, BALL_IN_HORN, ROWS};
+use crate::assets::{Assets, Profile, RodEnds, RodGeometry, BALL_IN_HORN, ROWS};
 pub use crate::config::{Extrap, PredictiveConfig};
 use crate::geom::*;
 use crate::target::{daemon_yaw, flag, Kin, KinParams};
@@ -227,13 +227,21 @@ impl FastIk {
 }
 
 // ------------------------------------------------------------------------------------------ rods
-/// Rim-lip rod test (the reference's rod_lip): per rod, centre-line distance to the rim band.
+/// A value for each part of the rods: the centre lines of rods 1..6 (0..6), then the head ends of rods 1..6 (6..12). The
+/// distance of a head end is the one of a centre line with the same surface: from its surface, plus the radius of the shaft.
+/// Thus the speed rule is the same for all the parts.
+pub type RodV = [f64; 12];
+
+/// Rim-lip rod test (the reference's rod_lip): per rod, the distance to the rim band of its centre line, and of the surface of
+/// its head end (`ends`, #117).
 pub struct RodLip {
     pub band: Vec<[[f64; 3]; ROWS]>,
     /// per azimuth, bounding spheres of groups of GROUP rows (centre, radius), for the exact pruning
     pub groups: Vec<[(V3, f64); ROWS.div_ceil(GROUP)]>,
     pub t_motor: [M4; 6],
     pub head_ball: [V3; 6],
+    /// the stud and the socket at the head end of each rod
+    pub ends: RodEnds,
     pub t_bd0_inv: M4,
     pub z_offset: f64,
     /// per rod, the row group (azimuth * 8 + group) that held the closest point last time: scanned first, so
@@ -246,10 +254,16 @@ pub struct RodLip {
     pub az_caps: Vec<(V3, V3, f64)>,
     /// per azimuth c, a capsule holding the rows of azimuths c-1, c, c+1 (rod stage 1: the exact distance)
     pub tri_caps: Vec<(V3, V3, f64)>,
+    /// distance from the shell axis to the closest band point [m]
+    inner_r: f64,
 }
 
 /// rod stage 1: centres of the three-azimuth capsules covering a window (base - 8 ..= base + 9)
 const TRI_CENTRES: [i64; 6] = [-7, -4, -1, 2, 5, 8];
+/// azimuths searched on each side of a rod's head end: its closest rim point is within 10 degrees when it is near the rim
+const END_WINDOW: i64 = 12;
+/// stage 1 of the head ends: centres of the three-azimuth capsules covering that window
+const END_CENTRES: [i64; 9] = [-11, -8, -5, -2, 1, 4, 7, 10, 13];
 
 /// A capsule (axis ends, radius [m]) holding the finite points of some azimuths' rows: axis from the mean of
 /// their first three rows to the mean of their last three; radius -inf when no point is finite (never closer).
@@ -271,11 +285,13 @@ fn capsule_of(rows: &[&[[f64; 3]; ROWS]]) -> (V3, V3, f64) {
 pub struct RodQ {
     low: [V3; 6],
     top: [V3; 6],
+    /// rotation of the head in the shell frame
+    turn: M3,
     base: [i64; 6],
-    pub lb: Q6,
-    pub cen: Q6,
+    pub lb: RodV,
+    pub cen: RodV,
     pub az: Q6,
-    pub done: [bool; 6],
+    pub done: [bool; 12],
 }
 
 fn point_seg(p: &V3, a: &V3, b: &V3) -> f64 {
@@ -318,6 +334,29 @@ fn seg_seg(p1: &V3, q1: &V3, p2: &V3, q2: &V3) -> f64 {
     norm(&sub(&add(p1, &scale(&d1, s)), &add(p2, &scale(&d2, t))))
 }
 
+impl RodEnds {
+    /// Largest distance from the ball centre to the surface.
+    fn reach(&self) -> f64 {
+        self.ball_r.max(self.disc_r.hypot(self.disc_h))
+    }
+
+    /// Distance from the surface to the point `p`, negative inside; `c`: the ball centre, `n`: the disc's axis. It changes by no
+    /// more than the point moves: less a sphere's radius, the distance of its centre is a bound for its points.
+    fn distance(&self, c: &V3, n: &V3, p: &V3) -> f64 {
+        let e = sub(p, c);
+        let (h, l2) = (dot(&e, n), dot(&e, &e));
+        let (a, b) = (h.abs() - self.disc_h, (l2 - h * h).max(0.0).sqrt() - self.disc_r);
+        let (ao, bo) = (a.max(0.0), b.max(0.0));
+        let disc = (ao * ao + bo * bo).sqrt() + a.max(b).min(0.0);
+        disc.min(l2.sqrt() - self.ball_r)
+    }
+}
+
+/// Azimuth [deg, integer] of a point about the shell axis.
+fn az_of(p: &V3) -> i64 {
+    p[1].atan2(p[0]).to_degrees().round_ties_even() as i64
+}
+
 fn sphere_of(pts: &[[f64; 3]]) -> (V3, f64) {
     let pts: Vec<&[f64; 3]> = pts.iter().filter(|p| p.iter().all(|x| x.is_finite())).collect();
     if pts.is_empty() {
@@ -328,9 +367,10 @@ fn sphere_of(pts: &[[f64; 3]]) -> (V3, f64) {
 }
 
 impl RodLip {
-    pub fn new(band: Vec<[[f64; 3]; ROWS]>, t_motor: [M4; 6], head_ball: [V3; 6], t_bd0_inv: M4, z_offset: f64) -> Self {
+    pub fn new(band: Vec<[[f64; 3]; ROWS]>, rods: RodGeometry, t_bd0_inv: M4, z_offset: f64) -> Self {
         let groups = band.iter().map(|rows| std::array::from_fn(|g| sphere_of(&rows[g * GROUP..((g + 1) * GROUP).min(ROWS)]))).collect();
-        let mut l = RodLip { band, groups, t_motor, head_ball, t_bd0_inv, z_offset, warm: std::array::from_fn(|_| std::sync::atomic::AtomicU32::new(u32::MAX)), capsules: vec![], az_caps: vec![], tri_caps: vec![] };
+        let inner_r = band.iter().flatten().map(|p| p[0].hypot(p[1])).fold(f64::INFINITY, f64::min);
+        let mut l = RodLip { inner_r, band, groups, t_motor: rods.t_motor, head_ball: rods.head_ball, ends: rods.ends, t_bd0_inv, z_offset, warm: std::array::from_fn(|_| std::sync::atomic::AtomicU32::new(u32::MAX)), capsules: vec![], az_caps: vec![], tri_caps: vec![] };
         let nb = l.band.len() as i64;
         l.az_caps = (0..nb).map(|k| capsule_of(&[&l.band[k as usize]])).collect();
         l.tri_caps = (0..nb).map(|k| capsule_of(&[-1, 0, 1].map(|i| &l.band[(k + i).rem_euclid(nb) as usize]))).collect();
@@ -363,7 +403,8 @@ impl RodLip {
             .collect()
     }
 
-    pub fn ends(&self, tb: &M4, q6: &Q6) -> ([V3; 6], [V3; 6]) {
+    /// Per rod, its two ball centres (motor end, head end), and the rotation of the head, shell frame.
+    pub fn frame(&self, tb: &M4, q6: &Q6) -> ([V3; 6], [V3; 6], M3) {
         let mut t = *tb;
         t[2][3] += self.z_offset;
         let x = mm4(&self.t_bd0_inv, &t);
@@ -373,25 +414,87 @@ impl RodLip {
             let f = mm4(&self.t_motor[i], &rz4(q6[i]));
             add(&mv3(&rot(&f), &BALL_IN_HORN), &pos(&f))
         });
-        (low, top)
+        (low, top, r)
     }
 
-    /// (centre-line distance [mm], azimuth [deg] of the closest band point) per rod.
-    pub fn per_rod(&self, tb: &M4, q6: &Q6) -> (Q6, Q6) {
+    /// (distance [mm] of each part (`RodV`), azimuth [deg] of the band point closest to each centre line).
+    pub fn per_rod(&self, tb: &M4, q6: &Q6) -> (RodV, Q6) {
         self.per_rod_bounded(tb, q6, None)
     }
 
     /// As per_rod; with `far = Some((spheres, mm))`, a rod whose window is farther than `mm` (sphere lower bound)
     /// gets that lower bound instead of the exact distance (only ever above `mm`).
-    pub fn per_rod_bounded(&self, tb: &M4, q6: &Q6, far: Option<(&[(V3, f64)], f64)>) -> (Q6, Q6) {
-        let (low, top) = self.ends(tb, q6);
-        let mut cen = [0.0; 6];
+    pub fn per_rod_bounded(&self, tb: &M4, q6: &Q6, far: Option<(&[(V3, f64)], f64)>) -> (RodV, Q6) {
+        let (low, top, turn) = self.frame(tb, q6);
+        let mut cen = [0.0; 12];
         let mut azo = [0.0; 6];
         for r in 0..6 {
             let base = self.base_of(&low[r], &top[r]);
             (cen[r], azo[r]) = self.one(r, &low[r], &top[r], base, far);
+            cen[r + 6] = self.one_end(r, &low[r], &top[r], &turn, far);
         }
         (cen, azo)
+    }
+
+    /// Distance [mm] of the head end of rod `r` (ball centres `lo` and `c`, the head turned by `turn`) to the rim band, from its
+    /// surface plus the radius of the shaft (`RodV`). `far`: as `per_rod_bounded`.
+    fn one_end(&self, r: usize, lo: &V3, c: &V3, turn: &M3, far: Option<(&[(V3, f64)], f64)>) -> f64 {
+        let base = az_of(c);
+        if let Some((_, mm)) = far {
+            let mut lb = self.end_bound(c);
+            if lb * 1e3 <= mm {
+                lb = self.end_near(c, base);
+            }
+            if lb * 1e3 > mm {
+                return lb * 1e3;
+            }
+        }
+        // the axis of the socket's disc: the stud's, made square to the rod
+        let (s, d) = (mv3(turn, &self.ends.stud[r]), sub(c, lo));
+        let n = sub(&s, &scale(&d, dot(&s, &d) / dot(&d, &d)));
+        let l = norm(&n);
+        let n = if l > 1e-6 { scale(&n, 1.0 / l) } else { s };
+        let dist = |p: &V3| self.ends.distance(c, &n, p) + self.ends.shaft_r;
+        let reach = self.end_reach() + ROD_LB_SLACK_MM * 1e-3;
+        // from the ball's own azimuth outwards: the closest point is near it, and prunes the others
+        let mut best = f64::INFINITY;
+        for i in 0..2 * END_WINDOW + 1 {
+            let k = (base + if i % 2 == 0 { i / 2 } else { -(i + 1) / 2 }).rem_euclid(360) as usize;
+            let (a, e, rad) = &self.az_caps[k];
+            if point_seg(c, a, e) - rad - reach >= best {
+                continue;
+            }
+            for (g, (s, rad)) in self.groups[k].iter().enumerate() {
+                // cheap first: the ball around the whole end, without a square root
+                let (v, far) = (sub(s, c), best + reach + rad);
+                if *rad == f64::NEG_INFINITY || dot(&v, &v) >= far * far || dist(s) - rad >= best {
+                    continue;
+                }
+                for p in &self.band[k][g * GROUP..((g + 1) * GROUP).min(ROWS)] {
+                    let d = dist(p);
+                    if d < best {
+                        best = d; // never a NaN (no wall at this depth)
+                    }
+                }
+            }
+        }
+        best * 1e3
+    }
+
+    /// From the ball centre to the farthest point of a head end, less the shaft's radius [m].
+    fn end_reach(&self) -> f64 {
+        self.ends.reach() - self.ends.shaft_r
+    }
+
+    /// A lower bound [m] of `one_end` for a ball centre: most often it is far inside the narrowest circle of the rim.
+    fn end_bound(&self, c: &V3) -> f64 {
+        self.inner_r - (c[0] * c[0] + c[1] * c[1]).sqrt() - self.end_reach()
+    }
+
+    /// A closer bound [m], from the capsules of its window around the azimuth `base`.
+    fn end_near(&self, c: &V3, base: i64) -> f64 {
+        let near = END_CENTRES.iter().map(|k| self.tri_caps[(base + k).rem_euclid(360) as usize]).map(|(a, e, rad)| point_seg(c, &a, &e) - rad);
+        near.fold(f64::INFINITY, f64::min) - self.end_reach()
     }
 
     /// Centre azimuth [deg, integer] of the band window searched for a rod (lower and upper ball centres).
@@ -416,8 +519,8 @@ impl RodLip {
     /// is at least both the sphere bound (>= the window capsule's bound) and min(far_mm, exact distance) (>= the
     /// bound of the capsules around each three azimuths).
     pub fn prepare(&self, tb: &M4, q6: &Q6, far_mm: f64) -> RodQ {
-        let (low, top) = self.ends(tb, q6);
-        let mut q = RodQ { low, top, base: [0; 6], lb: [0.0; 6], cen: [f64::NAN; 6], az: [f64::NAN; 6], done: [false; 6] };
+        let (low, top, turn) = self.frame(tb, q6);
+        let mut q = RodQ { low, top, turn, base: [0; 6], lb: [0.0; 12], cen: [f64::NAN; 12], az: [f64::NAN; 6], done: [false; 12] };
         for r in 0..6 {
             let (lo, tp) = (&low[r], &top[r]);
             let b = self.base_of(lo, tp);
@@ -430,14 +533,23 @@ impl RodLip {
                 exact = exact.min(seg_seg(lo, tp, &a, &e) - rad);
             }
             q.lb[r] = (sphere * 1e3).max((exact * 1e3).min(far_mm)) - ROD_LB_SLACK_MM;
+            let mut end = self.end_bound(tp);
+            if end * 1e3 < far_mm {
+                end = self.end_near(tp, az_of(tp));
+            }
+            q.lb[r + 6] = (end * 1e3).min(far_mm) - ROD_LB_SLACK_MM;
         }
         q
     }
 
-    /// The rod test's value for rod `r` of a prepared pose (same value as `per_rod_bounded`).
+    /// The rod test's value for part `r` of the rods of a prepared pose (same value as `per_rod_bounded`).
     pub fn resolve(&self, q: &mut RodQ, r: usize, far: Option<(&[(V3, f64)], f64)>) -> f64 {
         if !q.done[r] {
-            (q.cen[r], q.az[r]) = self.one(r, &q.low[r], &q.top[r], q.base[r], far);
+            if r < 6 {
+                (q.cen[r], q.az[r]) = self.one(r, &q.low[r], &q.top[r], q.base[r], far);
+            } else {
+                q.cen[r] = self.one_end(r - 6, &q.low[r - 6], &q.top[r - 6], &q.turn, far);
+            }
             q.done[r] = true;
         }
         q.cen[r]
@@ -584,14 +696,14 @@ pub struct Ev {
     pub pred_head: f64,
     pub pred_rod: f64,
     pub slack: f64,
-    pub rod_c0: Option<Q6>,
+    pub rod_c0: Option<RodV>,
     /// predicted minimum head clearance at tick k+1 (or a value >= head_speed_band_mm when only a bound above the
     /// band is known: the same approach speeds), for the head's speed history
     pub head_c1: Option<f64>,
     /// causal mode: the predicted pose with the lowest head slack (with its approach speed), and the rod-model pose
     /// (with its approach speeds) with the lowest rod slack, for the slide on the binding constraint
     pub worst_pred: Option<(f64, M4, f64)>,
-    pub worst_rod: Option<(f64, M4, Q6)>,
+    pub worst_rod: Option<(f64, M4, RodV)>,
 }
 
 impl Ev {
@@ -607,7 +719,7 @@ enum SK {
     Target,
     /// a predicted pose, the head's approach speed [mm/s] held
     Predicted(f64),
-    Rod(Q6),
+    Rod(RodV),
     Gate(f64),
     /// a slow contact's depth
     Depth,
@@ -666,8 +778,8 @@ pub struct PredMove {
     pub head_rule: Vec<f64>,
     /// head_rule - head_margin_mm (the filter's gate)
     pub head_slack: Vec<f64>,
-    pub rod_c: Vec<Q6>,
-    pub rod_v: Vec<Q6>,
+    pub rod_c: Vec<RodV>,
+    pub rod_v: Vec<RodV>,
     pub rod_slack: Vec<f64>,
     pub rod_gate: Vec<f64>,
     pub poses: Vec<Option<M4>>,
@@ -748,7 +860,7 @@ pub struct PredictiveFilter {
     pub rule: HeadRule,
     nm: NeedMap,
     pub depth: DepthRule,
-    rod_hist: Vec<Q6>,
+    rod_hist: Vec<RodV>,
     /// predicted minimum head clearance at k+1 of the last accepted outputs (approach speeds)
     head_hist: Vec<f64>,
     pub fk_failures: u64,
@@ -1240,9 +1352,8 @@ impl PredictiveFilter {
     }
 
     fn from_core(assets: &Assets, core: Core, cfg: PredictiveConfig, head_radius_mm: f64) -> Result<Self, String> {
-        let rg = assets.rod_geometry()?;
         let band = assets.lip_table()?;
-        let lip = RodLip::new((*band).clone(), rg.t_motor, rg.head_ball, crate::assets::inv4(&crate::assets::T_BD0), crate::assets::HEAD_Z_OFFSET);
+        let lip = RodLip::new((*band).clone(), assets.rod_geometry()?, crate::assets::inv4(&crate::assets::T_BD0), crate::assets::HEAD_Z_OFFSET);
         Ok(Self::new(core, assets.kinematics()?, lip, cfg, head_radius_mm))
     }
 
@@ -1253,7 +1364,7 @@ impl PredictiveFilter {
         let head_w = ((cfg.head_window_s * cfg.rate_hz).round_ties_even() as usize).max(1);
         let fik = FastIk::new(&kin);
         let spheres = lip.spheres();
-        let need_max = (0..6).map(|i| cfg.rod_static_mm[i] + cfg.rod_cap_mm[i] + cfg.rod_margin_mm[i]).fold(0.0, f64::max);
+        let need_max = (0..6).map(|i| cfg.rod_static_mm[i] + pymax(cfg.rod_cap_mm[i], lip.ends.shaft_r * 1e3) + cfg.rod_margin_mm[i]).fold(0.0, f64::max);
         let far_mm = need_max.max(ROD_SPEED_BAND_MM) + 3.0;
         let rule = HeadRule::new(&cfg);
         let nm = NeedMap::new(&rule, core.piece_azimuths());
@@ -1610,7 +1721,8 @@ impl PredictiveFilter {
         None
     }
 
-    pub fn rod_centres(&mut self, t: &M4, q6: Option<Q6>) -> Option<Q6> {
+    /// The distance of each part of the rods (`RodV`).
+    pub fn rod_centres(&mut self, t: &M4, q6: Option<Q6>) -> Option<RodV> {
         let q = match q6 {
             Some(q) => q,
             None => self.ik6(t)?,
@@ -1622,7 +1734,7 @@ impl PredictiveFilter {
     }
 
     /// (stage-1 bound, causal rod-test value, exact window distance) per rod [mm], for the conservativeness check.
-    pub fn rod_stage1_check(&mut self, t: &M4, q6: Option<Q6>) -> Option<(Q6, Q6, Q6)> {
+    pub fn rod_stage1_check(&mut self, t: &M4, q6: Option<Q6>) -> Option<(RodV, RodV, RodV)> {
         let q = match q6 {
             Some(q) => q,
             None => self.fik.ik(t)?,
@@ -1638,7 +1750,7 @@ impl PredictiveFilter {
     }
 
     fn rod_prepare(&mut self, t: &M4, q: &Q6) -> RodQ {
-        self.rod_s1_calls += 6;
+        self.rod_s1_calls += 12;
         self.lip.prepare(t, q, self.far_mm)
     }
 
@@ -1647,8 +1759,8 @@ impl PredictiveFilter {
         self.lip.resolve(rq, r, Some((&self.spheres, self.far_mm)))
     }
 
-    /// Per-rod values of a prepared pose: the rod test's value where resolved, else the stage-1 lower bound.
-    fn rod_values(&mut self, rq: &RodQ) -> Q6 {
+    /// Values of the parts of a prepared pose: the rod test's value where resolved, else the stage-1 lower bound.
+    fn rod_values(&mut self, rq: &RodQ) -> RodV {
         self.rod_s1_settled += rq.done.iter().filter(|d| !**d).count() as u64;
         std::array::from_fn(|r| if rq.done[r] { rq.cen[r] } else { rq.lb[r] })
     }
@@ -1681,8 +1793,30 @@ impl PredictiveFilter {
         }
     }
 
-    pub fn rod_requirement(&self, v: &Q6) -> Q6 {
-        rod_requirement(&self.cfg, v)
+    /// The clearance each part needs at its approach speed, without `rod_margin_mm`: one rule for all the parts, and for the
+    /// surface of a head end at least `rod_static_mm`, as it is metal and the rim is plastic (#117).
+    pub fn rod_requirement(&self, v: &RodV) -> RodV {
+        let at = |o: usize| rod_requirement(&self.cfg, &std::array::from_fn(|i| v[o + i]));
+        let (line, end) = (at(0), at(6));
+        std::array::from_fn(|i| if i < 6 { line[i] } else { pymax(end[i - 6], self.rod_static(i)) })
+    }
+
+    /// `rod_static_mm` for a part, whose distance counts one shaft radius more for a head end.
+    fn rod_static(&self, i: usize) -> f64 {
+        self.cfg.rod_static_mm[i % 6] + if i < 6 { 0.0 } else { self.shaft_mm() }
+    }
+
+    fn shaft_mm(&self) -> f64 {
+        self.lip.ends.shaft_r * 1e3
+    }
+
+    fn rod_margin(&self) -> RodV {
+        std::array::from_fn(|i| self.cfg.rod_margin_mm[i % 6])
+    }
+
+    /// The clearance each part needs at rest.
+    fn rod_rest(&self) -> RodV {
+        std::array::from_fn(|i| self.rod_static(i) + self.cfg.rod_margin_mm[i % 6])
     }
 
     /// The causal mode's regional slack at speed v (best-first on the stage-1 bounds), for the conservativeness and
@@ -1695,12 +1829,12 @@ impl PredictiveFilter {
         r
     }
 
-    pub fn approach_speeds(&self, c: &[Q6]) -> Vec<Q6> {
+    pub fn approach_speeds(&self, c: &[RodV]) -> Vec<RodV> {
         let rate = self.cfg.rate_hz;
         let n = c.len();
-        let mut v = vec![[0.0; 6]; n];
+        let mut v = vec![[0.0; 12]; n];
         for i in 1..n {
-            for r in 0..6 {
+            for r in 0..12 {
                 let near = c[i][r] < ROD_SPEED_BAND_MM && c[i - 1][r] < ROD_SPEED_BAND_MM;
                 v[i][r] = if near { -(c[i][r] - c[i - 1][r]) * rate } else { 0.0 };
             }
@@ -1726,36 +1860,51 @@ impl PredictiveFilter {
         if !self.cfg.rods {
             return f64::INFINITY;
         }
-        let (cen, az) = if self.rod_s1() {
-            // stage 1, lowest bound first: a rod whose bound minus the largest lip radius is above the lowest
+        // what the report takes off each distance: the effective radius for a centre line; for a head end, down to its surface
+        let c = &self.cfg;
+        let (back, side, sec, shaft) = (c.lip_back_mm, c.lip_side_mm, c.lip_back_sector_deg, self.shaft_mm());
+        let radius = |i: usize, az: &Q6| if i >= 6 { shaft } else if az[i] >= sec.0 && az[i] <= sec.1 { back } else { side };
+        if self.rod_s1() {
+            // stage 1, lowest bound first: a part whose bound minus the largest lip radius is above the lowest
             // value found cannot set the minimum
             let mut rq = self.rod_prepare(t, q6);
-            let (back, side, sec) = (self.cfg.lip_back_mm, self.cfg.lip_side_mm, self.cfg.lip_back_sector_deg);
-            let rmax = pymax(back, side);
+            let low = |rq: &RodQ, i: usize| rq.lb[i] - if i < 6 { pymax(back, side) } else { shaft };
             let mut best = f64::INFINITY;
             loop {
                 let mut pick: Option<usize> = None;
-                for i in 0..6 {
-                    if !rq.done[i] && !(rq.lb[i] - rmax > best) && pick.is_none_or(|p| !(rq.lb[i] >= rq.lb[p])) {
+                for i in 0..12 {
+                    if !rq.done[i] && !(low(&rq, i) > best) && pick.is_none_or(|p| !(low(&rq, i) >= low(&rq, p))) {
                         pick = Some(i);
                     }
                 }
                 let Some(i) = pick else { break };
                 let cen = self.rod_resolve(&mut rq, i);
-                let r = if rq.az[i] >= sec.0 && rq.az[i] <= sec.1 { back } else { side };
-                best = pymin(best, cen - r);
+                best = pymin(best, cen - radius(i, &rq.az));
             }
             self.rod_values(&rq);
             return best;
-        } else if self.fast {
-            self.lip.per_rod_bounded(t, q6, Some((&self.spheres, self.far_mm)))
-        } else {
-            self.lip.per_rod(t, q6)
-        };
-        let c = &self.cfg;
-        npmin((0..6).map(|i| {
-            let r = if az[i] >= c.lip_back_sector_deg.0 && az[i] <= c.lip_back_sector_deg.1 { c.lip_back_mm } else { c.lip_side_mm };
-            cen[i] - r
+        }
+        let far = self.fast.then_some((&self.spheres[..], self.far_mm));
+        let (cen, az) = self.lip.per_rod_bounded(t, q6, far);
+        npmin((0..12).map(|i| cen[i] - radius(i, &az)))
+    }
+
+    /// Per rod, the distance [mm] from the surface of its head end (the stud and the socket) to the rim band.
+    pub fn rod_ends(&mut self, t: &M4) -> Option<Q6> {
+        let shaft = self.shaft_mm();
+        self.rod_centres(t, None).map(|c| std::array::from_fn(|i| c[i + 6] - shaft))
+    }
+
+    /// How far the head ends of the rods are from the clearance they need at rest [mm], the lowest of the six: less than 0 is too
+    /// close. For a slow contact, which makes no prediction: the head may rest on the shell, a rod's end may not (#117).
+    fn end_room(&self, t: &M4, q6: &Q6) -> f64 {
+        if !self.cfg.rods {
+            return f64::INFINITY;
+        }
+        let (low, top, turn) = self.lip.frame(t, q6);
+        let need = self.rod_rest();
+        npmin((0..6).map(|r| {
+            self.lip.one_end(r, &low[r], &top[r], &turn, Some((&self.spheres, self.far_mm))) - need[r + 6]
         }))
     }
 
@@ -1777,17 +1926,17 @@ impl PredictiveFilter {
                 Ok(self.regional(&t, v)?.1)
             }
             SK::Rod(v) => {
-                let req = self.rod_requirement(&v);
+                let (req, margin) = (self.rod_requirement(&v), self.rod_margin());
                 if self.rod_s1() {
                     let Some(q) = self.ik6(&t) else { return Ok(f64::NAN) };
                     let mut rq = [self.rod_prepare(&t, &q)];
-                    let comps: Vec<(usize, usize, f64)> = (0..6).map(|i| (0, i, req[i] + self.cfg.rod_margin_mm[i])).collect();
+                    let comps: Vec<(usize, usize, f64)> = (0..12).map(|i| (0, i, req[i] + margin[i])).collect();
                     let m = self.rod_min(&mut rq, &comps);
                     self.rod_values(&rq[0]);
                     return Ok(m);
                 }
                 let Some(c) = self.rod_centres(&t, None) else { return Ok(f64::NAN) };
-                Ok(npmin((0..6).map(|i| c[i] - (req[i] + self.cfg.rod_margin_mm[i]))))
+                Ok(npmin((0..12).map(|i| c[i] - (req[i] + margin[i]))))
             }
             SK::Depth => Ok(self.depth_slack(&t)?.0),
             SK::Gate(floor) => match self.evaluate(&t, hist, false)? {
@@ -1853,7 +2002,7 @@ impl PredictiveFilter {
         let k = match kind {
             "target" => SK::Target,
             "predicted" => SK::Predicted(v[0]),
-            "rod" => SK::Rod(v),
+            "rod" => SK::Rod(std::array::from_fn(|i| v[i % 6])),
             _ => return Err(Abort::Error(format!("unknown kind {kind}"))),
         };
         self.correction(x, k, None)
@@ -1929,7 +2078,7 @@ impl PredictiveFilter {
                 let (s, c1, w) = self.head_predicted(hist, &q, t, c.signed_mm, early.map(|f| f.head))?;
                 (ph, h1, worst_pred) = (s, c1, w);
                 if self.unknown_ends && ph.is_nan() {
-                    return Ok(partial(ph, f64::NAN, worst_pred, None, Some([f64::INFINITY; 6]), h1));
+                    return Ok(partial(ph, f64::NAN, worst_pred, None, Some([f64::INFINITY; 12]), h1));
                 }
                 if early.is_some_and(|f| !gate_accepts(ph, f.head)) {
                     self.rods_first = false;
@@ -2195,10 +2344,10 @@ impl PredictiveFilter {
 
     /// (min over the horizon and the rods of c - requirement(v) - margin, per-rod c now), reference _rod_predicted.
     #[allow(clippy::type_complexity)]
-    fn rod_predicted(&mut self, hist: &[Q6], q: &Q6, t: &M4) -> R<(f64, Q6, Option<(f64, M4, Q6)>)> {
+    fn rod_predicted(&mut self, hist: &[Q6], q: &Q6, t: &M4) -> R<(f64, RodV, Option<(f64, M4, RodV)>)> {
         let seq = self.track_rods.predict_seq(hist, q);
         let h = self.track_rods.h;
-        let mut cs: Vec<Q6> = vec![];
+        let mut cs: Vec<RodV> = vec![];
         let mut ps: Vec<Option<M4>> = vec![];
         let mut p: Option<M4> = None;
         let mut missing = false;
@@ -2217,10 +2366,10 @@ impl PredictiveFilter {
                 None => None,
             };
             missing |= c.is_none();
-            cs.push(c.unwrap_or([f64::INFINITY; 6]));
+            cs.push(c.unwrap_or([f64::INFINITY; 12]));
         }
-        let past: Vec<Q6> = self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec();
-        let m = self.cfg.rod_margin_mm;
+        let past: Vec<RodV> = self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec();
+        let (m, rest) = (self.rod_margin(), self.rod_rest());
         let mut steady: Option<(M4, RodQ)> = None;
         let mut pss_s1 = None;
         let v = if s1 {
@@ -2232,14 +2381,14 @@ impl PredictiveFilter {
             pss_s1 = Some(pss);
             for (j, rq) in rqs.iter_mut().enumerate() {
                 if let Some(rq) = rq.as_mut() {
-                    for r in 0..6 {
+                    for r in 0..12 {
                         if j == 0 || !(rq.lb[r] >= ROD_SPEED_BAND_MM) {
                             self.lip.resolve(rq, r, Some((&self.spheres, self.far_mm)));
                         }
                     }
                 }
             }
-            let fill: Vec<Q6> = rqs.iter().map(|rq| rq.map_or([f64::INFINITY; 6], |rq| std::array::from_fn(|r| if rq.done[r] { rq.cen[r] } else { rq.lb[r] }))).collect();
+            let fill: Vec<RodV> = rqs.iter().map(|rq| rq.map_or([f64::INFINITY; 12], |rq| std::array::from_fn(|r| if rq.done[r] { rq.cen[r] } else { rq.lb[r] }))).collect();
             let v = self.speeds_after(&past, &fill);
             let mut all: Vec<RodQ> = vec![];
             let mut comps: Vec<(usize, usize, f64)> = vec![];
@@ -2248,13 +2397,13 @@ impl PredictiveFilter {
                     let req = self.rod_requirement(&v[j]);
                     let k = all.len();
                     all.push(*rq);
-                    comps.extend((0..6).map(|i| (k, i, req[i] + m[i])));
+                    comps.extend((0..12).map(|i| (k, i, req[i] + m[i])));
                 }
             }
             if let Some(pp) = pss {
                 let k = all.len();
                 all.push(self.rod_prepare(&pp, &seq[h + 1]));
-                comps.extend((0..6).map(|i| (k, i, self.cfg.rod_static_mm[i] + m[i])));
+                comps.extend((0..12).map(|i| (k, i, rest[i])));
             }
             self.rod_min(&mut all, &comps);
             let mut it = all.into_iter();
@@ -2267,7 +2416,7 @@ impl PredictiveFilter {
             for rq in &rqs {
                 cs.push(match rq {
                     Some(rq) => self.rod_values(rq),
-                    None => [f64::INFINITY; 6],
+                    None => [f64::INFINITY; 12],
                 });
             }
             v
@@ -2276,15 +2425,15 @@ impl PredictiveFilter {
         };
         let mut slack = npmin(cs.iter().zip(&v).flat_map(|(c, vv)| {
             let req = self.rod_requirement(vv);
-            (0..6).map(move |i| c[i] - req[i] - m[i]).collect::<Vec<_>>()
+            (0..12).map(move |i| c[i] - req[i] - m[i]).collect::<Vec<_>>()
         }));
         let mut worst = None;
         if self.fast {
             for (j, (c, vv)) in cs.iter().zip(&v).enumerate() {
                 let req = self.rod_requirement(vv);
-                let g = npmin((0..6).map(|i| c[i] - req[i] - m[i]));
+                let g = npmin((0..12).map(|i| c[i] - req[i] - m[i]));
                 if let Some(pp) = ps[j] {
-                    if worst.as_ref().is_none_or(|w: &(f64, M4, Q6)| g < w.0) {
+                    if worst.as_ref().is_none_or(|w: &(f64, M4, RodV)| g < w.0) {
                         worst = Some((g, pp, *vv));
                     }
                 }
@@ -2302,9 +2451,9 @@ impl PredictiveFilter {
             };
             if let Some(css) = css {
                 steady_ok = true;
-                let g = npmin((0..6).map(|i| css[i] - self.cfg.rod_static_mm[i] - m[i]));
-                if self.fast && worst.as_ref().is_none_or(|w: &(f64, M4, Q6)| g < w.0) {
-                    worst = Some((g, pp, [0.0; 6]));
+                let g = npmin((0..12).map(|i| css[i] - rest[i]));
+                if self.fast && worst.as_ref().is_none_or(|w: &(f64, M4, RodV)| g < w.0) {
+                    worst = Some((g, pp, [0.0; 12]));
                 }
                 slack = pymin(slack, g);
             }
@@ -2316,8 +2465,8 @@ impl PredictiveFilter {
     }
 
     /// Approach speeds of the rows `cs` following `past` (non-finite distances filled as in Python).
-    fn speeds_after(&self, past: &[Q6], cs: &[Q6]) -> Vec<Q6> {
-        let mut s: Vec<Q6> = past.iter().chain(cs.iter()).copied().collect();
+    fn speeds_after(&self, past: &[RodV], cs: &[RodV]) -> Vec<RodV> {
+        let mut s: Vec<RodV> = past.iter().chain(cs.iter()).copied().collect();
         let mut fill = 1e3f64;
         for row in &s {
             for x in row {
@@ -2798,8 +2947,10 @@ impl PredictiveFilter {
         // beyond the depth limit (after a lift, or from a measured pose), no contact beyond it may go deeper; and the head
         // does not slide to the front inside the target margin, or goes no deeper there
         let front = |s: &Self, e: &Ev| e.head < s.cfg.head_target_mm && s.front(azimuth(&e.head_w));
+        // a rod's head end does not come closer to the rim than it may at rest, or than it is (#117)
+        let room = pymin(self.end_room(&prev.t, &prev.q), 0.0) - 1e-6;
         let deep = |s: &mut Self, e: &Ev| -> R<bool> {
-            if front(s, e) && !(front(s, prev) && e.head >= prev.head) {
+            if front(s, e) && !(front(s, prev) && e.head >= prev.head) || !(s.end_room(&e.t, &e.q) >= room) {
                 return Ok(true);
             }
             Ok(!s.depth_ok(&e.t, e.head)? && !s.lifts(&prev.t, &e.t)?)
@@ -2849,7 +3000,7 @@ impl PredictiveFilter {
                     up[2][3] += part * 1e-3 * cfg.release_mm_s * dt;
                     let up = self.rate_limit(&prev.t, &up, caps).0;
                     if let Some(e) = self.evaluate(&up, None, true)? {
-                        if self.lifts(&prev.t, &up)? {
+                        if self.lifts(&prev.t, &up)? && self.end_room(&e.t, &e.q) >= room {
                             return Ok(e);
                         }
                     }
@@ -3084,8 +3235,8 @@ impl PredictiveFilter {
             head_v: vec![0.0; n],
             head_rule: vec![f64::NAN; n],
             head_slack: vec![f64::NAN; n],
-            rod_c: vec![[f64::NAN; 6]; n],
-            rod_v: vec![[0.0; 6]; n],
+            rod_c: vec![[f64::NAN; 12]; n],
+            rod_v: vec![[0.0; 12]; n],
             rod_slack: vec![f64::NAN; n],
             rod_gate: vec![f64::NAN; n],
             poses: vec![None; n],
@@ -3146,13 +3297,13 @@ impl PredictiveFilter {
                     }
                 }
             }
-            let filled: Vec<Q6> = out.rod_c.iter().map(|r| std::array::from_fn(|i| if r[i].is_nan() { fill } else { r[i] })).collect();
+            let filled: Vec<RodV> = out.rod_c.iter().map(|r| std::array::from_fn(|i| if r[i].is_nan() { fill } else { r[i] })).collect();
             out.rod_v = self.approach_speeds(&filled);
-            let m = self.cfg.rod_margin_mm;
+            let m = self.rod_margin();
             for k in 0..n {
                 let req = self.rod_requirement(&out.rod_v[k]);
-                out.rod_slack[k] = npmin((0..6).map(|i| out.rod_c[k][i] - req[i]));
-                out.rod_gate[k] = npmin((0..6).map(|i| out.rod_c[k][i] - req[i] - m[i]));
+                out.rod_slack[k] = npmin((0..12).map(|i| out.rod_c[k][i] - req[i]));
+                out.rod_gate[k] = npmin((0..12).map(|i| out.rod_c[k][i] - req[i] - m[i]));
             }
         }
         Ok(out)
@@ -3582,7 +3733,7 @@ impl PredictiveFilter {
         let m = self.track.m;
         let mut rf = (s_a + self.cfg.head_target_mm, *tr);
         let (mut p, mut pr): (Option<M4>, Option<M4>) = (None, None);
-        let mut cs: Vec<Q6> = vec![];
+        let mut cs: Vec<RodV> = vec![];
         let mut heads: Vec<(f64, Option<M4>, f64)> = vec![];
         let mut sp = self.head_series();
         let dt = self.dt();
@@ -3606,31 +3757,31 @@ impl PredictiveFilter {
                 if s1 {
                     rqs.push(pr.map(|pp| self.rod_prepare(&pp, &yr)));
                 } else {
-                    cs.push(pr.and_then(|pp| self.rod_centres(&pp, Some(yr))).unwrap_or([f64::INFINITY; 6]));
+                    cs.push(pr.and_then(|pp| self.rod_centres(&pp, Some(yr))).unwrap_or([f64::INFINITY; 12]));
                 }
                 rposes.push(pr);
             }
         }
-        let past: Vec<Q6> = self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec();
+        let past: Vec<RodV> = self.rod_hist[self.rod_hist.len().saturating_sub(self.rod_w)..].to_vec();
         let v = if !self.cfg.rods {
             vec![]
         } else if s1 {
             // rod stage 1: only the sign of each pose's rod slack is used, and the speeds. Resolved: every rod
             // that may be within the speed band, then every rod whose bound does not clear its requirement.
             for rq in rqs.iter_mut().flatten() {
-                for r in 0..6 {
+                for r in 0..12 {
                     if !(rq.lb[r] >= ROD_SPEED_BAND_MM) {
                         self.lip.resolve(rq, r, Some((&self.spheres, self.far_mm)));
                     }
                 }
             }
-            let fill: Vec<Q6> = rqs.iter().map(|rq| rq.map_or([f64::INFINITY; 6], |rq| std::array::from_fn(|r| if rq.done[r] { rq.cen[r] } else { rq.lb[r] }))).collect();
+            let fill: Vec<RodV> = rqs.iter().map(|rq| rq.map_or([f64::INFINITY; 12], |rq| std::array::from_fn(|r| if rq.done[r] { rq.cen[r] } else { rq.lb[r] }))).collect();
             let v = self.speeds_after(&past, &fill);
-            let m = self.cfg.rod_margin_mm;
+            let m = self.rod_margin();
             for (j, rq) in rqs.iter_mut().enumerate() {
                 if let Some(rq) = rq.as_mut() {
                     let req = self.rod_requirement(&v[j]);
-                    for r in 0..6 {
+                    for r in 0..12 {
                         if !(rq.lb[r] - req[r] - m[r] >= 0.0) {
                             self.lip.resolve(rq, r, Some((&self.spheres, self.far_mm)));
                         }
@@ -3640,7 +3791,7 @@ impl PredictiveFilter {
             for rq in &rqs {
                 cs.push(match rq {
                     Some(rq) => self.rod_values(rq),
-                    None => [f64::INFINITY; 6],
+                    None => [f64::INFINITY; 12],
                 });
             }
             v
@@ -3654,7 +3805,8 @@ impl PredictiveFilter {
                 Some((self.correction(&scaled(&hp.unwrap()), SK::Predicted(hv), None)?, true))
             } else if self.cfg.rods {
                 let req = self.rod_requirement(&v[j - 1]);
-                let g = npmin((0..6).map(|i| cs[j - 1][i] - req[i] - self.cfg.rod_margin_mm[i]));
+                let m = self.rod_margin();
+                let g = npmin((0..12).map(|i| cs[j - 1][i] - req[i] - m[i]));
                 match rposes[j - 1] {
                     Some(rp) if g < 0.0 => Some((self.correction(&scaled(&rp), SK::Rod(v[j - 1]), None)?, false)),
                     _ => None,

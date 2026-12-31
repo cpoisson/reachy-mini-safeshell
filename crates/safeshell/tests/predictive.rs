@@ -118,6 +118,26 @@ fn sample_poses(n_per: usize) -> Vec<M4> {
     out
 }
 
+/// #117: the shape of the rods' head ends comes from Pollen's meshes, and a surface keeps `rod_static_mm` at rest.
+#[test]
+fn the_rod_ends_are_measured_on_the_meshes() {
+    let Some((a, p)) = fixtures() else { return };
+    let g = a.rod_geometry().unwrap();
+    for (got, want) in [(g.ends.ball_r, 4.0), (g.ends.disc_r, 6.0), (g.ends.disc_h, 1.5), (g.ends.shaft_r, 2.5)] {
+        assert!((got * 1e3 - want).abs() < 0.01, "{:?}", g.ends);
+    }
+    // the two studs at the back point to the back, the others to the sides at the front
+    for (i, y) in [0.866, 0.866, 0.0, 0.0, -0.866, -0.866].into_iter().enumerate() {
+        assert!((g.ends.stud[i][1].abs() - f64::abs(y)).abs() < 1e-3 && g.ends.stud[i][2].abs() < 1e-3, "{:?}", g.ends.stud);
+    }
+    let f = PredictiveFilter::build(&a, &p, PredictiveConfig::shipped().unwrap()).unwrap();
+    // at rest: 2.0 mm for a centre line, and 2.0 mm from the surface of an end, whose distance counts the shaft's radius
+    let rest = f.rod_requirement(&[0.0; 12]);
+    let fast = f.rod_requirement(&[60.0; 12]);
+    assert!((rest[2] - 2.0).abs() < 1e-9 && (rest[8] - 4.5).abs() < 0.01, "{rest:?}");
+    assert!((0..6).all(|r| fast[r] == fast[r + 6]), "one speed rule for both: {fast:?}");
+}
+
 #[test]
 fn cascades_are_conservative_and_exact() {
     let Some((a, p)) = fixtures() else { return };
@@ -150,7 +170,8 @@ fn cascades_are_conservative_and_exact() {
             }
         }
         if let Some((lb, causal, exact)) = f.rod_stage1_check(&t, None) {
-            for r in 0..6 {
+            // the six centre lines, then the six head ends
+            for r in 0..12 {
                 if lb[r] > causal[r] + 1e-9 || (exact[r] < 15.0 && (causal[r] - exact[r]).abs() > 1e-9) {
                     rod_bad += 1;
                 }

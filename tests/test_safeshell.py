@@ -260,7 +260,9 @@ def test_headbanger_combo_stays_fluid_live(clock):
         out = g.set_target(tr.head[k], None, float(tr.body_yaw[k]))[0]
         held += reported(g._f.last)["cls"] == "held"
         off.append(np.linalg.norm(out[:3, 3] - tr.head[k][:3, 3]) * 1e3)
-    assert held <= 3 and max(off) < 27, (held, max(off))  # 75 and 36 mm before; 22 mm before the margins of #98
+    # 75 and 36 mm before; 22 mm before the margins of #98; 27 mm before the ends of the rods counted (#117): in this dance they
+    # pass the back rim at 200 mm/s, 3 mm from it
+    assert held <= 3 and max(off) < 35, (held, max(off))
 
 
 def test_no_body_yaw_keeps_the_body_where_it_is(clock):

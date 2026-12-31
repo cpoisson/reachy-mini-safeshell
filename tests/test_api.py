@@ -454,15 +454,12 @@ def test_resting_moves_are_adjusted_as_with_their_names(cache, name):
     assert safeshell.check(out).plain_verdict == "hits the model" and safeshell.check(out, allow_retract=True).ok
 
 
-@pytest.mark.parametrize("name", ["lonely1", "side_peekaboo", "headbanger_combo", "fear1"])
+@pytest.mark.parametrize("name", ["lonely1", "side_peekaboo", "fear1"])
 def test_moves_that_are_not_slow_are_adjusted_as_before(cache, name):
     _dataset()
     out = safeshell.adjust(name, cache=False)
     dev = np.linalg.norm(out.head[:, :3, 3] * 1e3 - np.asarray(BASELINE[name]["adjust"]["xyz"]), axis=1)
-    # headbanger_combo is held near the margins in places, where a last-digit difference between macOS (the stored output)
-    # and Linux changes a step: 4 of its 422 frames (56, 253, 256, 384) differ, by up to 0.40 mm on x86_64 and 0.45 on ARM
-    frames, limit = (4, 0.5) if name == "headbanger_combo" else (0, 0.05)
-    assert (dev >= 0.05).sum() <= frames and dev.max() < limit, (np.flatnonzero(dev >= 0.05), dev.max())
+    assert dev.max() < 0.05, (np.flatnonzero(dev >= 0.05), dev.max())
 
 
 def test_a_slow_contact_stops_at_the_depth_limit_and_target_clearance_keeps_its_margin(cache):

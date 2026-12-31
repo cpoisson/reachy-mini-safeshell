@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**Fixed**
+
+- The head ends of the rods stay off the shell, live and with `adjust` (#117). They are the studs screwed to the head and the
+  sockets around them. On one robot, the two at the back hit the back rim hard when the head went down fast, low, back and
+  leaning forward. SafeShell did not know these parts: they are outside of the shape of the head, and thicker than the rods. Their
+  shape now comes from Pollen's meshes. They have the margins of the rods, measured from their surface: 2.3 mm at rest, more at
+  speed. They do not rest on the shell in a slow contact either. The numbers come from simulation, not from the robot:
+  - With `adjust`, 17 of the 107 library moves change. `exhausted1` and `disgusted1` stay up to 8 mm and 5 mm farther from the
+    rim. `reprimand2`, `boredom2`, `go_away1`, `dance3`, `calming1`, `chin_lead` and `dying1` were already corrected a lot, and take another
+    way in places. The mean distance to the original moves goes from 1.82 to 1.87 mm.
+  - Live, 20 moves change. The mean distance goes from 1.99 to 2.01 mm. The head is held for 456 of the 36,778 ticks, 453 before.
+  - `headbanger_combo` loses some fluidity, mostly with `adjust`: the ends pass the back rim there at 200 mm/s, 3 mm from it.
+  - The head goes back less when it is low: 4.3 mm less in the posture of the report.
+  - Of 25,000 difficult starts, 35 stay held, 28 before.
+  - A call takes about 5 % more time on average, and 24 % more for the slowest one, on one computer. Not measured on the robot.
+
 **Changed**
 
 - Creating a `SafeShell` or a `SafePoseFilter` again in the same process takes about 3 ms, was about 95 ms, on one laptop (#113). The

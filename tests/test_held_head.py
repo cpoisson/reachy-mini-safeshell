@@ -75,7 +75,8 @@ def test_a_request_past_the_rim_is_still_held(goal):
 
 
 @pytest.mark.parametrize("start, target, there", [
-    ((-28.36, -32.42, 5.04, 9.2, 16.32, -19.78), (-16.7, 0, 10, -2.5, 0, 0), True),
+    # near the start of 99-rods.json, from which 3 % of the ways stay held, before and after #117: a last digit decides
+    ((-28, -32.5, 5, 9, 16, -19), (-16.7, 0, 10, -2.5, 0, 0), True),
     ((-4.36, -15.87, -0.78, 36.35, 17.19, -22.64), (5, 0, 5, 0, 0, 10), True),
     ((-28.36, -32.42, 5.04, 9.2, 16.32, -19.78), (-45, 0, 0, 0, 0, 0), False),  # clear, but behind the rim, for the rods
 ])
