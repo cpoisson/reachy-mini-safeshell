@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "safeshell"
-version = "0.1.0-alpha.6"
+version = "0.1.0-alpha.7"
 dependencies = [
  "nalgebra",
  "parry3d-f64",
@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "safeshell-py"
-version = "0.1.0-alpha.6"
+version = "0.1.0-alpha.7"
 dependencies = [
  "numpy",
  "pyo3",

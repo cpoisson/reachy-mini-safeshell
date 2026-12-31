@@ -1,31 +1,43 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a7 (2026-12-31)
+
+A pre-release that keeps the top ends of the rods off the shell, live and with `adjust`. You do not need to change your app.
+
+**What changes for your app**
+
+- SafeShell now keeps the top ends of the rods off the shell: the studs screwed to the head, and the sockets around them (#117).
+  The head goes back less when it is low: 4.3 mm less in the posture where the robot hit.
+- With `adjust`, 17 of the 107 library moves change by more than 0.1 mm. Copies in the cache are made again. Files that you wrote
+  with `to_dataset` are not: write them again.
+  - `dance3`, `reprimand2`, `go_away1`, `boredom2`, `chin_lead`, `calming1` and `dying1` change the most, by 15 to 47 mm in places.
+    They were already corrected a lot, and take another way there.
+  - `headbanger_combo` and `exhausted1` change by up to 8 mm, `disgusted1` by 5 mm, `jackson_square` by 3 mm.
+  - `sad1`, `reprimand3`, `wake-mini-up`, `furious1`, `grid_snap` and `downcast1` change by 2.3 mm or less.
+- Live, 20 moves change by more than 0.1 mm. The largest changes are in `headbanger_combo` (28 mm), `dying1` (23 mm), `go_away1`
+  (11 mm), `reprimand2` (7 mm), `jackson_square` (6 mm) and `dance3` (5 mm).
+- `headbanger_combo` is less fluid, mostly with `adjust`: the rod ends pass the back rim there at 200 mm/s, 3 mm from it.
+- The first `SafeShell` or `SafePoseFilter` of a process takes about 0.15 s to create. The next ones take about 3 ms, about 95 ms
+  before, on one laptop (#113).
 
 **Fixed**
 
-- The head ends of the rods stay off the shell, live and with `adjust` (#117). They are the studs screwed to the head and the
-  sockets around them. On one robot, the two at the back hit the back rim hard when the head went down fast, low, back and
-  leaning forward. SafeShell did not know these parts: they are outside of the shape of the head, and thicker than the rods. Their
-  shape now comes from Pollen's meshes. They have the margins of the rods, measured from their surface: 2.3 mm at rest, more at
-  speed. They do not rest on the shell in a slow contact either. The numbers below come from simulation, unless they
-  say "robot":
-  - With `adjust`, 17 of the 107 library moves change. `exhausted1` and `disgusted1` stay up to 8 mm and 5 mm farther from the
-    rim. `reprimand2`, `boredom2`, `go_away1`, `dance3`, `calming1`, `chin_lead` and `dying1` were already corrected a lot, and take another
-    way in places. The mean distance to the original moves goes from 1.82 to 1.87 mm.
-  - Live, 20 moves change. The mean distance goes from 1.99 to 2.01 mm. The head is held for 456 of the 36,778 ticks, 453 before.
-  - `headbanger_combo` loses some fluidity, mostly with `adjust`: the ends pass the back rim there at 200 mm/s, 3 mm from it.
-  - The head goes back less when it is low: 4.3 mm less in the posture of the report.
-  - Of 25,000 difficult starts, 35 stay held, 28 before.
-  - A call takes about 5 % more time on average on one computer. On the robot's computer, 1 call of 9,260 took more than 20 ms:
-    21.3 ms.
-  - Known limit: with the head leaned far back and moving fast, the rod ends can still graze the rim, by about 0.5 mm in the model,
-    seen on one robot.
+- On one robot, the two rod ends at the back hit the back rim hard when the head went down fast, low, back and leaning forward
+  (#117). SafeShell did not know these parts: they are outside the shape of the head, and thicker than the rods. Their shape now
+  comes from Pollen's meshes. They keep 2.3 mm from their surface at rest, and more at speed. They do not rest on the shell in a
+  slow contact either.
 
-**Changed**
+**Tested, and known limits**
 
-- Creating a `SafeShell` or a `SafePoseFilter` again in the same process takes about 3 ms, was about 95 ms, on one laptop (#113). The
-  first one still loads the shapes, and takes about 0.15 s. The poses sent do not change.
+- The owner tried this code on one Reachy Mini Wireless on 2026-12-31. He lowered the head slowly, then fast, from postures around the
+  one that hit, and felt no hit. In the recorded posture, held still, the measured gap in the model goes from -1.1 mm to +0.6 mm. The
+  numbers on the library moves come from simulation.
+- With the head leaned far back and moving fast, the rod ends can still graze the rim, by about 0.5 mm in the model. This was
+  seen on one robot.
+- On the robot's computer, 1 call of 9,260 took more than 20 ms: 21.3 ms. The requests were hard ones.
+- In rare cases, the head stays held although its target is clear: 35 of 25,000 difficult starts in simulation, 28 before. `status`
+  is then `"blocked"` or `"unknown_prediction"`. Another target, or a new `SafeShell`, can free it.
+- The other limits of 0.1.0a6 below still apply.
 
 ## 0.1.0a6 (2026-12-30)
 
