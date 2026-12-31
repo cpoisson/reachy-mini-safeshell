@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- Release 0.1.0a7: version, CHANGELOG, commands in publishing.md (#119).
 - The rod test knows the head ends of the rods (studs and sockets): architecture.md, CHANGELOG; the time of a
   call on the robot: integration.md (#117).
 
